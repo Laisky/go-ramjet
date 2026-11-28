@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -245,4 +246,51 @@ func TestFreeNativeChatUsesSharedKeyForOneTextSend(t *testing.T) {
 	}
 	require.Equal(t, 3, calls)
 	require.EqualValues(t, 3, limiter.calls.Load())
+}
+
+// TestNativeBYOKUsesOriginalKeyOnAllResults is independent of the free-tier
+// policy and verifies that error and redirect responses never retry the key.
+func TestNativeBYOKUsesOriginalKeyOnAllResults(t *testing.T) {
+	byokAuditSetup(t)
+	config.Config.Token = testSharedOneAPIToken
+	config.Config.UserTokens = nil
+	const key = "sk-synthetic-original-native"
+	var calls int
+	const body = `{"model":"caller-model-not-on-free-list","messages":[{"role":"user","content":"fixture case %d"}]}`
+	run := func(auth string, override bool, status int) *httptest.ResponseRecorder {
+		httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
+			calls++
+			require.Equal(t, config.DefaultOneAPIBase+"/v1/responses", req.URL.String())
+			require.Equal(t, "Bearer "+key, req.Header.Get("Authorization"))
+			if status == 0 {
+				return nil, fmt.Errorf("synthetic transport failure")
+			}
+			resp := byokAuditResponse(req, `{"id":"fixture","output_text":"ok"}`)
+			resp.StatusCode = status
+			resp.Header.Set("Location", "https://fixture.invalid")
+			return resp, nil
+		})}
+		w := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(w)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", strings.NewReader(fmt.Sprintf(body, status)))
+		ctx.Request.Header.Set("Authorization", "Bearer "+auth)
+		if override {
+			ctx.Request.Header.Set("X-Laisky-Api-Base", "https://fixture.invalid")
+		}
+		ChatHandler(ctx)
+		return w
+	}
+	require.GreaterOrEqual(t, run(key, true, 200).Code, 400)
+	require.GreaterOrEqual(t, run(testSharedOneAPIToken, false, 200).Code, 400)
+	require.Zero(t, calls)
+	for _, status := range []int{0, 200, 307, 401, 402, 403, 429} {
+		before := calls
+		w := run(key, false, status)
+		if status == 200 {
+			require.Equal(t, 200, w.Code)
+		} else {
+			require.GreaterOrEqual(t, w.Code, 400)
+		}
+		require.Equal(t, before+1, calls)
+	}
 }
