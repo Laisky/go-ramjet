@@ -208,7 +208,7 @@ func TestImageHandlersRefuseTenantSelectedPrivateUpstream(t *testing.T) {
 			ctx, recorder := egressRequestContext(t, tc.path, internal.URL+tc.suffix, tc.payload(t))
 			tc.handler(ctx)
 			require.Equal(t, http.StatusBadRequest, recorder.Code)
-			require.Contains(t, recorder.Body.String(), "Custom model API bases are not supported")
+			require.Contains(t, recorder.Body.String(), errUnsupportedModelEndpoint.Error())
 			require.NotContains(t, recorder.Body.String(), "internal-secret")
 			require.Zero(t, internal.hits.Load(), "tenant-selected upstream must not reach an internal address")
 		})

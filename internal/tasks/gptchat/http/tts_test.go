@@ -60,8 +60,9 @@ func TestSpeechDelegatesInference(t *testing.T) {
 			config.Config.RateLimitExpensiveModelsIntervalSeconds = 600
 			config.Config.RateLimitFreeModelsIntervalSeconds = 1
 			if tc.free {
+				config.Config.Token = "sk-managed-speech-fixture"
 				config.Config.UserTokens = []*config.UserConfig{{
-					Token: config.FreetierUserToken, OpenaiToken: "sk-managed-speech-fixture",
+					Token:   config.FreetierUserToken,
 					APIBase: config.Config.API, AllowedModels: []string{"tts", "fixture-speech-model"},
 				}}
 			} else {
