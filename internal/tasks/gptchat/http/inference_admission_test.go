@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -88,17 +89,17 @@ func TestFreeTierBudgetGuardsAllResponsesAttempts(t *testing.T) {
 	require.Zero(t, calls)
 
 	require.NoError(t, IsModelAllowed(gctx, user, &FrontendReq{Model: body.Model}))
-	grantInferenceBudget(gctx, user, body.Model, 2)
+	grantInferenceBudget(gctx, user, body.Model, 1)
 	ctx := gctx.Request.Context()
 	_, _, err = CallUpstreamResponsesCtx(ctx, deps, &OpenAIResponsesReq{Model: "unlisted"})
 	require.ErrorContains(t, err, "not allowed")
-	for range 2 {
+	for range 1 {
 		_, _, err = CallUpstreamResponsesCtx(ctx, deps, body)
 		require.NoError(t, err)
 	}
 	_, _, err = CallUpstreamResponsesCtx(ctx, deps, body)
 	require.ErrorContains(t, err, "budget exhausted")
-	require.Equal(t, 2, calls)
+	require.Equal(t, 1, calls)
 	require.EqualValues(t, 1, limiter.calls.Load())
 }
 
@@ -109,7 +110,7 @@ func TestFreeTierDenialStopsChatBeforeModelPreparation(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(w)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", strings.NewReader(
-		`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hello"}],"laisky_extra":{"chat_switch":{"enable_google_search":true,"agent_mode":true}}}`))
+		`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hello"}]}`))
 	ctx.Request.Header.Set("Authorization", "Bearer "+config.FreetierUserToken)
 	ChatHandler(ctx)
 	require.Equal(t, http.StatusBadRequest, w.Code)
@@ -122,7 +123,7 @@ func TestFreeTierDenialStopsChatBeforeModelPreparation(t *testing.T) {
 func TestOneShotPublicCredentialContract(t *testing.T) {
 	byokAuditSetup(t)
 	const callerKey = "sk-Synthetic_One_Shot_Original"
-	config.Config.UserTokens[0].OpenaiToken = testSharedOneAPIToken
+	config.Config.Token = testSharedOneAPIToken
 	var statuses []int
 	var calls int
 	httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
@@ -164,7 +165,7 @@ func TestOneShotPublicCredentialContract(t *testing.T) {
 // shared credential are required even for the existing anonymous identity.
 func TestFreeTierPolicyRejectsUnsafeConfiguration(t *testing.T) {
 	for _, mutate := range []func(*config.OpenAI){
-		func(c *config.OpenAI) { c.UserTokens[0].OpenaiToken = "" },
+		func(c *config.OpenAI) { c.Token = "" },
 		func(c *config.OpenAI) { c.UserTokens[0].AllowedModels = []string{"*"} },
 		func(c *config.OpenAI) { c.UserTokens[0].NoLimitExpensiveModels = true },
 		func(c *config.OpenAI) { c.UserTokens[0].BYOK = true },
@@ -176,4 +177,72 @@ func TestFreeTierPolicyRejectsUnsafeConfiguration(t *testing.T) {
 		_, err := getUserByAuthHeader(newAuthContext(config.FreetierUserToken))
 		require.Error(t, err)
 	}
+}
+
+// Each direct API attempt must be denied before quota, fetches or model traffic.
+func TestFreeNativeChatRejectsNonTextBeforePreparation(t *testing.T) {
+	byokAuditSetup(t)
+	limiter := stubInferenceLimiters(t, true)
+	var calls int
+	httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		return byokAuditResponse(req, `{"output_text":"unexpected"}`), nil
+	})}
+	for name, fields := range map[string]string{
+		"agent":       `"laisky_extra":{"chat_switch":{"agent_mode":true}}`,
+		"enrichment":  `"laisky_extra":{"chat_switch":{"disable_https_crawler":false}}`,
+		"search":      `"laisky_extra":{"chat_switch":{"enable_google_search":true}}`,
+		"memory":      `"laisky_extra":{"chat_switch":{"enable_memory":true}}`,
+		"mcp":         `"enable_mcp":true`,
+		"tool":        `"tools":[{"type":"function","function":{"name":"synthetic"}}]`,
+		"vision":      `"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"https://fixture.invalid"}}]}]`,
+		"attachment":  `"messages":[{"role":"user","content":"hi","files":[{}]}]`,
+		"image model": `"model":"gpt-image-2.6-flare"`,
+		"audio model": `"model":"whisper-1"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api",
+				strings.NewReader(`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"plain"}],`+fields+`}`))
+			err := sendChatWithResponsesToolLoop(ctx)
+			require.ErrorIs(t, err, errFreeTextOnly)
+			require.Equal(t, http.StatusForbidden, ctx.Writer.Status())
+		})
+	}
+	require.Zero(t, calls)
+	require.Zero(t, limiter.calls.Load())
+}
+
+// Free requests use the old operator key at the fixed endpoint and ignore URL
+// text, response-side tools, and implicit memory defaults.
+func TestFreeNativeChatUsesSharedKeyForOneTextSend(t *testing.T) {
+	byokAuditSetup(t)
+	setupFreeUserTestQuota(t)
+	config.Config.EnableMemory = true
+	config.Config.RamjetURL = "https://fixture.invalid"
+	limiter := stubInferenceLimiters(t, true)
+	var calls int
+	httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, config.DefaultOneAPIBase+"/v1/responses", req.URL.String())
+		require.Equal(t, "Bearer "+config.Config.Token, req.Header.Get("Authorization"))
+		var body OpenAIResponsesReq
+		require.NoError(t, json.NewDecoder(req.Body).Decode(&body))
+		require.Empty(t, body.Tools)
+		require.Nil(t, body.ToolChoice)
+		require.Equal(t, "gpt-4o-mini", body.Model)
+		return byokAuditResponse(req, `{"id":"fixture","output_text":"hello","output":[{"type":"function_call","call_id":"fixture","name":"unexpected","arguments":"{}"}]}`), nil
+	})}
+	for _, identity := range []string{"", config.FreetierUserToken, "FREETIER-fixture-identity-12345"} {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", strings.NewReader(
+			`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"read https://example.invalid as text"}]}`))
+		if identity != "" {
+			ctx.Request.Header.Set("Authorization", "Bearer "+identity)
+		}
+		require.NoError(t, sendChatWithResponsesToolLoop(ctx))
+		require.Equal(t, http.StatusOK, ctx.Writer.Status())
+	}
+	require.Equal(t, 3, calls)
+	require.EqualValues(t, 3, limiter.calls.Load())
 }

@@ -29,12 +29,13 @@ func setupTestConfig() {
 	config.Config = &config.OpenAI{
 		RateLimitExpensiveModelsIntervalSeconds: 600, RateLimitFreeModelsIntervalSeconds: 1,
 
-		API: "https://api.openai.com",
+		API:   "https://api.openai.com",
+		Token: "SERVER_OPENAI_TOKEN",
 
 		RamjetURL: "https://app.laisky.com",
 		UserTokens: []*config.UserConfig{
 			{
-				Token: config.FreetierUserToken, OpenaiToken: "SERVER_OPENAI_TOKEN",
+				Token:         config.FreetierUserToken,
 				UserName:      "public",
 				APIBase:       "https://oneapi.laisky.com",
 				AllowedModels: []string{"gpt-4o-mini", "gpt-5-mini"},
@@ -122,36 +123,12 @@ func TestGetUserByAuthHeader_SKTokenUsesOwnImageToken(t *testing.T) {
 	}
 }
 
-func TestGetUserByAuthHeader_ApiBaseOverrideValid(t *testing.T) {
+func TestGetUserByAuthHeader_RejectsExplicitEndpointOverrides(t *testing.T) {
 	setupTestConfig()
-
-	userToken := "sk-123456789abcdef"
-	ctx := newAuthContext(userToken)
-	ctx.Request.Header.Set("X-Laisky-Api-Base", "https://api.example.com")
-
-	user, err := getUserByAuthHeader(ctx)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if user.APIBase != "https://api.example.com" {
-		t.Fatalf("expected APIBase override to be applied, got %q", user.APIBase)
-	}
-}
-
-func TestGetUserByAuthHeader_ApiBaseOverrideInvalidIgnored(t *testing.T) {
-	setupTestConfig()
-
-	userToken := "sk-123456789abcdef"
-	ctx := newAuthContext(userToken)
-	ctx.Request.Header.Set("X-Laisky-Api-Base", "javascript:alert(1)")
-
-	user, err := getUserByAuthHeader(ctx)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if user.APIBase != "https://oneapi.laisky.com" {
-		t.Fatalf("expected invalid api base to be ignored, got %q", user.APIBase)
+	for _, name := range []string{"X-Laisky-Api-Base", "X-Laisky-Openai-Api-Base", "X-OpenAI-Base-URL", "X-Api-Base"} {
+		ctx := newAuthContext("sk-123456789abcdef")
+		ctx.Request.Header.Set(name, "https://example.test")
+		_, err := getUserByAuthHeader(ctx)
+		require.ErrorContains(t, err, "Custom inference endpoints are not supported")
 	}
 }

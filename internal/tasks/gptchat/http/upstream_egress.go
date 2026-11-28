@@ -110,29 +110,11 @@ func upstreamHTTPClient(user *config.UserConfig) *http.Client {
 //
 // Returns the assistant answer or a wrapped error.
 func userOneshotChat(ctx context.Context, user *config.UserConfig, model, systemPrompt, userPrompt string) (string, error) {
-	if user == nil {
-		return "", errors.New("nil user")
+	if user == nil || !user.BYOK || user.IsFree {
+		return "", errors.New("A caller-owned One API key is required")
 	}
-	if model == "" {
-		model = openai.DefaultChatModel
-	}
-	if err := consumeInferenceCall(ctx, user, model); err != nil {
-		return "", errors.Wrap(err, "admit one-shot request")
-	}
-	var opts []openai.OneshotOption
-	if user.IsFree {
-		if CountTextTokens(systemPrompt)+CountTextTokens(userPrompt) > tokenQuotaLimit {
-			return "", errors.New("Free-tier auxiliary prompt exceeds its input limit")
-		}
-		opts = append(opts, openai.WithHTTPClient(mediaInferenceClient(user)), openai.WithMaxTokens(1024))
-	}
-	if user.APIBaseUserSelected {
-		// Custom one-shot inference remains direct with pinned egress.
-		opts = append(opts, openai.WithHTTPClient(pinnedTenantClient()))
-	} else if !user.IsFree {
-		opts = append(opts, openai.WithHTTPClient(httpcli))
-	}
-	answer, err := openai.OneshotChat(ctx, user.APIBase, user.OpenaiToken, model, systemPrompt, userPrompt, opts...)
+	answer, err := openai.OneshotChat(ctx, user.APIBase, user.OpenaiToken, model, systemPrompt, userPrompt,
+		openai.WithHTTPClient(mediaInferenceClient(user)))
 	if err != nil {
 		return "", errors.Wrap(err, "chat with user upstream")
 	}

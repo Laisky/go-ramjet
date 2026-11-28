@@ -473,7 +473,7 @@ func TestSendChatWithResponsesToolLoopMemoryDisabledNoInjection(t *testing.T) {
 	}
 }
 
-func TestSendChatWithResponsesToolLoopMemoryDisabledForFreeUserEvenWhenRequested(t *testing.T) {
+func TestSendChatWithResponsesToolLoopMemoryDefaultDisabledForFreeUser(t *testing.T) {
 	isolateResponsesChatGlobals(t)
 	quotaHook := setupFreeUserTestQuota(t)
 	gin.SetMode(gin.TestMode)
@@ -527,7 +527,7 @@ func TestSendChatWithResponsesToolLoopMemoryDisabledForFreeUserEvenWhenRequested
 	require.NoError(t, user.Valid())
 	stubInferenceLimiters(t, true)
 
-	rawReq := `{"model":"gpt-4.1","stream":false,"max_tokens":50,"messages":[{"role":"user","content":"hello"}],"laisky_extra":{"chat_switch":{"enable_memory":true}}}`
+	rawReq := `{"model":"gpt-4.1","stream":false,"max_tokens":50,"messages":[{"role":"user","content":"hello"}]}`
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Set(ctxKeyUser, user)

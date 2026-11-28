@@ -45,7 +45,7 @@ func callerOneAPIToken(header http.Header) (string, bool) {
 // An absent credential is distinct from one which is present but malformed.
 func modelAuthorizationToken(header http.Header) (string, bool) {
 	values := header.Values("Authorization")
-	if len(values) > 1 || hasAlternateModelCredential(header) {
+	if len(values) > 1 || hasAlternateModelCredential(header) || hasModelEndpointOverride(header) {
 		return "", false
 	}
 	if len(values) == 0 {
@@ -96,13 +96,9 @@ func isCallerModelToken(token string) bool {
 	if len(token) < 15 || !(strings.HasPrefix(token, "sk-") || strings.HasPrefix(token, "laisky-")) {
 		return false
 	}
-	if config.Config != nil {
-		for _, entry := range config.Config.UserTokens {
-			if entry != nil && entry.Token == config.FreetierUserToken &&
-				subtle.ConstantTimeCompare([]byte(token), []byte(entry.OpenaiToken)) == 1 {
-				return false
-			}
-		}
+	if strings.ContainsAny(token, ".:|") || (config.Config != nil &&
+		subtle.ConstantTimeCompare([]byte(token), []byte(config.Config.Token)) == 1) {
+		return false
 	}
 	return true
 }

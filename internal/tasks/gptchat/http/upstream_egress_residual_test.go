@@ -1,7 +1,6 @@
 package http
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"fmt"
@@ -52,55 +51,29 @@ func responsesCalls() map[string]responsesCall {
 	}
 }
 
-// TestResponsesUpstreamRefusesTenantSelectedPrivateBase proves the main chat
-// path admits a caller-selected API base before sending, so the upstream body
-// of an internal service is neither fetched nor relayed in the error.
-func TestResponsesUpstreamRefusesTenantSelectedPrivateBase(t *testing.T) {
+// The model request fixed origin never forwards credentials across redirects.
+func TestResponsesUpstreamDoesNotFollowRedirect(t *testing.T) {
+	byokAuditSetup(t)
+	user, err := getUserByAuthHeader(newAuthContext("sk-SYNTHETIC-REDIRECT-ONLY"))
+	require.NoError(t, err)
 	for name, call := range responsesCalls() {
 		t.Run(name, func(t *testing.T) {
-			internal := newInternalService(t, http.StatusInternalServerError, "internal-secret")
-			egressTestSetup(t, nil)
-			err := call(t.Context(), tenantSelectedUser(internal.URL))
-			require.Error(t, err)
-			require.True(t, egress.IsExpectedRefusal(err), err.Error())
-			require.NotContains(t, err.Error(), "internal-secret")
-			require.Zero(t, internal.hits.Load(), "tenant-selected upstream must not reach an internal address")
+			var calls int
+			httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
+				calls++
+				require.Equal(t, config.DefaultOneAPIBase+"/v1/responses", req.URL.String())
+				require.Equal(t, "Bearer "+user.OpenaiToken, req.Header.Get("Authorization"))
+				resp := byokAuditResponse(req, "redirect not permitted")
+				resp.StatusCode = http.StatusTemporaryRedirect
+				resp.Header.Set("Location", "https://fixture.invalid")
+				return resp, nil
+			})}
+			require.Error(t, call(t.Context(), user))
+			require.Equal(t, 1, calls)
 		})
 	}
 }
 
-// TestResponsesUpstreamOperatorPrivateBaseUnchanged keeps server-configured
-// private upstreams on the server client.
-func TestResponsesUpstreamOperatorPrivateBaseUnchanged(t *testing.T) {
-	for name, call := range responsesCalls() {
-		t.Run(name, func(t *testing.T) {
-			operator := newInternalService(t, http.StatusOK, `{"id":"resp_operator","output":[]}`)
-			egressTestSetup(t, nil)
-			require.NoError(t, call(t.Context(), operatorUser(operator.URL)))
-			require.EqualValues(t, 1, operator.hits.Load())
-		})
-	}
-}
-
-// TestTranscriptRefusesTenantSelectedPrivateBase admits the transcription upstream like the chat upstream.
-func TestTranscriptRefusesTenantSelectedPrivateBase(t *testing.T) {
-	internal := newInternalService(t, http.StatusForbidden, "internal-secret")
-	egressTestSetup(t, nil)
-	_, err := Transcript(t.Context(), tenantSelectedUser(internal.URL), &TranscriptRequest{File: nopFile{bytes.NewReader([]byte("RIFF"))}, Model: "whisper-1"})
-	require.Error(t, err)
-	require.True(t, egress.IsExpectedRefusal(err), err.Error())
-	require.NotContains(t, err.Error(), "internal-secret")
-	require.Zero(t, internal.hits.Load())
-}
-
-// nopFile adapts a bytes.Reader to multipart.File.
-type nopFile struct{ *bytes.Reader }
-
-// Close implements io.Closer without side effects.
-func (nopFile) Close() error { return nil }
-
-// trustLoopbackTLS makes the server client trust server's certificate while
-// keeping egressTestSetup's loopback-only dialer.
 func trustLoopbackTLS(t *testing.T, server *httptest.Server) {
 	t.Helper()
 	transport, ok := httpcli.Transport.(*http.Transport)
@@ -199,11 +172,11 @@ func sseEvent(w http.ResponseWriter, payload string) bool {
 	return ok
 }
 
-// TestResponsesStreamThroughPinnedTransport checks that a caller-selected
-// public upstream still streams through the pinned transport: each event
+// TestResponsesStreamThroughModelTransport checks that the
+// model upstream still streams through the service transport: each event
 // reaches the handler before the upstream sends the next one (no buffering),
 // and cancelling the caller's context aborts the upstream request.
-func TestResponsesStreamThroughPinnedTransport(t *testing.T) {
+func TestResponsesStreamThroughModelTransport(t *testing.T) {
 	t.Run("incremental", func(t *testing.T) {
 		release := make(chan struct{})
 		var path atomic.Value
@@ -229,7 +202,7 @@ func TestResponsesStreamThroughPinnedTransport(t *testing.T) {
 
 		var deltas []string
 		final, _, err := StreamUpstreamResponsesEventsCtx(t.Context(),
-			UpstreamDeps{User: tenantSelectedUser("http://" + egressProviderHost)},
+			UpstreamDeps{User: &config.UserConfig{BYOK: true, APIBase: provider.URL, OpenaiToken: egressTestKey}},
 			&OpenAIResponsesReq{Model: "synthetic"},
 			func(event ResponsesRawEvent) error {
 				if event.Delta == "first" {
@@ -270,7 +243,7 @@ func TestResponsesStreamThroughPinnedTransport(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		_, _, err := StreamUpstreamResponsesEventsCtx(ctx,
-			UpstreamDeps{User: tenantSelectedUser("http://" + egressProviderHost)},
+			UpstreamDeps{User: &config.UserConfig{BYOK: true, APIBase: provider.URL, OpenaiToken: egressTestKey}},
 			&OpenAIResponsesReq{Model: "synthetic"},
 			func(ResponsesRawEvent) error {
 				cancel()

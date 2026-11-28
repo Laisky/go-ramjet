@@ -2,12 +2,10 @@ package http
 
 import (
 	"crypto/subtle"
-	"net/url"
+	"net/http"
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
@@ -46,6 +44,9 @@ func getUserByAuthHeader(gctx *gin.Context) (*config.UserConfig, error) {
 	}
 
 	header := gctx.Request.Header
+	if hasModelEndpointOverride(header) {
+		return nil, errors.New("Custom inference endpoints are not supported; use One API")
+	}
 	token, ok := modelAuthorizationToken(header)
 	if !ok {
 		return nil, errors.New("Invalid model authorization")
@@ -93,17 +94,16 @@ func getUserByToken(gctx *gin.Context, token string) (*config.UserConfig, error)
 		}
 		user = *free
 		user.IsFree = true
+		user.Token = token
+		user.OpenaiToken = config.Config.Token
 		user.UserName = token[:15]
 		user.APIBaseUserSelected = false
 		user.APIBase = config.Config.ManagedAPIBase()
 	case isCallerModelToken(token):
 		user = config.UserConfig{
 			UserName: token[:15], Token: token, OpenaiToken: token, BYOK: true,
-			AllowedModels: []string{"*"}, APIBase: config.DefaultOneAPIBase,
+			AllowedModels: []string{"*"}, APIBase: config.Config.ManagedAPIBase(),
 		}
-		logger := gmw.GetLogger(gctx)
-		logger.Debug("use laisky\x27s oneapi token")
-		applyUserAPIBaseOverride(gctx, &user, logger)
 	default:
 		return nil, errors.New("Invalid model credential")
 	}
@@ -114,68 +114,13 @@ func getUserByToken(gctx *gin.Context, token string) (*config.UserConfig, error)
 	return &user, nil
 }
 
-// applyUserAPIBaseOverride applies strict user-provided API base for BYOK users.
-//
-// Parameters:
-//   - gctx: Current gin request context.
-//   - user: Target user config to modify in place.
-//   - logger: Request logger used for diagnostics.
-func applyUserAPIBaseOverride(gctx *gin.Context, user *config.UserConfig, logger glog.Logger) {
-	if gctx == nil || user == nil || !user.BYOK {
-		return
+// hasModelEndpointOverride rejects obsolete explicit overrides. Stored
+// preferences and the legacy operator API setting do not choose an origin.
+func hasModelEndpointOverride(header http.Header) bool {
+	for _, name := range []string{"X-Laisky-Api-Base", "X-Laisky-Openai-Api-Base", "X-OpenAI-Base-URL", "OpenAI-Base-URL", "X-Api-Base", "X-Laisky-Api-Provider"} {
+		if len(header.Values(name)) != 0 {
+			return true
+		}
 	}
-
-	raw := strings.TrimSpace(gctx.Request.Header.Get("X-Laisky-Api-Base"))
-	if raw == "" {
-		return
-	}
-
-	override, err := validateAPIBase(raw)
-	if err != nil {
-		logger.Warn("ignore invalid X-Laisky-Api-Base")
-		return
-	}
-
-	user.APIBase = override
-	user.APIBaseUserSelected = true
-
-	logger.Debug("use user's own api base")
-}
-
-// validateAPIBase validates and normalizes a user-provided API base URL.
-//
-// Parameters:
-//   - raw: Raw API base header value.
-//
-// Returns:
-//   - string: Normalized API base URL without trailing slash.
-//   - error: Non-nil when URL is invalid or unsafe.
-func validateAPIBase(raw string) (string, error) {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil {
-		return "", errors.Wrap(err, "parse api base")
-	}
-
-	if parsed.Scheme != "https" && parsed.Scheme != "http" {
-		return "", errors.Errorf("unsupported api base scheme %q", parsed.Scheme)
-	}
-
-	if parsed.Host == "" {
-		return "", errors.New("api base host is empty")
-	}
-
-	if parsed.User != nil {
-		return "", errors.New("api base must not contain user info")
-	}
-
-	if parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("api base must not contain query or fragment")
-	}
-
-	normalized := strings.TrimRight(parsed.String(), "/")
-	if normalized == "" {
-		return "", errors.New("api base is empty")
-	}
-
-	return normalized, nil
+	return false
 }

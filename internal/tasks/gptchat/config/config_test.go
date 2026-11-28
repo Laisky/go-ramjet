@@ -195,3 +195,22 @@ func TestSetupConfigWebFetchQueryForwarding(t *testing.T) {
 		require.Equal(t, enabled, Config.WebFetch.AllowQueryForwarding)
 	}
 }
+
+// TestLegacyFreeTierShape uses the established deployment fields without a
+// per-user key or a new inference endpoint setting.
+func TestLegacyFreeTierShape(t *testing.T) {
+	baseVoiceConfig(t)
+	setConfig(t, "openai.token", "fixture-shared-key")
+	setConfig(t, "openai.api", "https://legacy.invalid")
+	setConfig(t, "openai.one_api_base", "https://obsolete.invalid")
+	setConfig(t, "openai.user_tokens", []map[string]any{
+		{"token": FreetierUserToken, "api_base": "https://legacy.invalid", "allowed_models": []string{"gpt-4o-mini"}},
+	})
+	require.NoError(t, SetupConfig())
+	require.Equal(t, "fixture-shared-key", Config.Token)
+	require.Equal(t, DefaultOneAPIBase, Config.ManagedAPIBase())
+	p1, err := Config.FreeTierPolicy()
+	require.NoError(t, err)
+	require.Equal(t, []string{"gpt-4o-mini"}, p1.AllowedModels)
+	require.Empty(t, p1.OpenaiToken)
+}

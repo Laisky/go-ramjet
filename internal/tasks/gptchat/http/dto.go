@@ -76,7 +76,7 @@ type FrontendReq struct {
 	LaiskyExtra *struct {
 		ChatSwitch struct {
 			// DisableHttpsCrawler disable https crawler
-			DisableHttpsCrawler bool `json:"disable_https_crawler"`
+			DisableHttpsCrawler *bool `json:"disable_https_crawler,omitempty"`
 			// EnableGoogleSearch enable google search
 			EnableGoogleSearch bool `json:"enable_google_search"`
 			// EnableMemory enables memory hooks for this request.

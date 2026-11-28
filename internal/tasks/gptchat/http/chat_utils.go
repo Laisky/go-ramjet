@@ -509,8 +509,8 @@ func OneShotChatHandler(gctx *gin.Context) {
 	if web.AbortErr(gctx, err) {
 		return
 	}
-	if !user.BYOK || (gctx.GetHeader("X-Laisky-Api-Base") != "" && !user.APIBaseUserSelected) {
-		gctx.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "A valid caller-selected provider is required"})
+	if !user.BYOK {
+		gctx.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "A caller-owned One API key is required"})
 		return
 	}
 

@@ -82,22 +82,6 @@ func TestTenantEgressDirectWithoutProxy(t *testing.T) {
 // TestOneshotChatStaysDirectWithProxy keeps one-shot chat on its historic
 // proxy-less client: it never used the operator proxy, so admitted requests
 // still connect directly to the pinned address.
-func TestOneshotChatStaysDirectWithProxy(t *testing.T) {
-	direct := newInternalService(t, http.StatusOK, `{"choices":[{"message":{"content":"direct-answer"}}]}`)
-	egressTestSetup(t, direct.Server)
-	proxy := newRecordingProxy(t, `{"choices":[{"message":{"content":"proxy-answer"}}]}`)
-	t.Setenv("HTTP_PROXY", proxy.URL)
-	require.NoError(t, SetupHTTPCli())
-
-	answer, err := userOneshotChat(t.Context(), tenantSelectedUser("http://"+egressProviderHost), "", "", "hi")
-	require.NoError(t, err)
-	require.Equal(t, "direct-answer", answer)
-	require.Empty(t, proxy.seen())
-}
-
-// TestTenantClientsKeepTheServerTimeouts gives caller-selected requests the
-// server client's budget: the response-header wait is not shorter than the
-// whole exchange, so non-streaming model calls keep their 30 minutes.
 func TestTenantClientsKeepTheServerTimeouts(t *testing.T) {
 	egressTestSetup(t, nil)
 	client := pinnedTenantClient()

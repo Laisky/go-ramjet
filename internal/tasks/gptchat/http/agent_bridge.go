@@ -285,8 +285,8 @@ func buildResponsesHTTPRequestCtx(
 		return nil, errors.Wrap(err, "new request")
 	}
 
-	if deps.RequestHeader != nil {
-		CopyHeader(req.Header, deps.RequestHeader)
+	if hasModelEndpointOverride(deps.RequestHeader) {
+		return nil, errors.New("Custom inference endpoints are not supported; use One API")
 	}
 	req.Header.Set("content-type", "application/json")
 	req.Header.Set("authorization", "Bearer "+deps.User.OpenaiToken)
@@ -615,6 +615,9 @@ func StreamUpstreamResponsesEventsCtx(
 	req *OpenAIResponsesReq,
 	handler func(ResponsesRawEvent) error,
 ) (*OpenAIResponsesResp, http.Header, error) {
+	if deps.User != nil && deps.User.IsFree {
+		return nil, nil, errFreeTextOnly
+	}
 	if handler == nil {
 		return nil, nil, errors.New("nil event handler")
 	}

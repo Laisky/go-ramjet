@@ -1,82 +1,66 @@
 # GPTChat models, access and billing
 
-The GPTChat picker shows all supported models to free users. Entries outside
-the configured usage allowlist are marked **Unavailable**. Discovery does not
-grant inference permission. The existing allowlists, free and expensive model
-limits (including the 10-minute expensive-model interval), request bounds and
-application token reservations still apply to ordinary GPTChat requests.
+GPTChat sends all model inference to [One API](https://oneapi.laisky.com).
+One API owns model permissions, routing, pricing, usage accounting, and
+settlement. Go-ramjet does not calculate a model price, look up a billing
+balance to admit a turn, or submit a second charge. Existing account, payment,
+top-up, and storage functions remain separate.
 
-## Billing ownership
+## Free: native text chat only
 
-One API handles routing, pricing, usage accounting and settlement for all
-platform-managed inference. When a user selects a provider with a caller-owned
-key, that provider handles its own billing. Go-ramjet does not look up a price,
-check a billing balance, or submit a second inference charge. Ordinary payment
-and top-up flows remain separate.
+The native anonymous/default identity and valid `FREETIER-` identities can use
+plain text chat. The static picker can list supported text models; discovery
+does not grant permission. The server admits each logical free turn before
+calling a model or preparing optional features. It checks the existing
+allowlist, free and expensive model limits (including the 10-minute
+expensive-model interval), request bounds, and application token reservations.
+If policy, quota, credential, or the shared rate limiter is unavailable,
+free inference fails closed.
 
-## Credentials and routes
+A URL typed into free chat is literal text; GPTChat does not fetch it.
+Free chat does not support images or vision, attachments, transcription,
+speech, realtime audio, web search or URL enrichment, agent mode, MCP or
+function calling, or model-powered memory or summaries. Explicit requests
+for these features are rejected even when sent directly to the API. The
+browser does not enable these options for free users.
 
-- `/gptchat/oneapi/*` is for caller-owned One API tokens only. Send exactly one
-  `Authorization: Bearer <token>` header. The proxy does not accept or replace
-  free-tier and session credentials, filter model lists, or retry with a
-  shared key. One API enforces the caller token's permissions and quotas.
-- Free-tier discovery uses the static picker. Free-tier microphone requests go
-  to `POST /gptchat/audio/transcriptions`, which accepts one file (up to 25 MiB)
-  and the `whisper-1` model. It applies GPTChat's model policy and sends the
-  request to One API. Enable `whisper-1` in the free-tier allowlist and the
-  corresponding One API token scope if you offer free-tier microphone input.
-  Caller-selected provider audio uses the existing tenant egress checks.
-- The SPA continues to show One API's reported request cost for One API
-  caller-owned keys. It does not query a shared token's costs, or send a
-  different provider's key to One API for cost lookup.
+## BYOK: use your own One API key
 
-## Operator migration
+Use the original caller-owned One API key. GPTChat does not substitute a
+shared key when the upstream rejects it, restrict BYOK to the free model list,
+or forward it to a different provider. Arbitrary inference endpoints are
+not supported; obsolete saved provider URLs do not route credentials.
+Remove any endpoint override from an older client. For native features that
+require a key, paste a One API key, not a Laisky account, session, or sync key.
 
-Set the managed model endpoint to `openai.one_api_base` (default:
-`https://oneapi.laisky.com`). To enable native GPTChat free tier, configure
-exactly one `openai.user_tokens` entry whose `token` is
-`DEFAULT_PROXY_TOKEN`, with its own restricted One API `openai_token`
-and explicit `allowed_models`. Omit the entry to disable free inference.
-The free entry cannot disable its limits or use another provider base; no
-global `openai.token` or separate image credential/URL is used. Configure
-positive model rate-limit intervals (the expensive model default is 600
-seconds). Independently restrict the shared credential by model and quota
-in One API. A missing or unavailable local policy denies shared-key inference.
+- `POST /gptchat/chat/oneshot` stays public and BYOK-only. Its request and
+  response formats are unchanged.
+- `/gptchat/oneapi/*` is a BYOK-only proxy. Send exactly one
+  `Authorization: Bearer <token>` header. One API authorizes the requested
+  model and call; the proxy keeps the response status and retry headers.
+- Use the standard One API-compatible image generation and edit APIs. The
+  historical `/images/generations/flux/:model` and `/images/edit/flux/:model`
+  aliases are removed. GPTChat application image routes that handle stored
+  results also require BYOK. Existing stored images are not migrated or deleted.
+- Image, transcription and speech models must be enabled for the caller in
+  One API. The existing `GET /gptchat/audio/tts` route returns WAV; use
+  `openai.voice.speech_model` and `openai.voice.speech_voice` to select the
+  One API model and voice. The SPA may display usage reported for the
+  caller's own One API key.
 
-Before deploying a config with a free-tier entry, check the actual token's
-policy in One API: model restrictions must be enabled, its allowed models
-must not exceed the free-tier grants, and it must have a finite quota.
-Check the token's scope and the enabled One API channels separately: an
-allowed model still needs a serving channel. If a scoped token is not ready,
-remove the free-tier entry before deploying to keep BYOK available rather
-than reusing a general-purpose token. Leave microphone and speech disabled
-for free users unless the corresponding model and capability checks below
-are satisfied. Do not put the upstream token in the PR or deployment logs.
+## Operator checklist
 
-The public `POST /gptchat/chat/oneshot` keeps its request and response
-format but now requires an explicit caller-owned model key. Anonymous
-and free-tier credentials are not accepted. Your selected provider receives
-the original key, including on requests that fail upstream. Native
-free-tier chat uses one admitted turn budget across model rounds, retries,
-subagents and auxiliary model calls. Legacy Google Search and Ramjet URL
-chunking require BYOK and are skipped in free-tier chat; neither service
-receives the shared inference key.
+Reuse the existing `openai.token` for native free text, together with the
+existing `DEFAULT_PROXY_TOKEN` entry in `openai.user_tokens`, explicit
+`allowed_models`, and positive limiter settings. No new per-user token field,
+endpoint setting, or storage migration is needed. Only the native free
+text branch may use this token; no other inference endpoint may fall back
+to it. If the free entry or policy is not valid, leave free inference disabled;
+BYOK remains independent.
 
-If an Azure
-deployment is used for image generation, configure its channel and model
-mapping in One API first. The public image generation and editing endpoints,
-including the historical Flux aliases, still accept the same client requests.
-The private direct Azure/Replicate implementation and local external billing
-settings are no longer used. No stored image or billing data is migrated or
-deleted by this change.
-
-The existing GET `/gptchat/audio/tts` endpoint still returns WAV audio. Configure
-an enabled WAV-capable One API model and voice using
-`openai.voice.speech_model` and `openai.voice.speech_voice`. Azure Speech SDK
-settings are no longer used. Before publishing, verify the image, transcription
-and speech models are enabled for the applicable One API tokens and channels.
-For free-tier speech, allow both the GPTChat capability `tts` and the exact
-configured speech model in GPTChat; enable the actual model in One API.
-
-Catalog visibility is not a health check or a promise that a provider still
-serves a model.
+Before enabling free inference, confirm in One API that the existing shared
+token has model restrictions enabled, is limited to the intended free text
+models, has a finite quota, and has a serving channel for each enabled model.
+Do not grant image, transcription, speech or agent use to the shared token.
+Keep the token value out of the PR and logs. Model picker visibility is not
+a health check.

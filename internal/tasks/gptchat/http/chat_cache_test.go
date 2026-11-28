@@ -280,7 +280,7 @@ func cacheTenantUpstream(t *testing.T, answer string) (*httptest.Server, *atomic
 
 // TestChatResponseCacheIsolatesTenants verifies that a cached chat answer is only
 // served to the API key and upstream that produced it. A BYOK caller chooses its
-// own upstream through X-Laisky-Api-Base, so an answer cached for one tenant may
+// own upstream in earlier releases, so an answer cached for one tenant may
 // have been written by that tenant; serving it to another tenant sending the same
 // body would let one tenant answer another tenant's question.
 func TestChatResponseCacheIsolatesTenants(t *testing.T) {

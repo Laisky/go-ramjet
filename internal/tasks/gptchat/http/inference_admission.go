@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"slices"
+	"strings"
 	"sync/atomic"
 
 	"github.com/Laisky/errors/v2"
@@ -11,10 +12,6 @@ import (
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 )
-
-// freeTurnModelCalls caps all physical model requests in a single admitted
-// chat turn, including concurrent auxiliary calls and application retries.
-const freeTurnModelCalls = 24
 
 type inferenceBudgetKey struct{}
 
@@ -65,7 +62,7 @@ func consumeInferenceCall(ctx context.Context, user *config.UserConfig, model st
 		subtle.ConstantTimeCompare([]byte(budget.user.OpenaiToken), []byte(user.OpenaiToken)) != 1 {
 		return errors.New("Free-tier inference requires an admitted parent request")
 	}
-	if model != budget.model && !isLowCostFreeModel(model) {
+	if model != budget.model {
 		return errors.Errorf("Free-tier auxiliary model %q requires separate admission", model)
 	}
 	for {
@@ -89,4 +86,48 @@ func limitFreeResponsesOutput(user *config.UserConfig, req *OpenAIResponsesReq) 
 		req.MaxOutputTokens = freeUserMaxTokens
 	}
 	return nil
+}
+
+var errFreeTextOnly = errors.New("Free tier supports plain text chat only; use your own One API key for other features")
+
+// validateFreeTextRequest rejects explicit non-text features before admission or preparation.
+func validateFreeTextRequest(req *FrontendReq) error {
+	if !isFreeTextModel(req.Model) || len(req.Tools) != 0 || req.ToolChoice != nil ||
+		len(req.MCPServers) != 0 || (req.EnableMCP != nil && *req.EnableMCP) || req.N > 1 {
+		return errFreeTextOnly
+	}
+	if req.LaiskyExtra != nil {
+		settings := req.LaiskyExtra.ChatSwitch
+		if settings.EnableGoogleSearch || (settings.DisableHttpsCrawler != nil && !*settings.DisableHttpsCrawler) ||
+			(settings.EnableMemory != nil && *settings.EnableMemory) || (settings.AgentMode != nil && *settings.AgentMode) {
+			return errFreeTextOnly
+		}
+	}
+	for _, msg := range req.Messages {
+		switch msg.Role.String() {
+		case "", "user", "assistant", "system", "developer":
+		default:
+			return errFreeTextOnly
+		}
+		if len(msg.Files) != 0 {
+			return errFreeTextOnly
+		}
+		for _, part := range msg.Content.ArrayContent {
+			if (part.Type != "text" && part.Type != "input_text") || part.ImageUrl != nil {
+				return errFreeTextOnly
+			}
+		}
+	}
+	return nil
+}
+
+// isFreeTextModel excludes known non-chat model families even if an old
+// allowlist includes them. One API independently scopes the shared credential
+// to the remaining allowed text models.
+func isFreeTextModel(model string) bool {
+	model = strings.ToLower(model)
+	return !isImageModel(model) && !strings.Contains(model, "whisper") &&
+		!strings.Contains(model, "tts") && !strings.Contains(model, "audio") &&
+		!strings.Contains(model, "realtime") && !strings.Contains(model, "transcribe") &&
+		!strings.Contains(model, "embedding") && !strings.Contains(model, "video")
 }

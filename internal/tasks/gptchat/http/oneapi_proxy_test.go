@@ -1,10 +1,8 @@
 package http
 
 import (
-	"bytes"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -117,7 +115,6 @@ func TestOneAPIProxyPreservesUpstreamContract(t *testing.T) {
 			c.Request.Header.Set("Authorization", tc.auth)
 			c.Request.Header.Set("Cookie", "session=synthetic")
 			c.Request.Header.Set(ramjetSessionHeader, "Bearer synthetic-separate")
-			c.Request.Header.Set("X-Laisky-Api-Base", "https://fixture.invalid")
 			OneapiProxyHandler(c)
 			require.Equal(t, tc.status, w.Code)
 			require.Equal(t, tc.response, w.Body.String())
@@ -130,56 +127,3 @@ func TestOneAPIProxyPreservesUpstreamContract(t *testing.T) {
 
 // TestGPTChatAudioTranscriptionAdmission checks that the dedicated route
 // uses shared credentials only for a configured, permitted transcription.
-func TestGPTChatAudioTranscriptionAdmission(t *testing.T) {
-	for _, tc := range []struct {
-		name, token, model, allowed string
-		duplicate, oversized        bool
-		status, calls               int
-	}{
-		{"allowed free tier", "FREETIER-synthetic-browser", "whisper-1", "whisper-1", false, false, 200, 1},
-		{"not in allowlist", "FREETIER-synthetic-browser", "whisper-1", "gpt-4o-mini", false, false, 400, 0},
-		{"unsupported model", "FREETIER-synthetic-browser", "other", "whisper-1", false, false, 400, 0},
-		{"duplicate field", "FREETIER-synthetic-browser", "whisper-1", "whisper-1", true, false, 400, 0},
-		{"oversized", "FREETIER-synthetic-browser", "whisper-1", "whisper-1", false, true, 413, 0},
-		{"caller token uses proxy instead", testCallerOneAPIToken, "whisper-1", "*", false, false, 401, 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			byokAuditSetup(t)
-			config.Config.RateLimitExpensiveModelsIntervalSeconds = 600
-			stubInferenceLimiters(t, true)
-			config.Config.UserTokens = []*config.UserConfig{{
-				Token: config.FreetierUserToken, OpenaiToken: testSharedOneAPIToken, APIBase: "https://" + oneAPIHost,
-				AllowedModels: []string{tc.allowed},
-			}}
-			var buf bytes.Buffer
-			writer := multipart.NewWriter(&buf)
-			file, err := writer.CreateFormFile("file", "sample.webm")
-			require.NoError(t, err)
-			_, err = io.WriteString(file, "synthetic audio data")
-			require.NoError(t, err)
-			require.NoError(t, writer.WriteField("model", tc.model))
-			if tc.duplicate {
-				require.NoError(t, writer.WriteField("model", tc.model))
-			}
-			require.NoError(t, writer.Close())
-			if tc.oversized {
-				buf.Write(make([]byte, transcriptionBodyLimit+1))
-			}
-			w := httptest.NewRecorder()
-			ctx, _ := gin.CreateTestContext(w)
-			ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/audio/transcriptions", &buf)
-			ctx.Request.Header.Set("Authorization", "Bearer "+tc.token)
-			ctx.Request.Header.Set("Content-Type", writer.FormDataContentType())
-			calls := 0
-			httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
-				calls++
-				require.Equal(t, "https://oneapi.laisky.com/v1/audio/transcriptions", req.URL.String())
-				require.Equal(t, "Bearer "+testSharedOneAPIToken, req.Header.Get("Authorization"))
-				return byokAuditResponse(req, `{"text":"synthetic"}`), nil
-			})}
-			AudioTranscriptionHandler(ctx)
-			require.Equal(t, tc.status, w.Code, w.Body.String())
-			require.Equal(t, tc.calls, calls)
-		})
-	}
-}

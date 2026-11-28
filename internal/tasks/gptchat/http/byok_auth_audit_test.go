@@ -23,9 +23,9 @@ func byokAuthAuditContext(t *testing.T, key string) (*gin.Context, *observer.Obs
 	originalConfig, originalLogger := config.Config, log.Logger
 	t.Cleanup(func() { config.Config, log.Logger = originalConfig, originalLogger })
 	config.Config = &config.OpenAI{
-		API: "https://default.test", OneAPIBase: "https://free.test",
+		API: "https://default.test", Token: "SERVER_SYNTHETIC_ONLY_KEY",
 		RateLimitExpensiveModelsIntervalSeconds: 600, RateLimitFreeModelsIntervalSeconds: 1,
-		UserTokens: []*config.UserConfig{{Token: config.FreetierUserToken, UserName: "public", APIBase: "https://free.test", OpenaiToken: "SERVER_SYNTHETIC_ONLY_KEY", AllowedModels: []string{"gpt-4o-mini"}}},
+		UserTokens: []*config.UserConfig{{Token: config.FreetierUserToken, UserName: "public", APIBase: "https://free.test", AllowedModels: []string{"gpt-4o-mini"}}},
 	}
 	core, entries := observer.New(zap.DebugLevel)
 	logger, err := glog.NewWithName("byok-audit", glog.LevelDebug, zap.WrapCore(func(zapcore.Core) zapcore.Core { return core }))
@@ -43,12 +43,11 @@ func byokAuthAuditContext(t *testing.T, key string) (*gin.Context, *observer.Obs
 func TestBYOKAuthAuditIdentityAndCredentialsPreserved(t *testing.T) {
 	key := "sk-SYNTHETIC-ONLY-PRIVATE-KEY-0123456789"
 	ctx, _ := byokAuthAuditContext(t, key)
-	ctx.Request.Header.Set("X-Laisky-Api-Base", "http://100.64.0.10:3000")
 	user, err := getUserByAuthHeader(ctx)
 	require.NoError(t, err)
 	require.Equal(t, key, user.OpenaiToken)
 	require.Equal(t, key[:15], user.UserName)
-	require.Equal(t, "http://100.64.0.10:3000", user.APIBase)
+	require.Equal(t, config.DefaultOneAPIBase, user.APIBase)
 	require.Equal(t, key, GetRawUserToken(ctx))
 }
 
@@ -56,17 +55,11 @@ func TestBYOKAuthAuditIdentityAndCredentialsPreserved(t *testing.T) {
 func TestBYOKAuthAuditKeyExcludedFromLogs(t *testing.T) {
 	key := "sk-SYNTHETIC-ONLY-PRIVATE-KEY-0123456789"
 	ctx, entries := byokAuthAuditContext(t, key)
-	ctx.Request.Header.Set("X-Laisky-Api-Base", "http://100.64.0.10:3000")
 	_, err := getUserByAuthHeader(ctx)
 	require.NoError(t, err)
 	logged := fmt.Sprint(entries.All())
 	require.NotContains(t, logged, key)
 	require.NotContains(t, logged, key[:15])
-	for _, message := range []string{"use laisky's oneapi token", "use user's own api base"} {
-		categorical := entries.FilterMessage(message).All()
-		require.Len(t, categorical, 1)
-		require.Empty(t, categorical[0].ContextMap(), "credential diagnostics must not emit derived values")
-	}
 }
 
 // TestBYOKAuthAuditInvalidKeyExcludedFromErrors requires rejected synthetic credentials to be absent from errors.
@@ -91,13 +84,10 @@ func TestBYOKAuthAuditInvalidURLCredentialsExcludedFromLogs(t *testing.T) {
 		t.Run(base, func(t *testing.T) {
 			ctx, entries := byokAuthAuditContext(t, "sk-SYNTHETIC-ONLY-PRIVATE-KEY")
 			ctx.Request.Header.Set("X-Laisky-Api-Base", base)
-			user, err := getUserByAuthHeader(ctx)
-			require.NoError(t, err)
-			require.Equal(t, "https://oneapi.laisky.com", user.APIBase)
+			_, err := getUserByAuthHeader(ctx)
+			require.Error(t, err)
+			require.NotContains(t, err.Error(), base)
 			require.NotContains(t, fmt.Sprint(entries.All()), base)
-			categorical := entries.FilterMessage("ignore invalid X-Laisky-Api-Base").All()
-			require.Len(t, categorical, 1)
-			require.Empty(t, categorical[0].ContextMap(), "provider diagnostics must not emit derived values")
 		})
 	}
 }
@@ -106,11 +96,10 @@ func TestBYOKAuthAuditInvalidURLCredentialsExcludedFromLogs(t *testing.T) {
 func TestBYOKAuthAuditFreeTierCredentialExcludedFromLogs(t *testing.T) {
 	key := "FREETIER-SYNTHETIC-PRIVATE-CLIENT-0123456789"
 	ctx, entries := byokAuthAuditContext(t, key)
-	ctx.Request.Header.Set("X-Laisky-Api-Base", "http://ignored.test")
 	user, err := getUserByAuthHeader(ctx)
 	require.NoError(t, err)
 	require.Equal(t, key[:15], user.UserName)
 	require.Equal(t, "SERVER_SYNTHETIC_ONLY_KEY", user.OpenaiToken)
-	require.Equal(t, "https://free.test", user.APIBase)
+	require.Equal(t, config.DefaultOneAPIBase, user.APIBase)
 	require.NotContains(t, fmt.Sprint(entries.All()), key)
 }

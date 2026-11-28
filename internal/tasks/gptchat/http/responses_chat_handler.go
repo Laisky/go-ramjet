@@ -79,6 +79,10 @@ func ChatHandler(ctx *gin.Context) {
 func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 	logger := gmw.GetLogger(ctx)
 	frontendReq, user, responsesReq, err := convert2UpstreamResponsesRequest(ctx)
+	if errors.Is(err, errFreeTextOnly) {
+		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"err": err.Error()})
+		return err
+	}
 	if web.AbortErr(ctx, err) {
 		return err
 	}
@@ -178,7 +182,7 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 		}
 		lastCalls = len(calls)
 
-		if len(calls) == 0 {
+		if user.IsFree || len(calls) == 0 {
 			finalText = extractOutputTextFromResponses(resp)
 			break
 		}
@@ -388,7 +392,7 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 	}
 
 	frontendReq := &FrontendReq{}
-	requestMemoryEnabled := true
+	requestMemoryEnabled := !user.IsFree
 	if gutils.Contains([]string{http.MethodPost, http.MethodPut}, ctx.Request.Method) {
 		frontendReq, err = bodyChecker(ctx.Request.Body)
 		if err != nil {
@@ -398,6 +402,14 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 		logger.Debug("received frontend request",
 			zap.Any("request", sanitizePayloadForLog(frontendReq)),
 		)
+
+		if user.IsFree {
+			if err := validateFreeTextRequest(frontendReq); err != nil {
+				return nil, nil, nil, err
+			}
+			noTools := false
+			frontendReq.EnableMCP = &noTools
+		}
 
 		if err := IsModelAllowed(ctx, user, frontendReq); err != nil {
 			return nil, nil, nil, errors.Wrapf(err, "check is model allowed for user %q", user.UserName)
@@ -414,12 +426,12 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 			_ = reservation
 		}
 
-		grantInferenceBudget(ctx, user, frontendReq.Model, freeTurnModelCalls)
+		grantInferenceBudget(ctx, user, frontendReq.Model, 1)
 
 		// enhance user query
 		if !user.IsFree && config.Config.RamjetURL != "" &&
 			frontendReq.LaiskyExtra != nil &&
-			!frontendReq.LaiskyExtra.ChatSwitch.DisableHttpsCrawler {
+			(frontendReq.LaiskyExtra.ChatSwitch.DisableHttpsCrawler == nil || !*frontendReq.LaiskyExtra.ChatSwitch.DisableHttpsCrawler) {
 			if err := frontendReq.embeddingUrlContent(ctx, user); err != nil {
 				return nil, nil, nil, errors.Wrap(err, "enhance user query")
 			}

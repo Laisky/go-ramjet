@@ -21,8 +21,9 @@ List/delete datasets and list chatbots require the ownership session without
 requiring a model key. With an empty model key they omit Authorization, provider
 base, and caller UID. Upload and chatbot activation retain a separately
 validated caller model key in Bearer Authorization; valid keys remain unchanged.
-Optional `X-Laisky-Api-Base` remains a model-routing option. Server verification
-and the independent Ramjet registry decide ownership.
+The browser does not send a model endpoint override. Model-bearing requests
+use the caller's One API key, separate from the verified account credential.
+Server verification and the independent Ramjet registry decide ownership.
 
 Account/session/model request-boundary changes synchronously clear displayed
 items and abort stale responses. Generic chat, account, sync, and anonymous

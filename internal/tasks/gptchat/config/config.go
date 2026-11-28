@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"net/url"
 	"strings"
 
 	"github.com/Laisky/errors/v2"
@@ -43,7 +42,6 @@ func SetupConfig() (err error) {
 		gutils.OptionalVal(&Config.RateLimiterBackend, "redis")))
 	Config.API = trimUrl(gutils.OptionalVal(
 		&Config.API, "https://api.openai.com"))
-	Config.OneAPIBase = trimUrl(gutils.OptionalVal(&Config.OneAPIBase, DefaultOneAPIBase))
 	Config.RamjetURL = trimUrl(gutils.OptionalVal(
 		&Config.RamjetURL, "https://app.laisky.com"))
 	Config.MemoryProject = strings.TrimSpace(gutils.OptionalVal(&Config.MemoryProject, "go-ramjet-memory"))
@@ -133,10 +131,6 @@ func SetupConfig() (err error) {
 		return errors.New("openai.web_fetch.firecrawl.api_key is required when firecrawl is enabled")
 	}
 
-	if _, err := Config.FreeTierPolicy(); err != nil {
-		return errors.Wrap(err, "validate free-tier inference configuration")
-	}
-
 	return nil
 }
 
@@ -202,8 +196,10 @@ type OpenAI struct {
 	Gateway string `json:"gateway" mapstructure:"gateway"`
 	// API (optional) openai api base url, default is https://api.openai.com
 	API string `json:"api" mapstructure:"api"`
-	// OneAPIBase defines the deployment allowed to receive managed media requests.
-	OneAPIBase string `json:"-" mapstructure:"one_api_base"`
+	// OneAPIBase is an in-process transport test seam, not a deployment setting.
+	OneAPIBase string `json:"-" mapstructure:"-"`
+	// Token is the existing operator-owned credential, used only for free text.
+	Token string `json:"-" mapstructure:"token"`
 	// ToolLoopMaxRounds limits how many rounds the backend will execute tools for a single user request.
 	// Default is 5.
 	ToolLoopMaxRounds int `json:"tool_loop_max_rounds" mapstructure:"tool_loop_max_rounds"`
@@ -410,8 +406,8 @@ type UserConfig struct {
 	// Token (required) client's tenant token, not the openai token
 	Token string `json:"-" mapstructure:"token"`
 	// OpenaiToken is the only inference key: the original BYOK key or the
-	// explicitly configured restricted One API key on the free-tier entry.
-	OpenaiToken string `json:"-" mapstructure:"openai_token"`
+	// operator-owned One API key, selected only for native free text.
+	OpenaiToken string `json:"-" mapstructure:"-"`
 
 	// APIBase (optional) api base url, default is global default api base
 	APIBase string `json:"api_base" mapstructure:"api_base"`
@@ -491,23 +487,15 @@ func (c *OpenAI) FreeTierPolicy() (*UserConfig, error) {
 	if policy == nil {
 		return nil, nil
 	}
-	if strings.TrimSpace(policy.OpenaiToken) == "" || strings.TrimSpace(policy.OpenaiToken) != policy.OpenaiToken ||
+	if strings.TrimSpace(c.Token) == "" || strings.TrimSpace(c.Token) != c.Token ||
 		policy.BYOK || policy.NoLimitExpensiveModels || len(policy.AllowedModels) == 0 ||
 		c.RateLimitExpensiveModelsIntervalSeconds <= 0 || c.RateLimitFreeModelsIntervalSeconds <= 0 {
-		return nil, errors.New("Free-tier policy requires a dedicated key, explicit models, and positive rate limits without bypasses")
-	}
-	endpoint, err := url.Parse(c.ManagedAPIBase())
-	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" ||
-		endpoint.Fragment != "" || (endpoint.Scheme != "https" && endpoint.Scheme != "http") {
-		return nil, errors.New("Free-tier inference requires a valid openai.one_api_base")
+		return nil, errors.New("Free-tier policy requires openai.token, explicit models, and positive rate limits without bypasses")
 	}
 	for _, model := range policy.AllowedModels {
 		if model == "" || model == "*" || strings.TrimSpace(model) != model {
 			return nil, errors.New("Free-tier model allowlist must contain explicit model IDs")
 		}
-	}
-	if policy.APIBase != "" && trimUrl(policy.APIBase) != c.ManagedAPIBase() {
-		return nil, errors.New("Free-tier API base must match openai.one_api_base")
 	}
 	return policy, nil
 }
