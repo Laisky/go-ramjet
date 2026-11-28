@@ -45,7 +45,7 @@ func getUserByAuthHeader(gctx *gin.Context) (*config.UserConfig, error) {
 
 	header := gctx.Request.Header
 	if hasModelEndpointOverride(header) {
-		return nil, errors.New("Custom inference endpoints are not supported; use One API")
+		return nil, errUnsupportedModelEndpoint
 	}
 	token, ok := modelAuthorizationToken(header)
 	if !ok {
@@ -123,3 +123,5 @@ func hasModelEndpointOverride(header http.Header) bool {
 	}
 	return false
 }
+
+var errUnsupportedModelEndpoint = errors.New("Custom inference endpoints are not supported; use One API")

@@ -501,6 +501,10 @@ func bodyChecker(body io.ReadCloser) (userReq *FrontendReq, err error) {
 
 // OneShotChatHandler handle one shot chat request
 func OneShotChatHandler(gctx *gin.Context) {
+	if hasModelEndpointOverride(gctx.Request.Header) {
+		gctx.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": errUnsupportedModelEndpoint.Error()})
+		return
+	}
 	if token, ok := modelAuthorizationToken(gctx.Request.Header); !ok || !isCallerModelToken(token) {
 		gctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "A caller-provided model API key is required"})
 		return

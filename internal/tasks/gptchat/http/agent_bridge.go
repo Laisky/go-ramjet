@@ -286,7 +286,7 @@ func buildResponsesHTTPRequestCtx(
 	}
 
 	if hasModelEndpointOverride(deps.RequestHeader) {
-		return nil, errors.New("Custom inference endpoints are not supported; use One API")
+		return nil, errUnsupportedModelEndpoint
 	}
 	req.Header.Set("content-type", "application/json")
 	req.Header.Set("authorization", "Bearer "+deps.User.OpenaiToken)

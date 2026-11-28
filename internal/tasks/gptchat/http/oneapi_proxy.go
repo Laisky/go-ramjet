@@ -19,6 +19,10 @@ const oneAPIHost = "oneapi.laisky.com"
 // OneapiProxyHandler forwards requests to the fixed One API host with only an
 // explicitly supplied caller-owned model token. One API decides token scope.
 func OneapiProxyHandler(ctx *gin.Context) {
+	if hasModelEndpointOverride(ctx.Request.Header) {
+		ctx.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": errUnsupportedModelEndpoint.Error()})
+		return
+	}
 	token, ok := callerOneAPIToken(ctx.Request.Header)
 	if !ok {
 		ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "A caller-provided One API token is required"})
