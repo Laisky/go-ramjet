@@ -22,7 +22,6 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/sync/semaphore"
 
-	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 	"github.com/Laisky/go-ramjet/library/log"
 	rutils "github.com/Laisky/go-ramjet/library/redis"
 )
