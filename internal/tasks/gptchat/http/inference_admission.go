@@ -16,9 +16,9 @@ import (
 type inferenceBudgetKey struct{}
 
 type inferenceBudget struct {
-	user      *config.UserConfig
-	model     string
-	remaining atomic.Int32
+	user  *config.UserConfig
+	model string
+	spent atomic.Bool
 }
 
 // checkFreeModel checks an exact capability on an authenticated free-tier user.
@@ -33,13 +33,12 @@ func checkFreeModel(user *config.UserConfig, model string) error {
 }
 
 // grantInferenceBudget binds an already admitted operation to the request.
-// A single-operation endpoint receives one slot; chat receives a bounded turn.
-func grantInferenceBudget(ctx *gin.Context, user *config.UserConfig, model string, calls int32) {
+// Only the native text route may grant its one outbound call.
+func grantInferenceBudget(ctx *gin.Context, user *config.UserConfig, model string) {
 	if !user.IsFree {
 		return
 	}
 	budget := &inferenceBudget{user: user, model: model}
-	budget.remaining.Store(calls)
 	ctx.Request = ctx.Request.WithContext(context.WithValue(ctx.Request.Context(), inferenceBudgetKey{}, budget))
 }
 
@@ -63,17 +62,12 @@ func consumeInferenceCall(ctx context.Context, user *config.UserConfig, model st
 		return errors.New("Free-tier inference requires an admitted parent request")
 	}
 	if model != budget.model {
-		return errors.Errorf("Free-tier auxiliary model %q requires separate admission", model)
+		return errors.Errorf("Free-tier chat cannot switch to auxiliary model %q", model)
 	}
-	for {
-		remaining := budget.remaining.Load()
-		if remaining <= 0 {
-			return errors.New("Free-tier inference budget exhausted")
-		}
-		if budget.remaining.CompareAndSwap(remaining, remaining-1) {
-			return nil
-		}
+	if !budget.spent.CompareAndSwap(false, true) {
+		return errors.New("Free-tier inference budget exhausted")
 	}
+	return nil
 }
 
 // limitFreeResponsesOutput caps a free-tier model response even when an

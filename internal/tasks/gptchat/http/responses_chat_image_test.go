@@ -108,7 +108,6 @@ func TestSendChatImageGenerationBoundsOpenAIImageCount(t *testing.T) {
 				APIBase: config.Config.API, IsFree: tc.free, BYOK: !tc.free, AllowedModels: []string{"dall-e-3"},
 			}
 
-			grantInferenceBudget(gctx, user, "dall-e-3", 1)
 			err := sendChatImageGeneration(gctx, imageCountTestRequest(tc.requested), user)
 			require.Error(t, err)
 			require.Equal(t, int64(tc.want), sentN.Load())
@@ -275,7 +274,6 @@ func TestSendChatImageGenerationDelegatesBilling(t *testing.T) {
 			gctx := f.install(t)
 
 			user := inferenceImageUser(tc.free)
-			grantInferenceBudget(gctx, user, "dall-e-3", 1)
 			err := sendChatImageGeneration(gctx, imageCountTestRequest(tc.requested), user)
 			if tc.delivered == 0 {
 				require.Error(t, err)

@@ -430,7 +430,7 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 			_ = reservation
 		}
 
-		grantInferenceBudget(ctx, user, frontendReq.Model, 1)
+		grantInferenceBudget(ctx, user, frontendReq.Model)
 
 		// enhance user query
 		if !user.IsFree && config.Config.RamjetURL != "" &&

@@ -89,7 +89,7 @@ func TestFreeTierBudgetGuardsAllResponsesAttempts(t *testing.T) {
 	require.Zero(t, calls)
 
 	require.NoError(t, IsModelAllowed(gctx, user, &FrontendReq{Model: body.Model}))
-	grantInferenceBudget(gctx, user, body.Model, 1)
+	grantInferenceBudget(gctx, user, body.Model)
 	ctx := gctx.Request.Context()
 	_, _, err = CallUpstreamResponsesCtx(ctx, deps, &OpenAIResponsesReq{Model: "unlisted"})
 	require.ErrorContains(t, err, "not allowed")
