@@ -43,6 +43,16 @@ positive model rate-limit intervals (the expensive model default is 600
 seconds). Independently restrict the shared credential by model and quota
 in One API. A missing or unavailable local policy denies shared-key inference.
 
+Before deploying a config with a free-tier entry, check the actual token's
+policy in One API: model restrictions must be enabled, its allowed models
+must not exceed the free-tier grants, and it must have a finite quota.
+Check the token's scope and the enabled One API channels separately: an
+allowed model still needs a serving channel. If a scoped token is not ready,
+remove the free-tier entry before deploying to keep BYOK available rather
+than reusing a general-purpose token. Leave microphone and speech disabled
+for free users unless the corresponding model and capability checks below
+are satisfied. Do not put the upstream token in the PR or deployment logs.
+
 The public `POST /gptchat/chat/oneshot` keeps its request and response
 format but now requires an explicit caller-owned model key. Anonymous
 and free-tier credentials are not accepted. Your selected provider receives
