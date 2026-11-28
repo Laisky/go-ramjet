@@ -44,11 +44,12 @@ func RamjetProxyHandler(ctx *gin.Context) {
 	}
 
 	req.Header = ctx.Request.Header.Clone()
+	req.Header.Del("X-Laisky-Api-Base")
 	req.Header.Del("Accept-Encoding") // do not disable gzip
 	if _, routeErr := ramjetPrivateRoute(req); abortRamjetAccountAuth(ctx, routeErr) {
 		return
 	}
-	if !ramjetMetadataOnly(req) || ctx.GetHeader("Authorization") != "" {
+	if !ramjetMetadataOnly(req) {
 		if err = setUserAuth(ctx, req); web.AbortErr(ctx, err) {
 			return
 		}
@@ -59,14 +60,11 @@ func RamjetProxyHandler(ctx *gin.Context) {
 		req.Header.Set("X-Laisky-User-Is-Free", "true")
 	}
 
-	private, accountErr := setRamjetAccountAuth(ctx, req)
+	_, accountErr := setRamjetAccountAuth(ctx, req)
 	if abortRamjetAccountAuth(ctx, accountErr) {
 		return
 	}
-	client := httpcli
-	if private {
-		client = privateRamjetHTTPClient(httpcli)
-	}
+	client := privateRamjetHTTPClient(httpcli)
 
 	resp, err := client.Do(req) //nolint: bodyclose
 	if web.AbortErr(ctx, err) {
@@ -74,9 +72,9 @@ func RamjetProxyHandler(ctx *gin.Context) {
 	}
 
 	defer gutils.LogErr(resp.Body.Close, log.Logger)
-	if private && resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode < http.StatusBadRequest {
-		// Do not expose a backend redirect for a browser to replay the session.
-		ctx.AbortWithStatusJSON(http.StatusBadGateway, gin.H{"error": "Private dataset service returned a redirect"})
+	if resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode < http.StatusBadRequest {
+		// Do not expose backend redirects for callers to replay credentials.
+		ctx.AbortWithStatusJSON(http.StatusBadGateway, gin.H{"error": "Dataset service returned a redirect"})
 		return
 	}
 	payload, err := io.ReadAll(resp.Body)
@@ -91,7 +89,7 @@ func RamjetProxyHandler(ctx *gin.Context) {
 
 		ctx.Header(k, v[0])
 	}
-	ctx.Header("Access-Control-Expose-Headers", "x-oneapi-request-id, x-request-id")
+	ctx.Header("Access-Control-Expose-Headers", "Retry-After, x-oneapi-request-id, x-request-id")
 	ctx.Data(resp.StatusCode, resp.Header.Get("Content-Type"), payload)
 }
 
@@ -102,7 +100,7 @@ func setUserAuth(gctx *gin.Context, req *http.Request) error {
 		return errors.Wrap(err, "get user from token")
 	}
 
-	req.Header.Set("X-Laisky-Openai-Api-Base", user.APIBase)
+	req.Header.Set("X-Laisky-Openai-Api-Base", config.DefaultOneAPIBase)
 	req.Header.Set("X-Laisky-User-Id", "public")
 	req.Header.Del(ramjetSessionHeader)
 	// Ramjet has no authoritative paid-account grant for these BYOK requests.
@@ -114,7 +112,7 @@ func setUserAuth(gctx *gin.Context, req *http.Request) error {
 	req.Header.Del("Accept-Encoding")
 
 	// Ramjet accepts only caller-owned keys. Inference, including billing,
-	// stays on the API selected by the caller.
+	// stays on the canonical One API provider.
 	req.Header.Set("Authorization", user.OpenaiToken)
 
 	return nil

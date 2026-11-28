@@ -31,6 +31,11 @@ import (
 // The image count is bounded by normalizeImageCount. ctx is the gin context of
 // the request; failures are reported to the client through web.AbortErr.
 func DrawByDalleHandler(ctx *gin.Context) {
+	user, ok := mediaInferenceUser(ctx)
+	if !ok {
+		return
+	}
+
 	taskID := gutils.RandomStringWithLength(36)
 
 	req := new(DrawImageByTextRequest)
@@ -48,26 +53,11 @@ func DrawByDalleHandler(ctx *gin.Context) {
 	)
 	gmw.SetLogger(ctx, logger)
 
-	user, err := getUserByAuthHeader(ctx)
-	if web.AbortErr(ctx, err) {
-		return
-	}
-
-	if n := normalizeImageCount(req.N, user.IsFree); n != req.N {
+	if n := normalizeImageCount(req.N); n != req.N {
 		logger.Debug("image count limited",
-			zap.Int("requested", req.N), zap.Int("limited", n), zap.Bool("free_user", user.IsFree))
+			zap.Int("requested", req.N), zap.Int("limited", n))
 		req.N = n
 	}
-
-	if err = IsModelAllowed(ctx, user,
-		&FrontendReq{
-			N:     req.N,
-			Model: req.Model,
-		}); web.AbortErr(ctx, err) {
-		return
-	}
-
-	grantInferenceBudget(ctx, user, req.Model, 1)
 
 	logger.Debug("start image drawing task")
 	taskCtx, cancel := context.WithTimeout(gmw.Ctx(ctx), time.Minute*5)
@@ -161,11 +151,8 @@ func fetchImageFromOpenaiDalle(ctx context.Context,
 	req.Header.Add("Content-Type", "application/json")
 	req.Header.Add("Authorization", "Bearer "+user.OpenaiToken)
 
-	cli := upstreamHTTPClient(user)
+	cli := tenantEgressClient()
 	resp := new(OpenaiCreateImageResponse)
-	if err := consumeInferenceCall(ctx, user, model); err != nil {
-		return nil, errors.Wrap(err, "admit image request")
-	}
 	if httpresp, err := mediaInferenceClient(user).Do(req); err != nil { //nolint: bodyclose
 		return nil, errors.Wrap(err, "do request")
 	} else {
@@ -212,7 +199,7 @@ func fetchImageFromOpenaiDalle(ctx context.Context,
 			}
 		} else if data.Url != "" {
 			logger.Debug("download from url", zap.Int("index", i), zap.String("url", data.Url))
-			// The URL comes from the upstream, so it inherits the upstream's trust.
+			// Fetch upstream-provided asset URLs through public egress, without credentials.
 			imgContent, err = downloadImage(ctx, cli, data.Url)
 			if err != nil {
 				return nil, errors.Wrap(err, "download image from url")
@@ -278,6 +265,11 @@ func downloadImage(ctx context.Context, cli *http.Client, url string) ([]byte, e
 // Exactly one image is delivered. ctx is the gin context of the request;
 // failures are reported to the client through web.AbortErr.
 func EditImageHandler(ctx *gin.Context) {
+	user, ok := mediaInferenceUser(ctx)
+	if !ok {
+		return
+	}
+
 	taskID := gutils.RandomStringWithLength(36)
 	logger := gmw.GetLogger(ctx).Named("image_edit").With(zap.String("task_id", taskID))
 
@@ -291,17 +283,6 @@ func EditImageHandler(ctx *gin.Context) {
 	if err := ctx.BindJSON(&req); web.AbortErr(ctx, err) {
 		return
 	}
-
-	user, err := getUserByAuthHeader(ctx)
-	if web.AbortErr(ctx, err) {
-		return
-	}
-
-	if err = IsModelAllowed(ctx, user, &FrontendReq{Model: req.Model}); web.AbortErr(ctx, err) {
-		return
-	}
-
-	grantInferenceBudget(ctx, user, req.Model, 1)
 
 	logger.Debug("start image editing task", zap.String("model", req.Model))
 	taskCtx, cancel := context.WithTimeout(gmw.Ctx(ctx), time.Minute*5)
@@ -455,11 +436,8 @@ func fetchImageEditFromOpenai(ctx context.Context,
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer "+user.OpenaiToken)
 
-	cli := upstreamHTTPClient(user)
+	cli := tenantEgressClient()
 	resp := new(OpenaiCreateImageResponse)
-	if err := consumeInferenceCall(ctx, user, model); err != nil {
-		return nil, errors.Wrap(err, "admit image request")
-	}
 	if httpresp, err := mediaInferenceClient(user).Do(req); err != nil { //nolint: bodyclose
 		return nil, errors.Wrap(err, "do request")
 	} else {
@@ -491,7 +469,7 @@ func fetchImageEditFromOpenai(ctx context.Context,
 				return nil, errors.Wrap(err, "decode image")
 			}
 		} else if data.Url != "" {
-			// The URL comes from the upstream, so it inherits the upstream's trust.
+			// Fetch upstream-provided asset URLs through public egress, without credentials.
 			imgContent, err = downloadImage(ctx, cli, data.Url)
 			if err != nil {
 				return nil, errors.Wrap(err, "download image from url")

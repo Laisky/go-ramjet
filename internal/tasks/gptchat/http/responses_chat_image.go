@@ -25,15 +25,14 @@ import (
 //   - frontendReq: Parsed frontend request; Model and N select the images.
 //   - user: Authenticated user of the request.
 //
-// A free user's token reservation is settled with the answer's tokens on success
-// and always cleared from the request context.
+// The authenticated caller must supply their own model credential.
 //
 // It returns the error that was also reported to the client, or nil on success.
 func sendChatImageGeneration(ctx *gin.Context, frontendReq *FrontendReq, user *config.UserConfig) error {
 	logger := gmw.GetLogger(ctx)
-	// Like the text paths, the request-scoped reservation never outlives the
-	// branch; a successful answer settles it below.
-	defer clearTokenReservation(ctx)
+	if !allowMediaInference(ctx, user) {
+		return errors.New("Image generation requires a caller-provided One API token")
+	}
 	logger.Debug("routing image model request to image generation logic",
 		zap.String("model", frontendReq.Model))
 
@@ -52,7 +51,7 @@ func sendChatImageGeneration(ctx *gin.Context, frontendReq *FrontendReq, user *c
 		return errors.Wrap(err, "validate image prompt")
 	}
 
-	frontendReq.N = normalizeImageCount(frontendReq.N, user.IsFree)
+	frontendReq.N = normalizeImageCount(frontendReq.N)
 	taskID := gutils.RandomStringWithLength(36)
 	taskCtx, cancel := context.WithTimeout(gmw.Ctx(ctx), time.Minute*5)
 	defer cancel()
@@ -72,13 +71,6 @@ func sendChatImageGeneration(ctx *gin.Context, frontendReq *FrontendReq, user *c
 	}
 
 	finalText := strings.TrimSpace(markdownText)
-	// Settle the free-tier token reservation with the actual output, as the text
-	// paths do; otherwise the whole max_tokens estimate stays charged.
-	if reservation := getTokenReservation(ctx); reservation != nil {
-		if err := reservation.Finalize(gmw.Ctx(ctx), CountTextTokens(finalText)); err != nil {
-			logger.Warn("finalize token reservation", zap.Error(err))
-		}
-	}
 
 	return writeFinalToUI(ctx, frontendReq, nil, finalText, "", nil)
 }

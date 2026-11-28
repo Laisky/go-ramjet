@@ -42,6 +42,19 @@ func imageTestContextWithRecorder(t *testing.T, handler http.HandlerFunc) (*gin.
 	t.Cleanup(server.Close)
 	logger, _, _ := embeddingTestSetup(t, server)
 	config.Config.OneAPIBase = server.URL
+	oldDeps := tenantEgressDeps
+	t.Cleanup(func() { tenantEgressDeps = oldDeps })
+	tenantEgressDeps = egressFixtureDeps(server)
+	httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
+		require.Equal(t, oneAPIHost, req.URL.Host)
+		require.Equal(t, "https", req.URL.Scheme)
+		target := req.Clone(req.Context())
+		target.URL.Scheme, target.URL.Host, target.Host = "http", "fixture", egressProviderHost
+		rec := httptest.NewRecorder()
+		handler(rec, target)
+		return rec.Result(), nil
+	})}
+
 	stubInferenceLimiters(t, true)
 
 	gin.SetMode(gin.TestMode)
@@ -65,7 +78,7 @@ func imageCountTestRequest(n int) *FrontendReq {
 }
 
 // TestSendChatImageGenerationBoundsOpenAIImageCount verifies the image count sent
-// upstream is clamped to 1..maxImagesPerRequest, and to 1 for free users.
+// upstream is clamped to 1..maxImagesPerRequest, without an upstream quota check.
 func TestSendChatImageGenerationBoundsOpenAIImageCount(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -76,7 +89,6 @@ func TestSendChatImageGenerationBoundsOpenAIImageCount(t *testing.T) {
 		{name: "huge", requested: hugeImageCount, want: maxImagesPerRequest},
 		{name: "within limit", requested: 3, want: 3},
 		{name: "unset", requested: 0, want: 1},
-		{name: "free user", requested: 5, free: true, want: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var sentN atomic.Int64
@@ -249,7 +261,6 @@ var imageDeliveryCases = []struct {
 	{name: "upstream rejects the request", requested: 8, produced: 0, delivered: 0},
 	{name: "upstream returns more than requested", requested: 2, produced: 5, delivered: 2},
 	{name: "huge count is clamped", requested: hugeImageCount, produced: 8, delivered: 8},
-	{name: "free user", requested: 5, free: true, produced: 1, delivered: 1},
 	{name: "an entry without image data does not count", requested: 2, empty: 1, produced: 2, delivered: 2},
 	{name: "leading entries without image data hide nothing", requested: 2, empty: 2, produced: 2, delivered: 2},
 	{name: "no entry carries an image", requested: 2, empty: 2, delivered: 0},
@@ -301,36 +312,6 @@ func TestDrawByDalleHandlerDelegatesBilling(t *testing.T) {
 	}
 }
 
-// TestSendChatImageGenerationSettlesFreeUserReservation verifies a free user's
-// image-model chat request settles its token reservation like the text paths do.
-// Unsettled, the full max_tokens estimate stays charged to the user's 10-minute
-// quota window although the answer is a few Markdown image links.
-func TestSendChatImageGenerationSettlesFreeUserReservation(t *testing.T) {
-	isolateResponsesChatGlobals(t)
-	quotaHook := setupFreeUserTestQuota(t)
-	f := &imageInferenceFixture{produced: 1}
-	gctx := f.install(t)
-	config.Config.RateLimitExpensiveModelsIntervalSeconds = 600
-
-	user := &config.UserConfig{
-		Token: "FREETIER-abcdefgh", UserName: "free-user", IsFree: true,
-		APIBase: config.Config.API, OpenaiToken: "sk-shared",
-		AllowedModels: []string{"dall-e-3"},
-	}
-	gctx.Set(ctxKeyUser, user)
-	gctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", bytes.NewReader([]byte(
-		`{"model":"dall-e-3","stream":false,"max_tokens":500,"messages":[{"role":"user","content":"draw a tree"}]}`)))
-	gctx.Request.Header.Set("Content-Type", "application/json")
-
-	require.NoError(t, sendChatWithResponsesToolLoop(gctx))
-	require.Equal(t, 1, f.delivered())
-	require.Positive(t, quotaHook.reserved.Load(), "free-user image request must reserve quota")
-	require.Equal(t, int32(1), quotaHook.adjustments.Load(), "token reservation was never settled")
-	require.Less(t, quotaHook.net.Load(), quotaHook.reserved.Load(),
-		"the unused max_tokens estimate must be released")
-	require.Nil(t, getTokenReservation(gctx))
-}
-
 // TestDrawByDalleHandlerFetchesOnlyRequestedImages verifies that an upstream answering
 // with more images than requested cannot make the server download (or decode) more
 // than the requested count: surplus entries are dropped before any of them is fetched.
@@ -339,7 +320,7 @@ func TestDrawByDalleHandlerFetchesOnlyRequestedImages(t *testing.T) {
 	var downloads atomic.Int32
 	f := &imageInferenceFixture{}
 	gctx := f.install(t)
-	serverURL := config.Config.API
+	serverURL := "http://" + egressProviderHost
 	gctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/images/generations",
 		bytes.NewReader([]byte(`{"model":"dall-e-3","prompt":"draw a tree","n":2}`)))
 	gctx.Request.Header.Set("Content-Type", "application/json")
@@ -365,5 +346,5 @@ func TestDrawByDalleHandlerFetchesOnlyRequestedImages(t *testing.T) {
 
 	DrawByDalleHandler(gctx)
 	require.Equal(t, requested, f.delivered())
-	require.LessOrEqual(t, downloads.Load(), int32(requested), "surplus upstream images were downloaded")
+	require.Equal(t, int32(requested), downloads.Load(), "surplus upstream images were downloaded")
 }

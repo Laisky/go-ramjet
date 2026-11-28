@@ -110,7 +110,7 @@ func (r *FrontendReq) embeddingGoogleSearch(gctx *gin.Context, user *config.User
 	logger := gmw.GetLogger(gctx)
 	logger.Debug("embedding google search")
 
-	if len(r.Messages) == 0 {
+	if user == nil || !user.BYOK || len(r.Messages) == 0 {
 		return
 	}
 
@@ -224,7 +224,7 @@ func (r *FrontendReq) embeddingUrlContent(gctx *gin.Context, user *config.UserCo
 	if err := parent.Err(); err != nil {
 		return errors.Wrap(err, "embed URL content")
 	}
-	if len(r.Messages) == 0 {
+	if user == nil || !user.BYOK || len(r.Messages) == 0 {
 		return nil
 	}
 
@@ -340,6 +340,9 @@ type queryChunksArgs struct {
 }
 
 func queryChunks(gctx *gin.Context, args queryChunksArgs) (result string, err error) {
+	if args.user == nil || !args.user.BYOK {
+		return "", errors.New("Chunk queries require a caller-provided One API token")
+	}
 	log.Logger.Debug("query ramjet to search chunks",
 		zap.String("ext", args.ext))
 
@@ -349,10 +352,6 @@ func queryChunks(gctx *gin.Context, args queryChunksArgs) (result string, err er
 		"ext":        args.ext,
 		"model":      args.model,
 		"max_chunks": 10000,
-	}
-
-	if args.user.IsFree {
-		reqData["max_chunks"] = 500
 	}
 
 	postBody, err := json.Marshal(reqData)
@@ -373,7 +372,7 @@ func queryChunks(gctx *gin.Context, args queryChunksArgs) (result string, err er
 		return "", errors.Wrap(err, "set user auth")
 	}
 
-	resp, err := httpcli.Do(req) // nolint:bodyclose
+	resp, err := privateRamjetHTTPClient(httpcli).Do(req) // nolint:bodyclose
 	if err != nil {
 		return "", errors.Wrapf(err, "do request %q", queryChunkURL)
 	}

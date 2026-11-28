@@ -70,8 +70,8 @@ func TestRamjetBYOKCachedServerCredentialsRejected(t *testing.T) {
 	}
 }
 
-// TestRamjetBYOKSelectedProviderPreserved keeps explicit HTTP provider URLs instead of silently choosing a default.
-func TestRamjetBYOKSelectedProviderPreserved(t *testing.T) {
+// TestRamjetBYOKSelectedProviderRejected rejects explicit HTTP provider URLs instead of redirecting the key.
+func TestRamjetBYOKSelectedProviderRejected(t *testing.T) {
 	for _, base := range []string{
 		"http://100.64.0.10:3000/provider?api-version=synthetic",
 		"http://SYNTHETIC_URL_USER:SYNTHETIC_URL_PASS@100.64.0.10:3000/provider",
@@ -93,8 +93,8 @@ func TestRamjetBYOKSelectedProviderPreserved(t *testing.T) {
 				return byokAuditResponse(req, "{}"), nil
 			})}
 			RamjetProxyHandler(ctx)
-			require.Equal(t, http.StatusOK, ctx.Writer.Status())
-			require.Equal(t, 1, calls)
+			require.Equal(t, http.StatusBadRequest, ctx.Writer.Status())
+			require.Zero(t, calls)
 			require.NotContains(t, fmt.Sprint(entries.All()), base)
 		})
 	}
@@ -130,14 +130,12 @@ func TestRamjetBYOKProviderResolutionLeavesGenericStateUnchanged(t *testing.T) {
 	byokAuditSetup(t)
 	key := "sk-SYNTHETIC-ONLY-PROVIDER-KEY"
 	ctx := newAuthContext(key)
-	selected := "http://100.64.0.10:3000/provider?api-version=synthetic"
-	ctx.Request.Header.Set("X-Laisky-Api-Base", selected)
 	general, err := getUserByAuthHeader(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "https://oneapi.laisky.com", general.APIBase)
 	resolved, err := resolveRamjetUser(ctx)
 	require.NoError(t, err)
-	require.Equal(t, selected, resolved.APIBase)
+	require.Equal(t, config.DefaultOneAPIBase, resolved.APIBase)
 	require.Equal(t, "https://oneapi.laisky.com", general.APIBase)
 	require.Equal(t, "public", resolved.UserName)
 	require.Equal(t, key[:15], general.UserName)

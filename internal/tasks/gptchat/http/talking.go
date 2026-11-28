@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -52,7 +51,11 @@ type TranscriptionResponse struct {
 // Transcript transcribe audio to text
 func Transcript(ctx context.Context, user *config.UserConfig, req *TranscriptRequest) (respData *TranscriptionResponse, err error) {
 	logger := gmw.GetLogger(ctx)
-	upstreamUrl := fmt.Sprintf("%s/v1/audio/transcriptions", user.APIBase)
+	base, err := mediaInferenceBase(user)
+	if err != nil {
+		return nil, errors.Wrap(err, "select transcription upstream")
+	}
+	upstreamUrl := base + "/v1/audio/transcriptions"
 	var requestBody bytes.Buffer
 	multiPartWriter := multipart.NewWriter(&requestBody)
 
@@ -82,9 +85,6 @@ func Transcript(ctx context.Context, user *config.UserConfig, req *TranscriptReq
 	upstreamReq.Header.Set("Content-Type", multiPartWriter.FormDataContentType())
 	upstreamReq.Header.Set("Authorization", "Bearer "+user.OpenaiToken)
 
-	if err := consumeInferenceCall(ctx, user, req.Model); err != nil {
-		return nil, errors.Wrap(err, "admit transcription request")
-	}
 	upstreamResp, err := mediaInferenceClient(user).Do(upstreamReq)
 	if err != nil {
 		return nil, errors.Wrap(err, "do request")

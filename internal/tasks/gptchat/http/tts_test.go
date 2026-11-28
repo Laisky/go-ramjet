@@ -17,7 +17,7 @@ import (
 const fixtureWAV = "RIFF\x04\x00\x00\x00WAVEfixture"
 
 // TestSpeechDelegatesInference verifies that the legacy endpoint requests WAV
-// audio without local billing and forwards either the operator or caller key.
+// audio without local billing and forwards only the original caller key.
 func TestSpeechDelegatesInference(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, wantAuth string
@@ -76,6 +76,11 @@ func TestSpeechDelegatesInference(t *testing.T) {
 				(url.Values{"apikey": {tc.key}, "text": {input}}).Encode(), nil)
 			TTSHanler(gctx)
 
+			if tc.free {
+				require.Equal(t, http.StatusUnauthorized, recorder.Code, recorder.Body.String())
+				require.Zero(t, calls.Load())
+				return
+			}
 			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 			require.Equal(t, "audio/wav", recorder.Header().Get("Content-Type"))
 			require.Contains(t, recorder.Header().Get("Cache-Control"), "no-store")
@@ -94,7 +99,7 @@ func TestSpeechPreservesApplicationAdmission(t *testing.T) {
 		wantStatus int
 		wantCalls  int64
 	}{
-		{"free capability missing", "hello", false, http.StatusBadRequest, 0},
+		{"free capability missing", "hello", false, http.StatusUnauthorized, 0},
 		{"empty text", "", true, http.StatusBadRequest, 0},
 		{"overlong text", strings.Repeat("a", maxSpeechInputCharacters+1), true, http.StatusBadRequest, 0},
 		{"upstream cooldown", "hello", true, http.StatusTooManyRequests, 1},

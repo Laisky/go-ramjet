@@ -54,32 +54,11 @@ func TestRamjetCompoundModelURLsRejectWithoutSession(t *testing.T) {
 			ctx := newAuthContext("sk-SYNTHETIC-MODEL-KEY")
 			require.Empty(t, ctx.Request.Header.Get(ramjetSessionHeader))
 			ctx.Request.Header.Set("X-Laisky-Api-Base", target.value)
-			require.Error(t, validateRamjetAPIBase(target.value))
 			_, err := resolveRamjetUser(ctx)
 			require.Error(t, err)
 			if err != nil {
 				require.NotContains(t, err.Error(), session)
 			}
 		})
-	}
-}
-
-// TestRamjetCompoundProviderOptionsRemainSupported excludes restrictions on
-// unrelated JWTs, opaque keys, configured destinations and authority case.
-func TestRamjetCompoundProviderOptionsRemainSupported(t *testing.T) {
-	provider := modelPolicyJWT("model-provider")
-	key := "sk-SYNTHETIC:" + provider + "|" + provider
-	for _, base := range []string{
-		"http://" + provider + ".Provider.Example:3000/provider",
-		"http://100.64.0.10:3000/provider?tokens=" + url.QueryEscape(provider+"|"+provider),
-		"http://MODEL_USER:OPAQUE_PASS@Internal.Example:8080/provider#opaque",
-	} {
-		byokAuditSetup(t)
-		ctx := newAuthContext(key)
-		ctx.Request.Header.Set("X-Laisky-Api-Base", base)
-		resolved, err := resolveRamjetUser(ctx)
-		require.NoError(t, err)
-		require.Equal(t, key, resolved.OpenaiToken)
-		require.Equal(t, base, resolved.APIBase)
 	}
 }

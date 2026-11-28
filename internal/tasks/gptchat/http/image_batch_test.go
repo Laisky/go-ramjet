@@ -65,7 +65,7 @@ func TestEditImageHandlerFetchesOnlyOneImage(t *testing.T) {
 	EditImageHandler(gctx)
 	require.Equal(t, http.StatusOK, gctx.Writer.Status())
 	require.Equal(t, 1, f.delivered())
-	require.LessOrEqual(t, downloads.Load(), int32(1), "surplus edited images were downloaded")
+	require.Equal(t, int32(1), downloads.Load(), "surplus edited images were downloaded")
 }
 
 // TestEditImageHandlerFailsWithoutImage verifies that an edit answer whose entries
@@ -182,7 +182,7 @@ func TestEditImageHandlerDelegatesInference(t *testing.T) {
 	for _, free := range []bool{true, false} {
 		name := "caller-owned"
 		if free {
-			name = "managed"
+			name = "free denied"
 		}
 		t.Run(name, func(t *testing.T) {
 			f := &imageInferenceFixture{produced: 1}
@@ -193,6 +193,12 @@ func TestEditImageHandlerDelegatesInference(t *testing.T) {
 
 			EditImageHandler(gctx)
 
+			if free {
+				require.Equal(t, http.StatusUnauthorized, gctx.Writer.Status())
+				require.Empty(t, f.authorizations())
+				require.Zero(t, f.stored())
+				return
+			}
 			require.Equal(t, http.StatusOK, gctx.Writer.Status())
 			require.Equal(t, []string{"Bearer " + user.OpenaiToken}, f.authorizations())
 			require.Equal(t, 1, f.delivered())
@@ -223,33 +229,4 @@ func TestDrawByDalleHandlerKeepsIndependentImageKeys(t *testing.T) {
 		require.NotContains(t, suffixes, suffix)
 		suffixes[suffix] = struct{}{}
 	}
-}
-
-// TestManagedMediaUsesDeclaredOneAPI verifies the managed key reaches only the
-// declared relay, not the obsolete image URL or a different managed base.
-func TestManagedMediaUsesDeclaredOneAPI(t *testing.T) {
-	var alternateCalls atomic.Int32
-	alternate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		alternateCalls.Add(1)
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	t.Cleanup(alternate.Close)
-	f := &imageInferenceFixture{produced: 1}
-	gctx := f.install(t)
-	user := inferenceImageUser(true)
-	grantInferenceBudget(gctx, user, "dall-e-3", 1)
-
-	images, err := generateImages(gctx.Request.Context(), user, "dall-e-3", "draw a tree", 1, "")
-	require.NoError(t, err)
-	require.Len(t, images, 1)
-	require.Equal(t, []string{"Bearer " + user.OpenaiToken}, f.authorizations())
-	require.Zero(t, alternateCalls.Load())
-
-	user.APIBase = alternate.URL
-	_, err = generateImages(gctx.Request.Context(), user, "dall-e-3", "draw a tree", 1, "")
-	require.ErrorContains(t, err, "requires the configured One API endpoint")
-	_, err = requestSpeech(gctx, user, "hello")
-	require.ErrorContains(t, err, "requires the configured One API endpoint")
-	require.Zero(t, alternateCalls.Load())
-	require.Len(t, f.authorizations(), 1)
 }

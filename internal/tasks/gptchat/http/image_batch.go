@@ -16,12 +16,12 @@ import (
 const maxImagesPerRequest = 8
 
 // normalizeImageCount returns how many images to generate for a request asking for
-// n: at least 1, at most maxImagesPerRequest, and exactly 1 for free users. The
+// n: at least 1 and at most maxImagesPerRequest. The
 // count is request-controlled, so it must be bounded before it sizes allocations,
 // goroutines or upstream requests.
-func normalizeImageCount(n int, isFree bool) int {
+func normalizeImageCount(n int) int {
 	switch {
-	case n <= 0, isFree:
+	case n <= 0:
 		return 1
 	case n > maxImagesPerRequest:
 		return maxImagesPerRequest

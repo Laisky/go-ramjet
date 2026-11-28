@@ -42,7 +42,7 @@ func TestRamjetBYOKImageCapabilityPassthrough(t *testing.T) {
 			original.Request.Method = http.MethodPost
 			original.Request.URL.Path = "/gptchat/ramjet/gptchat/image/dalle"
 			original.Request.Header.Set("Content-Type", "application/json")
-			original.Request.Header.Set("X-Laisky-Api-Base", tc.base)
+
 			original.Request.Body = io.NopCloser(strings.NewReader(tc.payload))
 			recorder := httptest.NewRecorder()
 			ctx, _ := gin.CreateTestContext(recorder)
@@ -53,7 +53,7 @@ func TestRamjetBYOKImageCapabilityPassthrough(t *testing.T) {
 				calls++
 				require.Equal(t, "/gptchat/image/dalle", req.URL.Path)
 				require.Equal(t, key, req.Header.Get("Authorization"))
-				require.Equal(t, tc.base, req.Header.Get("X-Laisky-Openai-Api-Base"))
+				require.Equal(t, config.DefaultOneAPIBase, req.Header.Get("X-Laisky-Openai-Api-Base"))
 				require.Equal(t, "public", req.Header.Get("X-Laisky-User-Id"))
 				require.Equal(t, "true", req.Header.Get("X-Laisky-User-Is-Free"))
 				payload, err := io.ReadAll(req.Body)

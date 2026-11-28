@@ -32,7 +32,7 @@ func TestRamjetModelResolutionDiscardsCachedNames(t *testing.T) {
 			require.NotSame(t, original, resolved)
 			require.Equal(t, key, resolved.Token)
 			require.Equal(t, key, resolved.OpenaiToken)
-			require.Equal(t, original.APIBase, resolved.APIBase)
+			require.Equal(t, config.DefaultOneAPIBase, resolved.APIBase)
 			require.False(t, resolved.IsFree)
 		})
 	}
@@ -65,19 +65,18 @@ func TestRamjetAccountProxyHeaders(t *testing.T) {
 					token, authority := ramjetSessionTestSetup(t, ramjetTestAccountA)
 					ctx.Request.Header.Set(ramjetSessionHeader, "Bearer "+token)
 					incoming := ctx.Request.Header.Clone()
-					general, err := getUserByAuthHeader(ctx)
-					require.NoError(t, err)
 					calls := 0
 					httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
 						calls++
 						require.Equal(t, "ramjet.fixture", req.URL.Host)
 						require.Equal(t, "/gptchat/files", req.URL.Path)
 						require.Equal(t, method, req.Method)
-						require.Equal(t, key, req.Header.Get("Authorization"))
+						require.Empty(t, req.Header.Get("Authorization"))
 						require.Equal(t, ramjetTestAccountA, req.Header.Get("X-Laisky-User-Id"))
 						require.Equal(t, "Bearer "+token, req.Header.Get(ramjetSessionHeader))
 						require.Equal(t, "true", req.Header.Get("X-Laisky-User-Is-Free"))
-						require.Equal(t, "http://provider.fixture/v1", req.Header.Get("X-Laisky-Openai-Api-Base"))
+						require.Empty(t, req.Header.Get("X-Laisky-Openai-Api-Base"))
+						require.Empty(t, req.Header.Get("X-Laisky-Api-Base"))
 						payload, err := io.ReadAll(req.Body)
 						require.NoError(t, err)
 						require.Equal(t, body, string(payload))
@@ -88,9 +87,6 @@ func TestRamjetAccountProxyHeaders(t *testing.T) {
 					require.Equal(t, 1, calls)
 					require.Equal(t, 1, authority.calls)
 					require.Equal(t, incoming, ctx.Request.Header)
-					require.Equal(t, key[:15], general.UserName)
-					require.False(t, general.IsFree)
-					require.Equal(t, key, GetRawUserToken(ctx))
 				})
 			}
 		}
@@ -170,7 +166,6 @@ func TestRamjetPublicChunksDoNotForwardAccountSessions(t *testing.T) {
 			ctx := newAuthContext(key)
 			ctx.Request.Header.Set("X-Laisky-User-Id", "forged-victim")
 			ctx.Request.Header.Set("X-Laisky-User-Is-Free", "false")
-			ctx.Request.Header.Set("X-Laisky-Api-Base", "http://provider.fixture")
 			authority := requireRamjetSession(t, ctx.Request.Header, ramjetTestAccountA)
 			incoming := ctx.Request.Header.Clone()
 			user, err := getUserByAuthHeader(ctx)
@@ -184,7 +179,7 @@ func TestRamjetPublicChunksDoNotForwardAccountSessions(t *testing.T) {
 				require.Equal(t, "public", req.Header.Get("X-Laisky-User-Id"))
 				require.Empty(t, req.Header.Get(ramjetSessionHeader))
 				require.Equal(t, "true", req.Header.Get("X-Laisky-User-Is-Free"))
-				require.Equal(t, "http://provider.fixture", req.Header.Get("X-Laisky-Openai-Api-Base"))
+				require.Equal(t, config.DefaultOneAPIBase, req.Header.Get("X-Laisky-Openai-Api-Base"))
 				return byokAuditResponse(req, `{"results":"synthetic-only"}`), nil
 			})}
 			result, err := queryChunks(ctx, queryChunksArgs{user: user, query: "synthetic", ext: ".txt", model: "test-model", content: []byte("local")})

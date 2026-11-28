@@ -5,13 +5,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 )
 
 // recordedUpstream is a model API fixture that records what it received.
@@ -35,73 +32,6 @@ func newRecordedUpstream(t *testing.T, body func(r *http.Request) string) *recor
 	}))
 	t.Cleanup(upstream.Close)
 	return upstream
-}
-
-// TestTenantSelectedPublicUpstreamStillWorks keeps BYOK image generation and
-// one-shot chat working against a public provider the caller selected; the
-// request is pinned to the admitted address and carries the caller's key.
-func TestTenantSelectedPublicUpstreamStillWorks(t *testing.T) {
-	image := testPNGBase64(t)
-	provider := newRecordedUpstream(t, func(r *http.Request) string {
-		if strings.HasSuffix(r.URL.Path, "/chat/completions") {
-			return `{"choices":[{"message":{"content":"synthetic-answer"}}]}`
-		}
-		return `{"data":[{"b64_json":"` + image + `"}]}`
-	})
-	egressTestSetup(t, provider.Server)
-
-	ctx, _ := egressRequestContext(t, "/images/generations", "http://"+egressProviderHost, nil)
-	user, err := getUserByAuthHeader(ctx)
-	require.NoError(t, err)
-	require.True(t, user.APIBaseUserSelected)
-	images, err := fetchImageFromOpenaiDalle(ctx.Request.Context(), user, "dall-e-3", "synthetic", 1, "")
-	require.NoError(t, err)
-	require.Len(t, images, 1)
-	require.Equal(t, "/v1/images/generations", provider.path.Load())
-	require.Equal(t, "Bearer "+egressTestKey, provider.authorization.Load())
-
-	ctx, recorder := egressRequestContext(t, "/chat/oneshot", "http://"+egressProviderHost, map[string]any{"user_prompt": "synthetic"})
-	OneShotChatHandler(ctx)
-	require.Equal(t, http.StatusOK, recorder.Code)
-	require.Contains(t, recorder.Body.String(), "synthetic-answer")
-	require.Equal(t, "/v1/chat/completions", provider.path.Load())
-}
-
-// TestOperatorConfiguredPrivateUpstreamUnchanged preserves server-configured
-// upstreams on private networks: they are operator trust, not caller input,
-// so neither the upstream nor the image URLs it returns are admitted.
-func TestOperatorConfiguredPrivateUpstreamUnchanged(t *testing.T) {
-	asset := newRecordedUpstream(t, func(*http.Request) string { return "private-image-bytes" })
-	operator := newRecordedUpstream(t, func(r *http.Request) string {
-		if strings.HasSuffix(r.URL.Path, "/chat/completions") {
-			return `{"choices":[{"message":{"content":"operator-answer"}}]}`
-		}
-		return `{"data":[{"url":"` + asset.URL + `/generated.png"}]}`
-	})
-	egressTestSetup(t, nil)
-	config.Config.OneAPIBase = operator.URL
-	config.Config.UserTokens[0].APIBase = operator.URL
-	config.Config.UserTokens[0].AllowedModels = []string{"dall-e-3", "openai/gpt-oss-120b"}
-	stubInferenceLimiters(t, true)
-
-	ctx, recorder := egressRequestContext(t, "/chat/oneshot", "", map[string]any{"user_prompt": "synthetic"})
-	ctx.Request.Header.Del("Authorization")
-	ctx.Request.Header.Set("X-Laisky-Api-Base", "http://ignored-for-free-tier.example")
-	user, err := getUserByAuthHeader(ctx)
-	require.NoError(t, err)
-	require.True(t, user.IsFree)
-	require.False(t, user.APIBaseUserSelected)
-
-	OneShotChatHandler(ctx)
-	require.Equal(t, http.StatusUnauthorized, recorder.Code)
-	require.Zero(t, operator.hits.Load())
-	require.NoError(t, IsModelAllowed(ctx, user, &FrontendReq{Model: "dall-e-3"}))
-	grantInferenceBudget(ctx, user, "dall-e-3", 1)
-
-	images, err := fetchImageFromOpenaiDalle(ctx.Request.Context(), user, "dall-e-3", "synthetic", 1, "")
-	require.NoError(t, err)
-	require.Equal(t, [][]byte{[]byte("private-image-bytes")}, images)
-	require.EqualValues(t, 1, asset.hits.Load())
 }
 
 // TestDownloadImageBoundsBody stops a download at maxDownloadedImageBytes

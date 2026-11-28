@@ -1,8 +1,6 @@
 package http
 
 import (
-	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -47,33 +45,6 @@ func TestRamjetModelURLRejectsOriginalAccountSessions(t *testing.T) {
 			require.GreaterOrEqual(t, ctx.Writer.Status(), http.StatusBadRequest)
 			require.Zero(t, calls)
 			require.Zero(t, authority.calls)
-			require.Error(t, validateRamjetAPIBase(target.String()))
-		})
-	}
-}
-
-// TestRamjetModelURLPreservesUnrelatedProviderCredentials excludes false-positive
-// restrictions on internal HTTP destinations, provider JWTs and query syntax.
-func TestRamjetModelURLPreservesUnrelatedProviderCredentials(t *testing.T) {
-	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
-	payload, err := json.Marshal(map[string]string{"iss": "model-provider", "sub": "synthetic"})
-	require.NoError(t, err)
-	providerJWT := header + "." + base64.RawURLEncoding.EncodeToString(payload) + ".SYNTHETIC_SIGNATURE"
-	for _, target := range []string{
-		"http://100.64.0.10:3000/provider?access_token=" + providerJWT + "&flag=",
-		"http://" + providerJWT + "@100.64.0.10:3000/provider",
-		"http://model-user:" + providerJWT + "@100.64.0.10:3000/provider",
-		"http://100.64.0.10:3000/provider/" + providerJWT,
-		"http://100.64.0.10:3000/provider#" + providerJWT,
-	} {
-		t.Run(target, func(t *testing.T) {
-			require.NoError(t, validateRamjetAPIBase(target))
-			byokAuditSetup(t)
-			ctx := newAuthContext("sk-SYNTHETIC-MODEL-KEY")
-			ctx.Request.Header.Set("X-Laisky-Api-Base", target)
-			resolved, err := resolveRamjetUser(ctx)
-			require.NoError(t, err)
-			require.Equal(t, target, resolved.APIBase)
 		})
 	}
 }

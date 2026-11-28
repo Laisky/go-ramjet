@@ -2,39 +2,51 @@ package http
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/Laisky/errors/v2"
+	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
+	"github.com/Laisky/go-ramjet/library/web"
 )
 
-// mediaInferenceBase returns user's selected upstream for BYOK or the explicitly
-// configured One API endpoint for managed inference. It rejects other managed
-// bases rather than sending that base's credential to a different origin.
-func mediaInferenceBase(user *config.UserConfig) (string, error) {
-	base := strings.TrimRight(user.APIBase, "/")
-	if user.BYOK {
-		return base, nil
+// mediaInferenceUser authenticates the caller before touching the media request.
+func mediaInferenceUser(ctx *gin.Context) (*config.UserConfig, bool) {
+	user, err := getUserByAuthHeader(ctx)
+	if web.AbortErr(ctx, err) {
+		return nil, false
 	}
-	if config.Config == nil {
-		return "", errors.New("Managed inference is not configured")
+	if !allowMediaInference(ctx, user) {
+		return nil, false
 	}
-	oneAPI := config.Config.ManagedAPIBase()
-	if base != oneAPI {
-		return "", errors.New("managed media inference requires the configured One API endpoint")
-	}
-	return base, nil
+	return user, true
 }
 
-// mediaInferenceClient returns the user's egress client for the inference POST.
-// Managed calls may not redirect out of their configured One API endpoint.
-func mediaInferenceClient(user *config.UserConfig) *http.Client {
-	client := upstreamHTTPClient(user)
-	if user.BYOK {
-		return client
+// allowMediaInference denies inference without a caller-owned One API key.
+func allowMediaInference(ctx *gin.Context, user *config.UserConfig) bool {
+	if _, err := mediaInferenceBase(user); err != nil {
+		ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "A caller-provided One API token is required"})
+		return false
 	}
-	noRedirect := *client
+	if len(ctx.Request.Header.Values("X-Laisky-Api-Base")) != 0 ||
+		len(ctx.Request.Header.Values("X-Laisky-Openai-Api-Base")) != 0 {
+		ctx.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Custom model API bases are not supported"})
+		return false
+	}
+	return true
+}
+
+// mediaInferenceBase returns the fixed One API destination for a BYOK account.
+func mediaInferenceBase(user *config.UserConfig) (string, error) {
+	if user == nil || !user.BYOK || !isCallerModelToken(user.OpenaiToken) {
+		return "", errors.New("Media inference requires a caller-provided One API token")
+	}
+	return config.DefaultOneAPIBase, nil
+}
+
+// mediaInferenceClient sends model credentials only to their original origin.
+func mediaInferenceClient(_ *config.UserConfig) *http.Client {
+	noRedirect := *httpcli
 	noRedirect.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
 	return &noRedirect
 }
