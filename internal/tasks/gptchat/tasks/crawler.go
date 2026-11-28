@@ -24,7 +24,6 @@ import (
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 	"github.com/Laisky/go-ramjet/library/log"
-	"github.com/Laisky/go-ramjet/library/openai"
 	rutils "github.com/Laisky/go-ramjet/library/redis"
 )
 
@@ -537,7 +536,7 @@ func findHTMLBody(n *html.Node) *html.Node {
 }
 
 // ExtractHTMLBody extract body from html
-func ExtractHTMLBody(ctx context.Context, targetURL string, content []byte, apiKey string, outputMarkdown bool) (bodyContent []byte, markdown string, err error) {
+func ExtractHTMLBody(ctx context.Context, targetURL string, content []byte, _ string, outputMarkdown bool) (bodyContent []byte, markdown string, err error) {
 	parsedHTML, err := html.Parse(bytes.NewReader(content))
 	if err != nil {
 		return nil, "", errors.Wrap(err, "parse html")
@@ -597,26 +596,7 @@ func ExtractHTMLBody(ctx context.Context, targetURL string, content []byte, apiK
 		}
 	}
 
-	// 3) fallback to LLM conversion
-	if strings.TrimSpace(apiKey) == "" {
-		return bodyContent, "", nil
-	}
-
-	llmInput := innerHTML
-	if len(llmInput) == 0 {
-		llmInput = bodyContent
-	}
-	llmMarkdown, llmErr := openai.HTMLBodyToMarkdown(ctx, config.Config.API, apiKey, llmInput)
-	if llmErr != nil {
-		logger.Warn("convert html to markdown", zap.Error(llmErr))
-		return bodyContent, "", nil
-	}
-	llmMarkdown = strings.TrimSpace(llmMarkdown)
-	if llmMarkdown == "" {
-		return bodyContent, "", nil
-	}
-
-	return bodyContent, llmMarkdown, nil
+	return bodyContent, "", nil
 }
 
 // FetchDynamicURLContent is a wrapper for submit & fetch dynamic url content
