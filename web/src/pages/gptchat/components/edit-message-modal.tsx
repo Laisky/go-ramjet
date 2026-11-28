@@ -6,6 +6,7 @@ import { MessageInput } from './message-input'
 
 interface EditMessageModalProps {
   content: string
+  allowAttachments?: boolean
   attachments?: ChatAttachment[]
   onClose: () => void
   onConfirm: (newContent: string, attachments?: ChatAttachment[]) => void
@@ -21,6 +22,7 @@ interface EditMessageModalProps {
 export function EditMessageModal({
   content,
   attachments,
+  allowAttachments = true,
   onClose,
   onConfirm,
   apiToken,
@@ -40,9 +42,9 @@ export function EditMessageModal({
   const handleSubmit = useCallback(() => {
     const trimmed = String(editedContent || '').trim()
     if (trimmed) {
-      onConfirm(trimmed, editedAttachments)
+      onConfirm(trimmed, allowAttachments ? editedAttachments : undefined)
     }
-  }, [editedContent, editedAttachments, onConfirm])
+  }, [editedContent, editedAttachments, allowAttachments, onConfirm])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -75,7 +77,8 @@ export function EditMessageModal({
           textareaRef={textareaRef}
           value={editedContent}
           onChange={setEditedContent}
-          attachments={editedAttachments}
+          allowAttachments={allowAttachments}
+          attachments={allowAttachments ? editedAttachments : []}
           onAttachmentsChange={setEditedAttachments}
           apiToken={apiToken}
           placeholder={placeholder}

@@ -46,8 +46,9 @@ import { useSelectionActions } from './hooks/use-selection-actions'
 import { useTTS } from './hooks/use-tts'
 import { useUser } from './hooks/use-user'
 import { useVersionCheck } from './hooks/use-version-check'
-import { ImageModelFluxDev, isImageModel } from './models'
+import { ImageModelGptImage26Flare, isImageModel } from './models'
 import type { ChatAttachment, ChatMessageData } from './types'
+import { isFreeInference, nativeInferenceConfig } from './utils/inference-mode'
 import { exportSessionToXml } from './utils/session-export'
 
 // Lazy load heavy sidebar & modal components - only needed on user interaction
@@ -254,13 +255,14 @@ export function GPTChatPage() {
   })
   const { user } = useUser(config.api_token)
 
-  const chatModel = config.selected_chat_model || config.selected_model
-  const drawModel = config.selected_draw_model || ImageModelFluxDev
-  const isDrawActive = isImageModel(config.selected_model)
+  const isFree = isFreeInference(config)
+  const chatModel = isFree
+    ? nativeInferenceConfig(config).selected_model
+    : config.selected_chat_model || config.selected_model
+  const drawModel = config.selected_draw_model || ImageModelGptImage26Flare
+  const isDrawActive = !isFree && isImageModel(config.selected_model)
   const activeModelName = isDrawActive ? drawModel : chatModel
-  const messagePlaceholder = config.api_token
-    ? activeModelName || 'Message...'
-    : 'Enter your API key in Settings to start chatting'
+  const messagePlaceholder = activeModelName || 'Message...'
 
   const {
     handleConfigChange,
@@ -286,7 +288,12 @@ export function GPTChatPage() {
     }
   }, [sessionId, loadMessages, configLoading])
 
-  useMcpSync(config, configLoading, applyConfigInBackground, configUpdateOwner)
+  useMcpSync(
+    config,
+    configLoading || isFree,
+    applyConfigInBackground,
+    configUpdateOwner,
+  )
 
   // Scroll to bottom when footer height changes (e.g. typing long prompt)
   // to prevent messages from being covered.
@@ -362,7 +369,7 @@ export function GPTChatPage() {
   } = useMessageEditActions({
     editAndRetry,
     insertMessageAt,
-    canInsert: !chatLoading && !!config.api_token,
+    canInsert: !chatLoading,
     scrollModeRef,
   })
 
@@ -441,17 +448,19 @@ export function GPTChatPage() {
               compact
               tone="ghost"
             />
-            <ModelSelector
-              label="Draw"
-              categories={['Image']}
-              allowedModels={user?.allowed_models}
-              selectedModel={drawModel}
-              active={isDrawActive}
-              onModelChange={handleDrawModelChange}
-              className="h-9 shrink-0 min-w-[3.9rem] rounded-xl bg-background/70 px-2.5 shadow-sm shadow-primary/5 sm:min-w-[4.2rem]"
-              compact
-              tone="ghost"
-            />
+            {!isFree && (
+              <ModelSelector
+                label="Draw"
+                categories={['Image']}
+                allowedModels={user?.allowed_models}
+                selectedModel={drawModel}
+                active={isDrawActive}
+                onModelChange={handleDrawModelChange}
+                className="h-9 shrink-0 min-w-[3.9rem] rounded-xl bg-background/70 px-2.5 shadow-sm shadow-primary/5 sm:min-w-[4.2rem]"
+                compact
+                tone="ghost"
+              />
+            )}
             <TooltipWrapper content="Pay / Top up">
               <Button
                 variant="ghost"
@@ -509,7 +518,7 @@ export function GPTChatPage() {
               ? userMessageByChatId.get(floatingHeaderState.chatId)
               : undefined
           }
-          apiToken={config.api_token}
+          apiToken={isFree ? undefined : config.api_token}
           apiBase={config.api_base}
           messageIndex={floatingHeaderState.index}
           onSelect={handleMessageSelect}
@@ -599,9 +608,7 @@ export function GPTChatPage() {
                         onInsert={() =>
                           handleOpenInsert(displayedStartIndex + idx)
                         }
-                        disabled={
-                          chatLoading || !config.api_token || voiceLocked
-                        }
+                        disabled={chatLoading || voiceLocked}
                       />
                     )}
                     <ChatMessage
@@ -615,7 +622,7 @@ export function GPTChatPage() {
                       isSelected={idx === selectedMessageIndex}
                       onSelect={handleMessageSelect}
                       messageIndex={idx}
-                      apiToken={config.api_token}
+                      apiToken={isFree ? undefined : config.api_token}
                       apiBase={config.api_base}
                       isStreaming={
                         chatLoading &&
@@ -665,7 +672,6 @@ export function GPTChatPage() {
             onSend={handleSend}
             onStop={stopGeneration}
             isLoading={chatLoading}
-            disabled={!config.api_token}
             config={config}
             sessionId={sessionId}
             onVoiceMessage={upsertVoiceMessage}
@@ -736,6 +742,7 @@ export function GPTChatPage() {
       {editingMessage && (
         <Suspense fallback={null}>
           <EditMessageModal
+            allowAttachments={!isFree}
             content={editingMessage.content}
             attachments={editingMessage.attachments}
             apiToken={config.api_token}
@@ -748,6 +755,7 @@ export function GPTChatPage() {
       {insertingAt !== null && (
         <Suspense fallback={null}>
           <EditMessageModal
+            allowAttachments={!isFree}
             content=""
             apiToken={config.api_token}
             title="Insert into conversation"
@@ -765,7 +773,7 @@ export function GPTChatPage() {
           text={activeSelectionData.text}
           position={activeSelectionData.position}
           onCopy={handleSelectionCopy}
-          onTTS={handleSelectionTTS}
+          onTTS={isFree ? undefined : handleSelectionTTS}
           onQuote={
             activeSelectionData.source === 'message' ? handleQuote : undefined
           }

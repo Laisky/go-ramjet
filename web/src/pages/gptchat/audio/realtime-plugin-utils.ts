@@ -1,18 +1,8 @@
-import type { SessionConfig, UserConfig } from '../types'
 import type { RealtimeAudioState } from './realtime-client'
 
-/** resolveRealtimeAPIBase selects an explicit session override before the account default. */
-export function resolveRealtimeAPIBase(
-  config: SessionConfig,
-  user?: UserConfig,
-): string {
-  const configured = config.api_base?.trim() || ''
-  if (config.token_type === 'direct')
-    return configured || 'https://api.openai.com'
-  if (configured && configured !== 'https://api.openai.com') {
-    return configured
-  }
-  return user?.api_base?.trim() || configured
+/** resolveRealtimeAPIBase returns the canonical One API endpoint; legacy overrides are ignored. */
+export function resolveRealtimeAPIBase(): string {
+  return 'https://oneapi.laisky.com'
 }
 
 /** formatRealtimeStatus combines transport state with a compact native transcript preview. */

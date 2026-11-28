@@ -217,7 +217,7 @@ describe('Phone-style Voice UX', () => {
     await act(flush)
     expect(socket.close).not.toHaveBeenCalled()
     expect(FakeSocket.instances).toHaveLength(1)
-    expect(socket.url).toContain('gateway.example.com')
+    expect(socket.url).toContain('oneapi.laisky.com')
     expect(socket.protocols).toContain(
       'openai-insecure-api-key.account-a-token',
     )
@@ -256,7 +256,7 @@ describe('Phone-style Voice UX', () => {
     expect(media.getUserMedia).toHaveBeenCalledTimes(1)
   })
 
-  it('uses an explicit direct API base without requiring account lookup', async () => {
+  it('ignores legacy direct API base without requiring account lookup', async () => {
     const options = props()
     render(
       <VoiceControls
@@ -270,7 +270,7 @@ describe('Phone-style Voice UX', () => {
       />,
     )
     const socket = await startCall()
-    expect(socket.url).toContain('direct.example.com')
+    expect(socket.url).toContain('oneapi.laisky.com')
   })
 
   it('blocks accidental page departure while active and removes the guard after hang-up', async () => {

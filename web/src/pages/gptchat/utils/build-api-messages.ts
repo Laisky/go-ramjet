@@ -1,5 +1,6 @@
 import type { ChatMessage as ApiChatMessage, ContentPart } from '@/utils/api'
 
+import { isFreeInference } from './inference-mode'
 import type { ChatAttachment, ChatMessageData, SessionConfig } from '../types'
 
 /**
@@ -12,7 +13,7 @@ export function buildApiMessages(
   userContent: string | ContentPart[],
 ): ApiChatMessage[] {
   const apiMessages: ApiChatMessage[] = []
-  const isFreeTier = config.api_token.startsWith('FREETIER')
+  const isFreeTier = isFreeInference(config)
 
   if (config.system_prompt) {
     apiMessages.push({ role: 'system', content: config.system_prompt })
@@ -116,20 +117,16 @@ export function buildApiMessages(
   }
 
   let finalUserContent = userContent
-  if (userHasImages && userParts) {
+  if (isFreeTier && userParts) {
+    finalUserContent = userParts
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text || '')
+      .join('\n')
+  } else if (userHasImages && userParts) {
     const parts: ContentPart[] = []
     for (const part of userParts) {
       if (part.type === 'text' || part.type === 'image_url') {
         parts.push(part)
-      }
-    }
-    // Free tier: keep only the last image in the current message
-    if (isFreeTier) {
-      const nonImageParts = parts.filter((p) => p.type !== 'image_url')
-      const imageParts = parts.filter((p) => p.type === 'image_url')
-      if (imageParts.length > 1) {
-        parts.length = 0
-        parts.push(...nonImageParts, imageParts[imageParts.length - 1])
       }
     }
     finalUserContent = parts

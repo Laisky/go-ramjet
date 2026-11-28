@@ -36,6 +36,7 @@ describe('ChatInput audio lifecycle regressions', () => {
     audioCleanup.mockReset()
     const config = {
       ...DefaultSessionConfig,
+      api_token: 'sk-caller-owned-012345',
       chat_switch: {
         ...DefaultSessionConfig.chat_switch,
         enable_talk: true,

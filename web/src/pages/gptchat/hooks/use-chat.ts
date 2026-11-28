@@ -11,6 +11,7 @@ import {
 } from '../types'
 import { generateChatId, getChatDataKey } from '../utils/chat-storage'
 import { fileToDataUrl } from '../utils/format'
+import { isFreeInference, nativeInferenceConfig } from '../utils/inference-mode'
 import { normalizeRetiredResearchConfig } from '../utils/config-helpers'
 import { runImageModelFlow, runMaskInpainting } from './chat-media'
 import { appendMessageToSession } from './chat-append'
@@ -73,7 +74,7 @@ export function useChat({
   config: sourceConfig,
 }: UseChatOptions): UseChatReturn {
   const config = useMemo(
-    () => normalizeRetiredResearchConfig(sourceConfig),
+    () => nativeInferenceConfig(normalizeRetiredResearchConfig(sourceConfig)),
     [sourceConfig],
   )
   const [messages, setMessages] = useState<ChatMessageData[]>([])
@@ -166,6 +167,7 @@ export function useChat({
     async (content: string, attachments?: ChatAttachment[]) => {
       const safeContent = String(content || '').trim()
       if (!safeContent) return
+      if (isFreeInference(config)) attachments = undefined
 
       const chatId = generateChatId()
       currentChatIdRef.current = chatId
@@ -307,6 +309,7 @@ export function useChat({
     ) => {
       const safeContent = String(content || '').trim()
       if (!safeContent || isLoading) return
+      if (isFreeInference(config)) attachments = undefined
 
       const boundedIndex = Math.max(0, Math.min(insertAt, messages.length))
       const chatId = generateChatId()

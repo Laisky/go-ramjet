@@ -92,7 +92,7 @@ export function RealtimeAudioPlugin({
       return
     }
     // Eligibility is enforced by the gateway/provider, not guessed from stale UI account flags.
-    const apiBase = resolveRealtimeAPIBase(config, user)
+    const apiBase = resolveRealtimeAPIBase()
     if (!apiBase) {
       onError('Realtime API base is missing.')
       return

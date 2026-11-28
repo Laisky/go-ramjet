@@ -13,6 +13,7 @@ import { ImageEditorModal, type ImageEditorResult } from './image-editor-modal'
 export interface MessageInputProps {
   value: string
   onChange: (value: string) => void
+  allowAttachments?: boolean
   attachments: ChatAttachment[]
   onAttachmentsChange: (attachments: ChatAttachment[]) => void
   placeholder?: string
@@ -53,6 +54,7 @@ export function MessageInput({
   value,
   onChange,
   attachments,
+  allowAttachments = true,
   onAttachmentsChange,
   placeholder = 'Type a message...',
   disabled,
@@ -274,8 +276,8 @@ export function MessageInput({
   return (
     <div
       className={cn('flex flex-col gap-2', className)}
-      onDrop={handleDrop}
-      onDragOver={handleDragOver}
+      onDrop={allowAttachments ? handleDrop : undefined}
+      onDragOver={allowAttachments ? handleDragOver : undefined}
     >
       {fileError && (
         <div
@@ -324,31 +326,35 @@ export function MessageInput({
           onMouseUp={onMouseUp}
           onSelect={onSelect}
           onBlur={onBlur}
-          onPaste={handlePaste}
+          onPaste={allowAttachments ? handlePaste : undefined}
           placeholder={placeholder}
           disabled={disabled || isUploading}
           className="min-h-[80px] w-full resize-none rounded-md border bg-background px-3 py-2 text-base focus-visible:ring-1"
           rows={rows}
         />
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept="image/*,.pdf,.doc,.docx,.txt,.md"
-          onChange={handleFileSelect}
-          className="hidden"
-        />
-        <TooltipWrapper content="Attach files (Images, PDF, Doc, Text)">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={disabled || isUploading}
-            className="absolute right-2 bottom-2 text-muted-foreground hover:text-foreground disabled:opacity-50 transition-colors"
-            aria-label="Attach files"
-          >
-            <Paperclip className="h-5 w-5" />
-          </button>
-        </TooltipWrapper>
+        {allowAttachments && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.doc,.docx,.txt,.md"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <TooltipWrapper content="Attach files (Images, PDF, Doc, Text)">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={disabled || isUploading}
+                className="absolute right-2 bottom-2 text-muted-foreground hover:text-foreground disabled:opacity-50 transition-colors"
+                aria-label="Attach files"
+              >
+                <Paperclip className="h-5 w-5" />
+              </button>
+            </TooltipWrapper>
+          </>
+        )}
       </div>
 
       <ImageEditorModal

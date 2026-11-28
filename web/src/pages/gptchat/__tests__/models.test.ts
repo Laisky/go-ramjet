@@ -27,13 +27,16 @@ describe('GPTChat catalog routing', () => {
   it.each([
     'gpt-image-2.6-flare',
     'gpt-image-2.6-sunburst',
-    'black-forest-labs/flux-2-dev',
     'gpt-image-2.5-flare',
-    'black-forest-labs/flux-dev',
-  ])('routes %s to image generation, including retained IDs', (model) => {
+  ])('routes %s to image generation, through One API', (model) => {
     expect(ModelCategories.Image).toContain(model)
     expect(isImageModel(model)).toBe(true)
     expect(isChatModel(model)).toBe(false)
+  })
+
+  it('does not offer historical Flux aliases as new model choices', () => {
+    expect(ModelCategories.Image).not.toContain('black-forest-labs/flux-dev')
+    expect(ModelCategories.Image).not.toContain('black-forest-labs/flux-2-dev')
   })
 
   it('keeps the free default and both DeepSeek Flash IDs available', () => {

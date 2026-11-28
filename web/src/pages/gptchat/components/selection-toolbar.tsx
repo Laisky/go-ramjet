@@ -9,7 +9,7 @@ interface SelectionToolbarProps {
   /** Position relative to the viewport */
   position: { top: number; left: number }
   onCopy: () => void
-  onTTS: () => void
+  onTTS?: () => void
   onQuote?: (text: string) => void
   onClose: () => void
 }
@@ -73,7 +73,7 @@ export function SelectionToolbar({
 
   const handleTTS = (e: React.MouseEvent) => {
     e.stopPropagation()
-    onTTS()
+    onTTS?.()
   }
 
   const handleQuote = (e: React.MouseEvent) => {
@@ -118,17 +118,19 @@ export function SelectionToolbar({
           )}
         </Button>
       </TooltipWrapper>
-      <TooltipWrapper content="Read selection">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 w-8 p-0"
-          onClick={handleTTS}
-          aria-label="Read selection"
-        >
-          <Volume2 className="h-4 w-4" />
-        </Button>
-      </TooltipWrapper>
+      {onTTS && (
+        <TooltipWrapper content="Read selection">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0"
+            onClick={handleTTS}
+            aria-label="Read selection"
+          >
+            <Volume2 className="h-4 w-4" />
+          </Button>
+        </TooltipWrapper>
+      )}
       {onQuote && (
         <TooltipWrapper content="Quote selection">
           <Button

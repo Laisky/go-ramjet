@@ -9,7 +9,11 @@
  * would change a stored session's endpoint or key waits for the user.
  */
 import { kvGet, kvSet, StorageKeys } from '@/utils/storage'
-import { DefaultModel, ImageModelFluxDev, isImageModel } from '../models'
+import {
+  DefaultModel,
+  ImageModelGptImage26Flare,
+  isImageModel,
+} from '../models'
 import { DefaultSessionConfig, type SessionConfig } from '../types'
 import {
   createFreeTierToken,
@@ -183,7 +187,7 @@ export async function hydrateSessionConfig(
     )
     finalConfig.selected_draw_model = isImageModel(finalConfig.selected_model)
       ? finalConfig.selected_model
-      : ImageModelFluxDev
+      : ImageModelGptImage26Flare
     configChanged = true
   }
 

@@ -6,10 +6,7 @@ import {
   requestWithDiagnostics,
 } from '@/telemetry/request-diagnostics'
 import type { Annotation } from '@/pages/gptchat/types'
-import {
-  describeApiTokenKind,
-  usesOneAPIRelay,
-} from '@/pages/gptchat/utils/api-token'
+import {} from '@/pages/gptchat/utils/api-token'
 
 /**
  * API client for GPTChat backend endpoints.
@@ -197,7 +194,6 @@ export async function getSHA1(str: string): Promise<string> {
  */
 export async function buildHeaders(
   apiToken: string,
-  apiBase?: string,
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -209,10 +205,6 @@ export async function buildHeaders(
     headers['X-Laisky-User-Id'] = await getSHA1(apiToken)
   }
 
-  if (apiBase) {
-    headers['X-Laisky-Api-Base'] = apiBase
-  }
-
   return headers
 }
 
@@ -222,9 +214,8 @@ export async function buildHeaders(
 export async function sendChatRequest(
   request: ChatRequest,
   apiToken: string,
-  apiBase?: string,
 ): Promise<ChatCompletionResponse> {
-  const headers = await buildHeaders(apiToken, apiBase)
+  const headers = await buildHeaders(apiToken)
 
   return requestWithDiagnostics('Chat completion', async () => {
     const response = await fetch(`${getApiBase()}/api`, {
@@ -274,7 +265,6 @@ export function sendStreamingChatRequest(
   request: ChatRequest,
   apiToken: string,
   callbacks: StreamCallbacks,
-  apiBase?: string,
 ): AbortController {
   const abortController = new AbortController()
   let isThinking = false
@@ -282,7 +272,7 @@ export function sendStreamingChatRequest(
 
   const run = async () => {
     try {
-      const headers = await buildHeaders(apiToken, apiBase)
+      const headers = await buildHeaders(apiToken)
       headers['Accept'] = 'text/event-stream'
 
       const response = await fetch(`${getApiBase()}/api`, {
@@ -464,9 +454,8 @@ export function sendStreamingChatRequest(
 export async function generateImage(
   request: ImageGenerationRequest,
   apiToken: string,
-  apiBase?: string,
 ): Promise<ImageGenerationResponse> {
-  const headers = await buildHeaders(apiToken, apiBase)
+  const headers = await buildHeaders(apiToken)
 
   const response = await fetch(`${getApiBase()}/images/generations`, {
     method: 'POST',
@@ -486,7 +475,7 @@ export async function generateImage(
 }
 
 /**
- * Edit an image with mask using Flux fill endpoint.
+ * Edit an image with a mask through the native image endpoint.
  */
 export async function editImageWithMask(
   model: string,
@@ -496,9 +485,8 @@ export async function editImageWithMask(
     mask: string
   },
   apiToken: string,
-  apiBase?: string,
 ): Promise<ImageEditResponse> {
-  const headers = await buildHeaders(apiToken, apiBase)
+  const headers = await buildHeaders(apiToken)
   const body = {
     prompt: payload.prompt,
     image: payload.image,
@@ -590,23 +578,15 @@ export async function uploadFile(
 export async function transcribeAudio(
   file: File,
   apiToken: string,
-  apiBase?: string,
 ): Promise<string> {
   const formData = new FormData()
   formData.append('file', file)
   formData.append('model', 'whisper-1')
 
-  const tokenKind = describeApiTokenKind(apiToken)
-  const free = tokenKind === 'freetier' || tokenKind === 'legacy-default'
-  const customProvider = !free && apiBase && !usesOneAPIRelay(apiBase)
-  const path =
-    free || customProvider
-      ? '/audio/transcriptions'
-      : '/oneapi/v1/audio/transcriptions'
+  const path = '/oneapi/v1/audio/transcriptions'
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiToken}`,
   }
-  if (customProvider) headers['X-Laisky-Api-Base'] = apiBase
   const response = await fetch(`${getApiBase()}${path}`, {
     method: 'POST',
     headers,
@@ -693,26 +673,17 @@ export async function createPaymentIntent(
  *
  * @param text - The text to convert to speech
  * @param apiToken - The API token for authentication
- * @param apiBase - The caller-selected provider, when configured
  * @returns Promise resolving to an object URL for the audio blob
  */
 export async function fetchTTS(
   text: string,
   apiToken: string,
-  apiBase?: string,
 ): Promise<string> {
   const url = `${getApiBase()}/audio/tts?apikey=${encodeURIComponent(apiToken)}&text=${encodeURIComponent(text)}`
 
   console.debug('[fetchTTS] Requesting TTS audio.')
 
   const request: RequestInit = { method: 'GET' }
-  if (
-    apiBase &&
-    !usesOneAPIRelay(apiBase) &&
-    describeApiTokenKind(apiToken) === 'byok'
-  ) {
-    request.headers = { 'X-Laisky-Api-Base': apiBase }
-  }
   const response = await fetch(url, request)
 
   if (!response.ok) {

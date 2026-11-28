@@ -8,7 +8,7 @@ import { useCallback, useEffect } from 'react'
 import {
   ChatModels,
   getFirstAllowedModel,
-  ImageModelFluxDev,
+  ImageModelGptImage26Flare,
   ImageModels,
   isImageModel,
   isModelAllowed,
@@ -44,7 +44,7 @@ function pickAllowedModelUpdates(
   allowedModels: string[],
 ): Partial<SessionConfig> {
   const chatModel = config.selected_chat_model || config.selected_model
-  const drawModel = config.selected_draw_model || ImageModelFluxDev
+  const drawModel = config.selected_draw_model || ImageModelGptImage26Flare
   const nextChatModel = isModelAllowed(chatModel, allowedModels)
     ? chatModel
     : getFirstAllowedModel(ChatModels, allowedModels)

@@ -36,20 +36,15 @@ describe('fetchTTS', () => {
     expect(URL.createObjectURL).toHaveBeenCalled()
   })
 
-  it('keeps caller-owned speech on the explicitly selected provider', async () => {
+  it('ignores obsolete provider settings for caller-owned speech', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(new Response('audio'))
     URL.createObjectURL = vi.fn().mockReturnValue('blob:synthetic')
 
-    await fetchTTS(
-      'Test',
-      'sk-synthetic-client-owned-key',
-      'https://provider.invalid',
-    )
+    await fetchTTS('Test', 'sk-synthetic-client-owned-key')
     expect(globalThis.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/audio/tts'),
       {
         method: 'GET',
-        headers: { 'X-Laisky-Api-Base': 'https://provider.invalid' },
       },
     )
   })

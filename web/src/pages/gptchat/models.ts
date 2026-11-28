@@ -76,12 +76,11 @@ export const ImageModelGptImage26Sunburst = 'gpt-image-2.6-sunburst'
 export const ImageModelGptImage25Sunburst = 'gpt-image-2.5-sunburst'
 export const ImageModelGptImageLatest = 'chatgpt-image-latest'
 // export const ImageModelSdxlTurbo = 'sdxl-turbo'
-export const ImageModelFlux2Dev = 'black-forest-labs/flux-2-dev'
-export const ImageModelFluxDev = 'black-forest-labs/flux-dev'
-export const ImageModelFluxPro2 = 'black-forest-labs/flux-2-pro'
-export const ImageModelFluxKontextPro = 'black-forest-labs/flux-kontext-pro'
-// export const ImageModelFluxProUltra11 = 'black-forest-labs/flux-1.1-pro-ultra'
-export const ImageModelFluxSchnell = 'black-forest-labs/flux-schnell'
+const ImageModelFlux2Dev = 'black-forest-labs/flux-2-dev'
+const ImageModelFluxDev = 'black-forest-labs/flux-dev'
+const ImageModelFluxPro2 = 'black-forest-labs/flux-2-pro'
+const ImageModelFluxKontextPro = 'black-forest-labs/flux-kontext-pro'
+const ImageModelFluxSchnell = 'black-forest-labs/flux-schnell'
 export const ImageModelImagen4 = 'imagen-4.0-generate-001'
 export const ImageModelImagen4Fast = 'imagen-4.0-fast-generate-001'
 
@@ -188,11 +187,6 @@ export const VisionModels = [
   // ChatModelGPTO3,
   // ChatModelGPTO3Pro,
   // ChatModelGPTO3Deepresearch,
-  ImageModelFluxPro2,
-  ImageModelFluxKontextPro,
-  // ImageModelFluxProUltra11,
-  ImageModelFlux2Dev,
-  ImageModelFluxDev,
   // ImageModelGptImage1,
   ImageModelGptImage26Flare,
   ImageModelGptImage25Flare,
@@ -218,12 +212,6 @@ export const ImageModels = [
   ImageModelGptImage25Sunburst,
   ImageModelGptImageLatest,
   // ImageModelSdxlTurbo,
-  ImageModelFluxPro2,
-  ImageModelFluxKontextPro,
-  ImageModelFlux2Dev,
-  ImageModelFluxDev,
-  // ImageModelFluxProUltra11,
-  ImageModelFluxSchnell,
   ImageModelImagen4,
   ImageModelImagen4Fast,
 ]
@@ -330,12 +318,6 @@ export const ModelCategories: Record<string, string[]> = {
     ImageModelGptImage25Sunburst,
     ImageModelGptImageLatest,
     // ImageModelSdxlTurbo,
-    ImageModelFlux2Dev,
-    ImageModelFluxDev,
-    ImageModelFluxPro2,
-    ImageModelFluxKontextPro,
-    // ImageModelFluxProUltra11,
-    ImageModelFluxSchnell,
     ImageModelImagen4,
     ImageModelImagen4Fast,
   ],
@@ -348,6 +330,21 @@ export function isChatModel(model: string): boolean {
 
 export function isQaModel(model: string): boolean {
   return QaModels.includes(model)
+}
+
+/** isRetiredFluxModel recognizes stored image choices that no longer have a native route. */
+export function isRetiredFluxModel(model?: string): boolean {
+  return (
+    !!model &&
+    [
+      ImageModelFlux2Dev,
+      ImageModelFluxDev,
+      ImageModelFluxPro2,
+      ImageModelFluxKontextPro,
+      ImageModelFluxSchnell,
+      'black-forest-labs/flux-1.1-pro-ultra',
+    ].includes(model)
+  )
 }
 
 export function isImageModel(model: string): boolean {

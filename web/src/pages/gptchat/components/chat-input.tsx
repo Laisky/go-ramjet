@@ -10,6 +10,7 @@ import { primaryModifierLabel } from '@/utils/keyboard'
 import type { AudioPluginProps } from '../audio/plugin-types'
 import { VoiceControls } from '../audio/voice-controls'
 import { TOOLBAR_BUTTON_LAYOUT, toolbarControlClasses } from './toolbar-control'
+import { isFreeInference } from '../utils/inference-mode'
 import { useUser } from '../hooks/use-user'
 import { isImageModel } from '../models'
 import type { ChatAttachment, SelectionData, SessionConfig } from '../types'
@@ -61,7 +62,7 @@ export function ChatInput({
   onSelectionChange,
 }: ChatInputProps) {
   const { user } = useUser(config.api_token)
-  const isFree = user?.is_free ?? true
+  const isFree = isFreeInference(config)
   const [message, setMessage] = useState(() => draftMessage ?? '')
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [audioBusy, setAudioBusy] = useState(false)
@@ -138,12 +139,13 @@ export function ChatInput({
     // `locked` holds text sends while a voice call records into this session, so a
     // typed turn cannot land in the middle of one being transcribed.
     if (!trimmed || disabled || isLoading || audioBusy || locked) return
-    onSend(trimmed, attachments.length > 0 ? attachments : undefined)
+    onSend(trimmed, !isFree && attachments.length > 0 ? attachments : undefined)
     updateMessage('')
     setAttachments([])
   }, [
     message,
     attachments,
+    isFree,
     disabled,
     isLoading,
     audioBusy,
@@ -261,7 +263,8 @@ export function ChatInput({
             textareaRef={textareaRef}
             value={message}
             onChange={updateMessage}
-            attachments={attachments}
+            attachments={isFree ? [] : attachments}
+            allowAttachments={!isFree}
             onAttachmentsChange={setAttachments}
             onKeyDown={handleKeyDown}
             onKeyUp={handleInputKeyUp}
@@ -335,99 +338,100 @@ export function ChatInput({
           </div>
         )}
 
-        <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-          <ToggleButton
-            active={!config.chat_switch.disable_https_crawler}
-            onClick={() => toggleSwitch('disable_https_crawler')}
-            icon={<Link className="h-3 w-3" />}
-            label="URL Fetch"
-            title="Automatically fetch content from URLs in your message"
-          />
+        {!isFree && (
+          <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            <ToggleButton
+              active={!config.chat_switch.disable_https_crawler}
+              onClick={() => toggleSwitch('disable_https_crawler')}
+              icon={<Link className="h-3 w-3" />}
+              label="URL Fetch"
+              title="Automatically fetch content from URLs in your message"
+            />
 
-          <ToggleButton
-            active={config.chat_switch.enable_mcp}
-            onClick={() => toggleSwitch('enable_mcp')}
-            icon={<span className="text-xs">🔧</span>}
-            label="MCP"
-            title="Enable MCP tools"
-          />
+            <ToggleButton
+              active={config.chat_switch.enable_mcp}
+              onClick={() => toggleSwitch('enable_mcp')}
+              icon={<span className="text-xs">🔧</span>}
+              label="MCP"
+              title="Enable MCP tools"
+            />
 
-          <ToggleButton
-            active={config.chat_switch.all_in_one}
-            onClick={() => toggleSwitch('all_in_one')}
-            icon={<Image className="h-3 w-3" />}
-            label="Draw"
-            title="Combine chat and image generation"
-          />
+            <ToggleButton
+              active={config.chat_switch.all_in_one}
+              onClick={() => toggleSwitch('all_in_one')}
+              icon={<Image className="h-3 w-3" />}
+              label="Draw"
+              title="Combine chat and image generation"
+            />
 
-          <ToggleButton
-            active={config.chat_switch.enable_memory}
-            onClick={() => toggleSwitch('enable_memory')}
-            icon={<Brain className="h-3 w-3" />}
-            label="Memory"
-            title="Enable long-term memory for this session"
-          />
+            <ToggleButton
+              active={config.chat_switch.enable_memory}
+              onClick={() => toggleSwitch('enable_memory')}
+              icon={<Brain className="h-3 w-3" />}
+              label="Memory"
+              title="Enable long-term memory for this session"
+            />
 
-          <ToggleButton
-            active={config.chat_switch.agent_mode}
-            onClick={() => toggleSwitch('agent_mode')}
-            icon={<Bot className="h-3 w-3" />}
-            label="Agent"
-            title="Run a server-side ReAct agent loop with auto-injected tools (web search/fetch, file I/O, memory). The model iterates with tools until it has enough information, then sends the final answer."
-          />
+            <ToggleButton
+              active={config.chat_switch.agent_mode}
+              onClick={() => toggleSwitch('agent_mode')}
+              icon={<Bot className="h-3 w-3" />}
+              label="Agent"
+              title="Run a server-side ReAct agent loop with auto-injected tools (web search/fetch, file I/O, memory). The model iterates with tools until it has enough information, then sends the final answer."
+            />
 
-          <VoiceControls
-            config={config}
-            user={user}
-            sessionId={sessionId}
-            onVoiceMessage={onVoiceMessage}
-            onCallSessionChange={onCallSessionChange}
-            onConfigChange={onConfigChange}
-            disabled={Boolean(disabled || isLoading)}
-            onDraftText={appendAudioDraft}
-            onError={setInputError}
-            onBusyChange={setAudioBusy}
-            onActivityChange={setAudioActive}
-            onStatusChange={setAudioStatus}
-          />
+            <VoiceControls
+              config={config}
+              user={user}
+              sessionId={sessionId}
+              onVoiceMessage={onVoiceMessage}
+              onCallSessionChange={onCallSessionChange}
+              onConfigChange={onConfigChange}
+              disabled={Boolean(disabled || isLoading)}
+              onDraftText={appendAudioDraft}
+              onError={setInputError}
+              onBusyChange={setAudioBusy}
+              onActivityChange={setAudioActive}
+              onStatusChange={setAudioStatus}
+            />
 
-          {(isImageModel(config.selected_model) ||
-            config.chat_switch.all_in_one) && (
-            <div className="flex items-center gap-1 rounded-md bg-muted px-2 py-1">
-              <span className="text-[10px] sm:text-[11px] font-medium">
-                Images:
-              </span>
-              <select
-                value={config.chat_switch.draw_n_images}
-                onChange={(e) =>
-                  onConfigChange?.({
-                    draw_n_images: parseInt(e.target.value, 10),
-                  })
-                }
-                disabled={isFree}
-                aria-label="Number of images to generate"
-                className="cursor-pointer bg-transparent text-[11px] focus:outline-none disabled:cursor-not-allowed"
-              >
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div className="ml-auto flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
-            {audioStatus && (
-              <span
-                className="max-w-[20rem] truncate text-primary"
-                title={audioStatus}
-              >
-                {audioStatus}
-              </span>
+            {(isImageModel(config.selected_model) ||
+              config.chat_switch.all_in_one) && (
+              <div className="flex items-center gap-1 rounded-md bg-muted px-2 py-1">
+                <span className="text-[10px] sm:text-[11px] font-medium">
+                  Images:
+                </span>
+                <select
+                  value={config.chat_switch.draw_n_images}
+                  onChange={(e) =>
+                    onConfigChange?.({
+                      draw_n_images: parseInt(e.target.value, 10),
+                    })
+                  }
+                  aria-label="Number of images to generate"
+                  className="cursor-pointer bg-transparent text-[11px] focus:outline-none disabled:cursor-not-allowed"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
+
+            <div className="ml-auto flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+              {audioStatus && (
+                <span
+                  className="max-w-[20rem] truncate text-primary"
+                  title={audioStatus}
+                >
+                  {audioStatus}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </>
   )

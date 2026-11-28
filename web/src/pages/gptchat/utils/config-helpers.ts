@@ -5,11 +5,11 @@ import { kvGet, StorageKeys } from '@/utils/storage'
 import {
   AllModels,
   DefaultModel,
-  ImageModelFluxDev,
+  ImageModelGptImage26Flare,
+  isRetiredFluxModel,
   isRetiredResearchModel,
 } from '../models'
 import { DefaultSessionConfig, type SessionConfig } from '../types'
-import { isValidApiBase } from './api-token'
 
 export const DEFAULT_SESSION_ID = 1
 
@@ -38,9 +38,6 @@ const UrlParamAliasMap = new Map<string, string>([
   ['api_token_type', 'token_type'],
   ['token_type', 'token_type'],
   ['tokentype', 'token_type'],
-  ['api_base', 'api_base'],
-  ['base', 'api_base'],
-  ['apibase', 'api_base'],
   ['model', 'selected_model'],
   ['chat_model', 'selected_model'],
   ['chatmodel', 'selected_model'],
@@ -297,7 +294,9 @@ export function normalizeRetiredResearchConfig(
       config.selected_model,
       config.selected_chat_model,
       config.selected_draw_model,
-    ].some(isRetiredResearchModel)
+    ].some(
+      (model) => isRetiredResearchModel(model) || isRetiredFluxModel(model),
+    )
   ) {
     return config
   }
@@ -305,13 +304,19 @@ export function normalizeRetiredResearchConfig(
     ...config,
     selected_model: isRetiredResearchModel(config.selected_model)
       ? DefaultModel
-      : config.selected_model,
-    selected_chat_model: isRetiredResearchModel(config.selected_chat_model)
-      ? DefaultModel
-      : config.selected_chat_model,
-    selected_draw_model: isRetiredResearchModel(config.selected_draw_model)
-      ? ImageModelFluxDev
-      : config.selected_draw_model,
+      : isRetiredFluxModel(config.selected_model)
+        ? ImageModelGptImage26Flare
+        : config.selected_model,
+    selected_chat_model:
+      isRetiredResearchModel(config.selected_chat_model) ||
+      isRetiredFluxModel(config.selected_chat_model)
+        ? DefaultModel
+        : config.selected_chat_model,
+    selected_draw_model:
+      isRetiredResearchModel(config.selected_draw_model) ||
+      isRetiredFluxModel(config.selected_draw_model)
+        ? ImageModelGptImage26Flare
+        : config.selected_draw_model,
   }
 }
 
@@ -363,8 +368,8 @@ export function normalizeConfigNumericFields(
  * applyUrlOverridesToConfig applies the page URL's query parameters to config
  * and removes every consumed or protected parameter from the address bar.
  * Only paths in UrlSettableConfigPaths are set; fields in
- * UrlProtectedConfigKeys, and an api_base the server would reject (see
- * isValidApiBase), are stripped from the URL without being applied, and
+ * UrlProtectedConfigKeys and retired API base aliases are stripped without
+ * being applied, and
  * every other parameter is left untouched. config itself is never mutated.
  * It returns the resulting config and whether any field changed.
  */
@@ -391,6 +396,12 @@ export function applyUrlOverridesToConfig(config: SessionConfig): {
       return
     }
 
+    if (['api_base', 'base', 'apibase'].includes(targetPath)) {
+      searchParams.delete(rawKey)
+      strippedParams = true
+      return
+    }
+
     const pathSegments = targetPath.split('.')
     const rootKey = pathSegments[0]
     if (UrlProtectedConfigKeys.has(rootKey)) {
@@ -408,14 +419,6 @@ export function applyUrlOverridesToConfig(config: SessionConfig): {
     const target = UrlSettableConfigPaths.get(targetPath)
     if (!target) {
       // Not a URL-settable config field; other features may read it.
-      return
-    }
-
-    if (targetPath === 'api_base' && !isValidApiBase(rawValue)) {
-      // The server would ignore it and realtime audio would fail on it.
-      console.warn('[config] ignored invalid URL parameter: api_base')
-      searchParams.delete(rawKey)
-      strippedParams = true
       return
     }
 

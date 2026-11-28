@@ -76,7 +76,6 @@ export function stripMarkdownForTTS(input: string): string {
  */
 export function useTTS({
   apiToken,
-  apiBase,
   onLoadStart,
   onLoadEnd,
   onError,
@@ -136,9 +135,7 @@ export function useTTS({
           '[useTTS] Requesting TTS for text length:',
           plainText.length,
         )
-        const url = apiBase
-          ? await fetchTTS(plainText, apiToken, apiBase)
-          : await fetchTTS(plainText, apiToken)
+        const url = await fetchTTS(plainText, apiToken)
         currentUrlRef.current = url
         setAudioUrl(url)
         console.debug('[useTTS] TTS audio ready:', url)
@@ -152,7 +149,7 @@ export function useTTS({
         onLoadEnd?.()
       }
     },
-    [apiToken, apiBase, onLoadStart, onLoadEnd, onError, stopTTS],
+    [apiToken, onLoadStart, onLoadEnd, onError, stopTTS],
   )
 
   // togglePlayback is a no-op in this simplified version

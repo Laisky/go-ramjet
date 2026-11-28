@@ -331,7 +331,7 @@ describe('useConfig URL overrides honor the API token invariant', () => {
     expect(result.current.config.api_token_reset_required).toBe(false)
   })
 
-  it('scopes key choices to the endpoint chosen by the URL', async () => {
+  it('does not let retired endpoint parameters change stored key recovery choices', async () => {
     window.history.replaceState({}, '', `/?api_base=${PROVIDER_B}`)
     const store: Record<string, unknown> = {
       config_selected_session: 1,
@@ -353,21 +353,19 @@ describe('useConfig URL overrides honor the API token invariant', () => {
 
     const { result } = await renderLoadedConfig()
 
-    // A stored session moves to the link's endpoint only once the user
-    // confirms it (credential policy I4).
     expect(result.current.config.api_base).toBe(PROVIDER_A)
-    expect(result.current.pendingLinkChange?.apiBase).toBe(PROVIDER_B)
+    expect(result.current.pendingLinkChange).toBeNull()
     await act(async () => {
       await result.current.confirmPendingLinkChange()
     })
 
-    expect(result.current.config.api_base).toBe(PROVIDER_B)
+    expect(result.current.config.api_base).toBe(PROVIDER_A)
     expect(result.current.config.api_token).toMatch(/^FREETIER-/)
     const choices = await listApiTokenChoices(1, {
       apiBase: result.current.config.api_base,
       syncKey: SYNC_KEY,
     })
-    expect(choices.map((c) => c.sourceSessionId)).toEqual([3])
+    expect(choices.map((c) => c.sourceSessionId)).toEqual([2])
   })
 })
 

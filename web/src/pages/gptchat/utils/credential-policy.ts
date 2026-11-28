@@ -211,6 +211,7 @@ export function validateCredentialUpdate(
       !sameSecret(token, current.api_token) && sameSecret(token, nextSyncKey)
     if (copiesSyncKey || isApiTokenClobberedBySyncKey(token, nextSyncKey)) {
       delete accepted.api_token
+      delete accepted.api_base
       rejections.push({ field: 'api_token', reason: 'api-token-is-sync-key' })
     } else if (
       current.api_token_reset_required === true &&

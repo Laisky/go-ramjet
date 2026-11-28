@@ -1,4 +1,4 @@
-import { DefaultModel, ImageModelFluxDev } from './models'
+import { DefaultModel, ImageModelGptImage26Flare } from './models'
 /**
  * Types and interfaces for GPTChat.
  */
@@ -144,7 +144,7 @@ export const DefaultSessionConfig: SessionConfig = {
   api_base: 'https://api.openai.com',
   selected_model: DefaultModel,
   selected_chat_model: DefaultModel,
-  selected_draw_model: ImageModelFluxDev,
+  selected_draw_model: ImageModelGptImage26Flare,
   system_prompt:
     "The following is a conversation with Chat-GPT, an AI created by OpenAI. The AI is helpful, creative, clever, and very friendly, it's mainly focused on solving coding problems, so it likely provide code example whenever it can and every code block is rendered as markdown. However, it also has a sense of humor and can talk about anything. Please answer user's last question, and if possible, reference the context as much as you can.",
   n_contexts: 6,

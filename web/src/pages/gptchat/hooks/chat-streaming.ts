@@ -22,7 +22,7 @@ import {
   type McpTool,
   type SessionConfig,
 } from '../types'
-import { describeApiTokenKind, usesOneAPIRelay } from '../utils/api-token'
+import { describeApiTokenKind } from '../utils/api-token'
 import { callMCPTool } from '../utils/mcp'
 
 export interface ChatStreamingOptions {
@@ -405,9 +405,6 @@ export function useChatStreaming({
                 reject(err)
               },
             },
-            config.api_base !== 'https://api.openai.com'
-              ? config.api_base
-              : undefined,
           )
           currentChatIdRef.current = chatId
         })
@@ -463,8 +460,7 @@ export function useChatStreaming({
 
         if (
           lastRequestId &&
-          describeApiTokenKind(config.api_token) === 'byok' &&
-          usesOneAPIRelay(config.api_base)
+          describeApiTokenKind(config.api_token) === 'byok'
         ) {
           try {
             const resp = await fetch(
