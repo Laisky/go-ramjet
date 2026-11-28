@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ChatModelGPT5Dot6 } from '../../models'
+import { isFreeTextModel } from '../../utils/inference-mode'
 import { ModelSelector } from '../model-selector'
 
 // A model that is in the OpenAI category but not in the narrow allowlist below.
@@ -10,6 +11,23 @@ import { ModelSelector } from '../model-selector'
 const otherModel = ChatModelGPT5Dot6
 
 describe('ModelSelector availability states', () => {
+  it('hides media-generating Gemini models from the native free picker only', async () => {
+    const user = userEvent.setup()
+    const props = {
+      label: 'Chat',
+      categories: ['Google'],
+      selectedModel: 'gemini-3.1-pro-preview',
+      onModelChange: vi.fn(),
+    }
+    const { rerender } = render(
+      <ModelSelector {...props} showModel={isFreeTextModel} />,
+    )
+    await user.click(screen.getByRole('button', { name: /chat/i }))
+    expect(screen.queryByText('gemini-3.1-flash-image')).not.toBeInTheDocument()
+    rerender(<ModelSelector {...props} />)
+    expect(screen.getByText('gemini-3.1-flash-image')).toBeInTheDocument()
+  })
+
   it('shows disallowed models as disabled instead of hiding them', async () => {
     const user = userEvent.setup()
     const onModelChange = vi.fn()

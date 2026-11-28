@@ -48,7 +48,11 @@ import { useUser } from './hooks/use-user'
 import { useVersionCheck } from './hooks/use-version-check'
 import { ImageModelGptImage26Flare, isImageModel } from './models'
 import type { ChatAttachment, ChatMessageData } from './types'
-import { isFreeInference, nativeInferenceConfig } from './utils/inference-mode'
+import {
+  isFreeInference,
+  isFreeTextModel,
+  nativeInferenceConfig,
+} from './utils/inference-mode'
 import { exportSessionToXml } from './utils/session-export'
 
 // Lazy load heavy sidebar & modal components - only needed on user interaction
@@ -441,6 +445,7 @@ export function GPTChatPage() {
                 'Others',
               ]}
               allowedModels={user?.allowed_models}
+              showModel={isFree ? isFreeTextModel : undefined}
               selectedModel={chatModel}
               active={!isDrawActive}
               onModelChange={handleChatModelChange}

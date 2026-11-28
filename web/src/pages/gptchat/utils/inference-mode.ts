@@ -13,6 +13,18 @@ export function isFreeInference(config: SessionConfig): boolean {
   )
 }
 
+/**
+ * isFreeTextModel allows ordinary text chat models, not models that can generate media.
+ * Text models that support vision input remain selectable for plain-text prompts.
+ */
+export function isFreeTextModel(model: string): boolean {
+  return (
+    !isImageModel(model) &&
+    !isRetiredFluxModel(model) &&
+    !/(^|[-/])(image|audio|video|tts|whisper|realtime)([-./]|$)/i.test(model)
+  )
+}
+
 /** nativeInferenceConfig returns effective request settings without mutating saved preferences. */
 export function nativeInferenceConfig(config: SessionConfig): SessionConfig {
   if (!isFreeInference(config)) return config
@@ -22,12 +34,11 @@ export function nativeInferenceConfig(config: SessionConfig): SessionConfig {
     ...config,
     api_token: kind === 'freetier' ? config.api_token : 'DEFAULT_PROXY_TOKEN',
     selected_model:
-      isImageModel(config.selected_model) ||
-      isRetiredFluxModel(config.selected_model)
-        ? isImageModel(model) || isRetiredFluxModel(model)
-          ? DefaultModel
-          : model
-        : config.selected_model || DefaultModel,
+      config.selected_model && isFreeTextModel(config.selected_model)
+        ? config.selected_model
+        : isFreeTextModel(model)
+          ? model
+          : DefaultModel,
     chat_switch: {
       ...config.chat_switch,
       disable_https_crawler: true,

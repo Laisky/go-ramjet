@@ -16,7 +16,11 @@ import { ModelSelector } from './model-selector'
 import { PromptShortcutManager } from './prompt-shortcut-manager'
 import { SessionManager } from './session-manager'
 
-import { isFreeInference, nativeInferenceConfig } from '../utils/inference-mode'
+import {
+  isFreeInference,
+  isFreeTextModel,
+  nativeInferenceConfig,
+} from '../utils/inference-mode'
 import { useUser } from '../hooks/use-user'
 import type { PromptShortcut, SessionConfig } from '../types'
 import type { ConfigUpdateHandler } from '../utils/credential-policy'
@@ -212,6 +216,7 @@ export function ConfigSidebar({
                     'Others',
                   ]}
                   allowedModels={user?.allowed_models}
+                  showModel={isFree ? isFreeTextModel : undefined}
                   selectedModel={
                     isFree
                       ? nativeInferenceConfig(config).selected_model

@@ -28,6 +28,7 @@ export interface ModelSelectorProps {
   onModelChange: (model: string) => void
   disabled?: boolean
   allowedModels?: string[]
+  showModel?: (model: string) => boolean
   label?: string
   categories?: string[]
   active?: boolean
@@ -44,6 +45,7 @@ export function ModelSelector({
   onModelChange,
   disabled,
   allowedModels,
+  showModel,
   label,
   categories,
   active,
@@ -59,9 +61,12 @@ export function ModelSelector({
       )
     : Object.entries(ModelCategories)
 
-  const visibleCategories = filteredCategories.filter(
-    ([, models]) => models.length > 0,
-  )
+  const visibleCategories = filteredCategories
+    .map(([category, models]): [string, string[]] => [
+      category,
+      showModel ? models.filter(showModel) : models,
+    ])
+    .filter(([, models]) => models.length > 0)
 
   const fallbackModel = getFirstAllowedModel(
     visibleCategories.flatMap(([, models]) => models),
