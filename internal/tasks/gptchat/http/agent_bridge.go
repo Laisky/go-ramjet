@@ -454,13 +454,18 @@ func parseStreamingResponsesViaSink(
 			}
 			emitThinking(thinkingText)
 		case "response.function_call_arguments.delta":
-			emitThinking(event.Delta)
+			if deps.User == nil || !deps.User.IsFree {
+				emitThinking(event.Delta)
+			}
 		case "response.completed":
 			if event.Response != nil {
 				finalResp = event.Response
-				imageMarkdown := extractOutputImageMarkdownFromResponses(event.Response)
+				imageMarkdown := ""
+				if deps.User == nil || !deps.User.IsFree {
+					imageMarkdown = extractOutputImageMarkdownFromResponses(event.Response)
+				}
 				if !streamedContent {
-					finalContent := extractOutputTextFromResponses(event.Response)
+					finalContent := appendMarkdownBlock(extractPlainOutputTextFromResponses(event.Response), imageMarkdown)
 					if finalContent != "" {
 						emitText(finalContent)
 						markStreamed()

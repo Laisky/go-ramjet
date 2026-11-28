@@ -25,7 +25,7 @@ import (
 // tenantSelectedUser returns a BYOK user whose API base came from X-Laisky-Api-Base.
 func tenantSelectedUser(base string) *config.UserConfig {
 	return &config.UserConfig{UserName: "byok", Token: egressTestKey, OpenaiToken: egressTestKey,
-		BYOK: true, APIBase: base, APIBaseUserSelected: true}
+		BYOK: true, APIBase: base}
 }
 
 // operatorUser returns a user whose API base came from server configuration.

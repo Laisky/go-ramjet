@@ -88,20 +88,7 @@ func (t refusingTransport) RoundTrip(request *http.Request) (*http.Response, err
 	return nil, t.err
 }
 
-// upstreamHTTPClient returns the client for requests to user's model upstream
-// and to URLs that upstream returns. An API base the caller selected through
-// X-Laisky-Api-Base gets tenantEgressClient. An operator-configured upstream
-// keeps the server client, which may legitimately reach private networks and
-// use the configured proxy.
-func upstreamHTTPClient(user *config.UserConfig) *http.Client {
-	if user != nil && user.APIBaseUserSelected {
-		return tenantEgressClient()
-	}
-	return httpcli
-}
-
-// userOneshotChat runs openai.OneshotChat against user's model upstream,
-// admitting the destination when the caller selected it.
+// userOneshotChat sends one BYOK completion to One API.
 //
 // Parameters:
 //   - ctx: Request-scoped context carrying the logger and cancellation.

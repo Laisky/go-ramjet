@@ -61,7 +61,7 @@ func TestMemoryModelUsesCanonicalOneAPI(t *testing.T) {
 			Body: io.NopCloser(strings.NewReader(`{"id":"resp","output":[]}`)), Request: req}, nil
 	})
 	user := &config.UserConfig{UserName: "byok", OpenaiToken: key, BYOK: true,
-		APIBase: "https://retired.test", APIBaseUserSelected: true}
+		APIBase: "https://retired.test"}
 	require.NoError(t, runMemoryTurn(t, user))
 	require.Positive(t, calls)
 	calls = 0

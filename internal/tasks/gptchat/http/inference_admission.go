@@ -56,7 +56,7 @@ func consumeInferenceCall(ctx context.Context, user *config.UserConfig, model st
 		return errors.Wrap(err, "admit model invocation")
 	}
 	budget, _ := ctx.Value(inferenceBudgetKey{}).(*inferenceBudget)
-	if budget == nil || config.Config == nil || user.APIBaseUserSelected ||
+	if budget == nil || config.Config == nil ||
 		user.APIBase != config.Config.ManagedAPIBase() ||
 		budget.user.UserName != user.UserName ||
 		subtle.ConstantTimeCompare([]byte(budget.user.OpenaiToken), []byte(user.OpenaiToken)) != 1 {
@@ -126,7 +126,7 @@ func validateFreeTextRequest(req *FrontendReq) error {
 // to the remaining allowed text models.
 func isFreeTextModel(model string) bool {
 	model = strings.ToLower(model)
-	return !isImageModel(model) && !strings.Contains(model, "whisper") &&
+	return !isImageModel(model) && !strings.Contains(model, "-image") && !strings.Contains(model, "whisper") &&
 		!strings.Contains(model, "tts") && !strings.Contains(model, "audio") &&
 		!strings.Contains(model, "realtime") && !strings.Contains(model, "transcribe") &&
 		!strings.Contains(model, "embedding") && !strings.Contains(model, "video")

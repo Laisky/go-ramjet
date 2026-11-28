@@ -374,17 +374,17 @@ func TestChatResponseCacheIsolatesFreeTierCallers(t *testing.T) {
 	config.Config = &config.OpenAI{
 		API:                                     upstream.URL,
 		OneAPIBase:                              upstream.URL,
+		Token:                                   "sk-synthetic-shared",
 		RateLimitFreeModelsIntervalSeconds:      1,
 		RateLimitExpensiveModelsIntervalSeconds: 600,
 		UserTokens: []*config.UserConfig{{
 			Token: config.FreetierUserToken, UserName: "public", APIBase: upstream.URL,
-			OpenaiToken: "sk-synthetic-shared", AllowedModels: []string{"gpt-4.1"},
+			AllowedModels: []string{"gpt-4.1"},
 		}},
 	}
 	t.Cleanup(func() { config.Config = originalConfig })
 
 	const body = `{"stream":false,"model":"gpt-4.1","max_tokens":50,` +
-		`"mcp_servers":[{"name":"private","url":"https://mcp.test","enabled":true}],` +
 		`"messages":[{"role":"user","content":"what is in my notes?"}]}`
 	ask := func(key string) string {
 		t.Helper()

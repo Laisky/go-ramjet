@@ -97,7 +97,6 @@ func getUserByToken(gctx *gin.Context, token string) (*config.UserConfig, error)
 		user.Token = token
 		user.OpenaiToken = config.Config.Token
 		user.UserName = token[:15]
-		user.APIBaseUserSelected = false
 		user.APIBase = config.Config.ManagedAPIBase()
 	case isCallerModelToken(token):
 		user = config.UserConfig{

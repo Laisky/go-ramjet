@@ -182,7 +182,11 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 		}
 		lastCalls = len(calls)
 
-		if user.IsFree || len(calls) == 0 {
+		if user.IsFree {
+			finalText = extractPlainOutputTextFromResponses(resp)
+			break
+		}
+		if len(calls) == 0 {
 			finalText = extractOutputTextFromResponses(resp)
 			break
 		}

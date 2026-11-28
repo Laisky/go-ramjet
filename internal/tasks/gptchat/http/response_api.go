@@ -560,6 +560,10 @@ func extractFunctionCallsFromResponses(resp *OpenAIResponsesResp) ([]OpenAIRespo
 
 // extractOutputTextFromResponses extracts assistant text from output items when output_text is empty.
 func extractOutputTextFromResponses(resp *OpenAIResponsesResp) string {
+	return appendMarkdownBlock(extractPlainOutputTextFromResponses(resp), extractOutputImageMarkdownFromResponses(resp))
+}
+
+func extractPlainOutputTextFromResponses(resp *OpenAIResponsesResp) string {
 	if resp == nil {
 		return ""
 	}
@@ -599,11 +603,7 @@ func extractOutputTextFromResponses(resp *OpenAIResponsesResp) string {
 		baseText = strings.Join(texts, "")
 	}
 
-	imageMarkdown := extractOutputImageMarkdownFromResponses(resp)
-	if imageMarkdown == "" {
-		return baseText
-	}
-	return appendMarkdownBlock(baseText, imageMarkdown)
+	return baseText
 }
 
 // extractReasoningFromResponses extracts reasoning text from output items.

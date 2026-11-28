@@ -204,7 +204,7 @@ func frontendReqAgent(agentMode *bool, prompt string, enableMCP *bool) *httppkg.
 	if agentMode != nil {
 		req.LaiskyExtra = &struct {
 			ChatSwitch struct {
-				DisableHttpsCrawler bool  `json:"disable_https_crawler"`
+				DisableHttpsCrawler *bool `json:"disable_https_crawler,omitempty"`
 				EnableGoogleSearch  bool  `json:"enable_google_search"`
 				EnableMemory        *bool `json:"enable_memory,omitempty"`
 				AgentMode           *bool `json:"agent_mode,omitempty"`

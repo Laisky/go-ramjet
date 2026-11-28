@@ -34,6 +34,5 @@ func resolveRamjetUser(ctx *gin.Context) (*config.UserConfig, error) {
 	resolved := *user
 	resolved.UserName = "public"
 	resolved.APIBase = config.DefaultOneAPIBase
-	resolved.APIBaseUserSelected = false
 	return &resolved, nil
 }
