@@ -120,7 +120,7 @@ func validateFreeTextRequest(req *FrontendReq) error {
 // to the remaining allowed text models.
 func isFreeTextModel(model string) bool {
 	model = strings.ToLower(model)
-	return !isImageModel(model) && !strings.Contains(model, "-image") && !strings.Contains(model, "whisper") &&
+	return !isImageModel(model) && !strings.Contains(model, "flux.") && !strings.Contains(model, "-image") && !strings.Contains(model, "whisper") &&
 		!strings.Contains(model, "tts") && !strings.Contains(model, "audio") &&
 		!strings.Contains(model, "realtime") && !strings.Contains(model, "transcribe") &&
 		!strings.Contains(model, "embedding") && !strings.Contains(model, "video")

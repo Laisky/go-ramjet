@@ -201,3 +201,57 @@ describe('llm-storm research retirement', () => {
     expect(mocks.stream).not.toHaveBeenCalled()
   })
 })
+
+describe('inference credential boundary', () => {
+  it.each([
+    {
+      api_token: 'sk-retired-provider-fixture',
+      api_base: 'https://old.invalid',
+    },
+    { api_token: 'unsupported-key' },
+    { api_token: '    ' },
+    { api_token: 'FREETIER-repaired-fixture', api_token_reset_required: true },
+    {
+      api_token: 'sk-equal-to-sync-fixture',
+      sync_key: 'sk-equal-to-sync-fixture',
+    },
+  ])(
+    'blocks sends, retries, uploads and media while unresolved',
+    async (patch) => {
+      vi.clearAllMocks()
+      const config = {
+        ...DefaultSessionConfig,
+        ...patch,
+        selected_model: ImageModelGptImage26Flare,
+      }
+      const { result, rerender } = renderHook(
+        ({ source }) => useChat({ sessionId: 1, config: source }),
+        { initialProps: { source: config } },
+      )
+      await act(async () => {
+        await result.current.sendMessage('hello')
+        await result.current.insertMessageAt(0, 'hello')
+        await result.current.regenerateMessage('fixture')
+        await result.current.editAndRetry('fixture', 'hello')
+      })
+      expect(mocks.stream).not.toHaveBeenCalled()
+      expect(mocks.image).not.toHaveBeenCalled()
+      expect(mocks.save).not.toHaveBeenCalled()
+      expect(result.current.error).toContain('Inference is blocked')
+      rerender({
+        source: {
+          ...config,
+          api_token: 'DEFAULT_PROXY_TOKEN',
+          api_token_reset_required: false,
+        },
+      })
+      await act(async () => {
+        await result.current.sendMessage('explicitly selected free')
+      })
+      expect(mocks.stream).toHaveBeenCalledTimes(1)
+      expect(mocks.streamingConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({ api_token: 'DEFAULT_PROXY_TOKEN' }),
+      )
+    },
+  )
+})

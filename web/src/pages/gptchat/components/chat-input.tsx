@@ -10,7 +10,7 @@ import { primaryModifierLabel } from '@/utils/keyboard'
 import type { AudioPluginProps } from '../audio/plugin-types'
 import { VoiceControls } from '../audio/voice-controls'
 import { TOOLBAR_BUTTON_LAYOUT, toolbarControlClasses } from './toolbar-control'
-import { isFreeInference } from '../utils/inference-mode'
+import { inferenceMode } from '../utils/inference-mode'
 import { useUser } from '../hooks/use-user'
 import { isImageModel } from '../models'
 import type { ChatAttachment, SelectionData, SessionConfig } from '../types'
@@ -62,7 +62,8 @@ export function ChatInput({
   onSelectionChange,
 }: ChatInputProps) {
   const { user } = useUser(config.api_token)
-  const isFree = isFreeInference(config)
+  const mode = inferenceMode(config)
+  const canUsePaidInference = mode === 'byok'
   const [message, setMessage] = useState(() => draftMessage ?? '')
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [audioBusy, setAudioBusy] = useState(false)
@@ -139,13 +140,16 @@ export function ChatInput({
     // `locked` holds text sends while a voice call records into this session, so a
     // typed turn cannot land in the middle of one being transcribed.
     if (!trimmed || disabled || isLoading || audioBusy || locked) return
-    onSend(trimmed, !isFree && attachments.length > 0 ? attachments : undefined)
+    onSend(
+      trimmed,
+      canUsePaidInference && attachments.length > 0 ? attachments : undefined,
+    )
     updateMessage('')
     setAttachments([])
   }, [
     message,
     attachments,
-    isFree,
+    canUsePaidInference,
     disabled,
     isLoading,
     audioBusy,
@@ -263,8 +267,8 @@ export function ChatInput({
             textareaRef={textareaRef}
             value={message}
             onChange={updateMessage}
-            attachments={isFree ? [] : attachments}
-            allowAttachments={!isFree}
+            attachments={canUsePaidInference ? attachments : []}
+            allowAttachments={canUsePaidInference}
             onAttachmentsChange={setAttachments}
             onKeyDown={handleKeyDown}
             onKeyUp={handleInputKeyUp}
@@ -338,7 +342,7 @@ export function ChatInput({
           </div>
         )}
 
-        {!isFree && (
+        {canUsePaidInference && (
           <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <ToggleButton
               active={!config.chat_switch.disable_https_crawler}

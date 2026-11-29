@@ -86,6 +86,11 @@ func validModelToken(header http.Header, token string) bool {
 		}) >= 0 {
 		return false
 	}
+	for _, value := range header.Values("X-Laisky-Sync-Key") {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(value)) == 1 {
+			return false
+		}
+	}
 	for _, value := range header.Values(ramjetSessionHeader) {
 		session, ok := ssosession.BearerToken(value)
 		if ok && subtle.ConstantTimeCompare([]byte(token), []byte(session)) == 1 {
@@ -127,15 +132,18 @@ func relayModelRequest(ctx *gin.Context, request *http.Request, target *url.URL,
 			r.Out.URL.Path = target.Path
 			r.Out.URL.RawPath = target.RawPath
 			r.Out.Host = target.Host
-			r.Out.Header.Del("Cookie")
-			r.Out.Header.Del(ramjetSessionHeader)
-			r.Out.Header.Del("X-Laisky-Api-Base")
-			r.Out.Header.Del("X-Laisky-User-Id")
+			for _, name := range []string{
+				"Cookie", ramjetSessionHeader, "X-Laisky-Sync-Key", "X-Laisky-Api-Base",
+				"X-Laisky-Openai-Api-Base", "X-Laisky-User-Id", "X-Laisky-User-Is-Free",
+				"X-Laisky-Account-Token", "X-Laisky-Storage-Auth", "X-Laisky-Backup-Key",
+			} {
+				r.Out.Header.Del(name)
+			}
 			r.Out.Header.Set("Authorization", "Bearer "+token)
 		},
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Header.Del("Set-Cookie")
-			resp.Header.Set("Access-Control-Expose-Headers", "x-oneapi-request-id, x-request-id")
+			resp.Header.Set("Access-Control-Expose-Headers", "Retry-After, x-oneapi-request-id, x-request-id")
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {

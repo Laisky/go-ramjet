@@ -109,7 +109,15 @@ export async function rebindStoredSyncKey(
   for (const entry of await readStoredSessionConfigs()) {
     if (!entry.config || entry.sessionId === skipSessionId) continue
     if (entry.config.sync_key === syncKey) continue
-    await write(entry.key, { ...entry.config, sync_key: syncKey })
+    const { config } = repairStoredApiToken(entry.config, [syncKey])
+    await write(entry.key, {
+      ...config,
+      sync_key: syncKey,
+      api_token_reset_required:
+        config.api_token_reset_required ||
+        (!!entry.config.sync_key &&
+          config.api_token?.trim() === entry.config.sync_key.trim()),
+    })
     rebound.push(entry.sessionId)
   }
   return rebound

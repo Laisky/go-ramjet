@@ -354,9 +354,10 @@ export function repairStoredApiToken(
   syncKeys: ReadonlyArray<string | null | undefined>,
   options?: { previous?: Partial<SessionConfig> | null },
 ): { config: SessionConfig; outcome: ApiTokenRepairOutcome } {
+  const knownSyncKeys = [...syncKeys, config.sync_key]
   const clobbered = (token?: string | null) =>
     isGeneratedSyncKey(token) ||
-    syncKeys.some((key) => isApiTokenClobberedBySyncKey(token, key))
+    knownSyncKeys.some((key) => isApiTokenClobberedBySyncKey(token, key))
 
   if (!clobbered(config.api_token)) {
     return { config, outcome: 'healthy' }

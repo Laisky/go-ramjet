@@ -127,19 +127,12 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 		return nil
 	}
 
-	reservation := getTokenReservation(ctx)
-	defer clearTokenReservation(ctx)
-
 	// responseCacheAllowed skips the cache for memory and MCP-credential requests;
 	// cached answers are scoped to the caller's API key and upstream.
 	if respContent, ok, err := loadCachedResponse(ctx, user, frontendReq); err != nil {
 		logger.Debug("skip response cache lookup", zap.Error(err))
 	} else if ok {
 		finalText := respContent
-		if reservation != nil {
-			_ = reservation.Finalize(gmw.Ctx(ctx), CountTextTokens(finalText))
-		}
-		clearTokenReservation(ctx)
 		return writeFinalToUI(ctx, frontendReq, nil, finalText, "", nil)
 	}
 
@@ -262,11 +255,6 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 		}
 	}
 
-	// Finalize quota based on actual output tokens.
-	if reservation != nil {
-		_ = reservation.Finalize(gmw.Ctx(ctx), CountTextTokens(finalText))
-	}
-
 	// Save to cache and audit log.
 	if err := storeCachedResponse(ctx, user, frontendReq, finalText); err != nil {
 		logger.Debug("skip response cache store", zap.Error(err))
@@ -385,7 +373,7 @@ func flattenResponsesInput(in any) ([]any, error) {
 }
 
 // convert2UpstreamResponsesRequest parses the frontend request, applies feature switches,
-// reserves quota, and converts the request into the OpenAI Responses API schema.
+// enforces per-request bounds, and converts the request into the OpenAI Responses API schema.
 func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.UserConfig, *OpenAIResponsesReq, error) {
 	logger := gmw.GetLogger(ctx)
 	var err error
@@ -422,14 +410,6 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 		if user.IsFree && frontendReq.MaxTokens == 0 {
 			frontendReq.MaxTokens = freeUserMaxTokens
 		}
-		if len(frontendReq.Messages) > 0 {
-			reservation, reserveErr := ReserveTokens(ctx, user, frontendReq)
-			if reserveErr != nil {
-				return nil, nil, nil, errors.Wrap(reserveErr, "reserve token quota")
-			}
-			_ = reservation
-		}
-
 		grantInferenceBudget(ctx, user, frontendReq.Model)
 
 		// enhance user query

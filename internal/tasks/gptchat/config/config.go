@@ -39,7 +39,7 @@ func SetupConfig() (err error) {
 		Config.RateLimitFreeModelsIntervalSeconds = 1
 	}
 	Config.RateLimiterBackend = strings.ToLower(strings.TrimSpace(
-		gutils.OptionalVal(&Config.RateLimiterBackend, "redis")))
+		gutils.OptionalVal(&Config.RateLimiterBackend, "legacy")))
 	Config.API = trimUrl(gutils.OptionalVal(
 		&Config.API, "https://api.openai.com"))
 	Config.RamjetURL = trimUrl(gutils.OptionalVal(
@@ -207,7 +207,7 @@ type OpenAI struct {
 	RateLimitExpensiveModelsIntervalSeconds int `json:"rate_limit_expensive_models_interval_secs" mapstructure:"rate_limit_expensive_models_interval_secs"`
 	// RateLimitFreeModelsIntervalSeconds (optional) rate limit interval seconds for free models, default is 1
 	RateLimitFreeModelsIntervalSeconds int `json:"rate_limit_image_models_interval_secs" mapstructure:"rate_limit_image_models_interval_secs"`
-	// RateLimiterBackend (optional) backend for rate limiting (redis or legacy), default redis
+	// RateLimiterBackend (optional) backend for rate limiting (redis or legacy/memory), default legacy
 	RateLimiterBackend string `json:"rate_limiter_backend" mapstructure:"rate_limiter_backend"`
 	// Proxy (optional) proxy url to send request
 	Proxy string `json:"-" mapstructure:"proxy"`

@@ -1,8 +1,10 @@
 import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { nativeInferenceConfig } from '../../utils/inference-mode'
-import { buildHeaders } from '@/utils/api'
+import {
+  inferenceMode,
+  nativeInferenceConfig,
+} from '../../utils/inference-mode'
 import {
   installStore,
   PROVIDER_A,
@@ -63,11 +65,10 @@ describe('useConfig link-supplied API endpoint', () => {
       const store = ownKeyStore()
 
       const { result } = await renderLoadedConfig()
-      const headers = await buildHeaders(
-        nativeInferenceConfig(result.current.config).api_token,
+      expect(inferenceMode(result.current.config)).toBe('invalid')
+      expect(nativeInferenceConfig(result.current.config).api_token).toBe(
+        OWN_KEY,
       )
-      expect(headers.Authorization).toBe('Bearer DEFAULT_PROXY_TOKEN')
-      expect(headers['X-Laisky-Api-Base']).toBeUndefined()
       expect(result.current.config.api_base).toBe(PROVIDER_A)
       expect(storedConfig(store, 1).api_token).toBe(OWN_KEY)
       expect(result.current.pendingLinkChange).toBeNull()

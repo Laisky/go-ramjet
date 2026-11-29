@@ -352,7 +352,6 @@ func TestChatResponseCacheIsolatesFreeTierCallers(t *testing.T) {
 	stubInferenceLimiters(t, true)
 	isolateResponsesChatGlobals(t)
 	useLongLivedResponseCache(t)
-	setupFreeUserTestQuota(t)
 	gin.SetMode(gin.TestMode)
 
 	var calls atomic.Int32

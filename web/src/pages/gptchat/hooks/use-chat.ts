@@ -11,7 +11,12 @@ import {
 } from '../types'
 import { generateChatId, getChatDataKey } from '../utils/chat-storage'
 import { fileToDataUrl } from '../utils/format'
-import { isFreeInference, nativeInferenceConfig } from '../utils/inference-mode'
+import {
+  inferenceMode,
+  invalidInferenceMessage,
+  isFreeInference,
+  nativeInferenceConfig,
+} from '../utils/inference-mode'
 import { normalizeRetiredResearchConfig } from '../utils/config-helpers'
 import { runImageModelFlow, runMaskInpainting } from './chat-media'
 import { appendMessageToSession } from './chat-append'
@@ -165,6 +170,10 @@ export function useChat({
    */
   const sendMessage = useCallback(
     async (content: string, attachments?: ChatAttachment[]) => {
+      if (inferenceMode(config) === 'invalid') {
+        setError(invalidInferenceMessage)
+        return
+      }
       const safeContent = String(content || '').trim()
       if (!safeContent) return
       if (isFreeInference(config)) attachments = undefined
@@ -307,6 +316,10 @@ export function useChat({
       content: string,
       attachments?: ChatAttachment[],
     ) => {
+      if (inferenceMode(config) === 'invalid') {
+        setError(invalidInferenceMessage)
+        return
+      }
       const safeContent = String(content || '').trim()
       if (!safeContent || isLoading) return
       if (isFreeInference(config)) attachments = undefined
@@ -459,6 +472,10 @@ export function useChat({
    */
   const regenerateMessage = useCallback(
     async (chatId: string) => {
+      if (inferenceMode(config) === 'invalid') {
+        setError(invalidInferenceMessage)
+        return
+      }
       const userIndex = messages.findIndex(
         (m) => m.chatID === chatId && m.role === 'user',
       )
@@ -538,7 +555,14 @@ export function useChat({
 
       await streamAssistantReply({ chatId, payload: apiMessages })
     },
-    [config, messages, saveMessage, setIsLoading, streamAssistantReply],
+    [
+      config,
+      messages,
+      saveMessage,
+      setError,
+      setIsLoading,
+      streamAssistantReply,
+    ],
   )
 
   /**
@@ -550,6 +574,10 @@ export function useChat({
       newContent: string,
       attachments?: ChatAttachment[],
     ) => {
+      if (inferenceMode(config) === 'invalid') {
+        setError(invalidInferenceMessage)
+        return
+      }
       const trimmed = String(newContent || '').trim()
       if (!trimmed) {
         return
@@ -643,7 +671,14 @@ export function useChat({
 
       await streamAssistantReply({ chatId, payload: apiMessages })
     },
-    [config, messages, saveMessage, setIsLoading, streamAssistantReply],
+    [
+      config,
+      messages,
+      saveMessage,
+      setError,
+      setIsLoading,
+      streamAssistantReply,
+    ],
   )
 
   /**

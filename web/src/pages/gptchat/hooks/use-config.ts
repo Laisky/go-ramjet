@@ -520,6 +520,8 @@ export function useConfig() {
       const newConfig = {
         ...DefaultSessionConfig,
         api_token: configRef.current.api_token || createFreeTierToken(),
+        api_token_reset_required: configRef.current.api_token_reset_required,
+        api_token_before_reset: configRef.current.api_token_before_reset,
         api_base: configRef.current.api_base || DefaultSessionConfig.api_base,
         session_name: name || `Chat Session ${newId}`,
         updated_at: Date.now(),
@@ -661,6 +663,8 @@ export function useConfig() {
     const newConfig: SessionConfig = {
       ...DefaultSessionConfig,
       api_token: preservedToken,
+      api_token_reset_required: config.api_token_reset_required,
+      api_token_before_reset: config.api_token_before_reset,
       api_base: preservedBase,
       sync_key: globalSyncKey || '',
       session_name: DefaultSessionConfig.session_name,
@@ -685,6 +689,8 @@ export function useConfig() {
     applySessionState,
     config.api_base,
     config.api_token,
+    config.api_token_reset_required,
+    config.api_token_before_reset,
     invalidateConfigOwner,
     loadSessions,
     persistQueue,

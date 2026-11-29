@@ -17,6 +17,7 @@ import { PromptShortcutManager } from './prompt-shortcut-manager'
 import { SessionManager } from './session-manager'
 
 import {
+  inferenceMode,
   isFreeInference,
   isFreeTextModel,
   nativeInferenceConfig,
@@ -90,7 +91,9 @@ export function ConfigSidebar({
   onPurgeAllSessions,
   onExportSession,
 }: ConfigSidebarProps) {
-  const { user } = useUser(config.api_token)
+  const { user } = useUser(
+    inferenceMode(config) === 'invalid' ? '' : config.api_token,
+  )
   const isFree = isFreeInference(config)
 
   /**
@@ -233,7 +236,7 @@ export function ConfigSidebar({
                     })
                   }
                 />
-                {!isFree && (
+                {inferenceMode(config) === 'byok' && (
                   <ModelSelector
                     label="Draw"
                     categories={['Image']}
@@ -256,7 +259,7 @@ export function ConfigSidebar({
             </div>
 
             {/* N Images */}
-            {!isFree && (
+            {inferenceMode(config) === 'byok' && (
               <div>
                 <label
                   htmlFor="cfg-n-images"
@@ -444,7 +447,7 @@ export function ConfigSidebar({
             <div className="h-px bg-border" />
 
             {/* MCP Servers */}
-            {!isFree && (
+            {inferenceMode(config) === 'byok' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-medium">

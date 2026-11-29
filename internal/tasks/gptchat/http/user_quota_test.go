@@ -6,13 +6,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestApplyFreeUserQuotaLimitsCapMaxTokensAndN(t *testing.T) {
+func TestApplyFreeRequestBoundsCapMaxTokensAndN(t *testing.T) {
 	req := &FrontendReq{
 		MaxTokens: 6000,
 		N:         4,
 	}
 
-	droppedMessages, finalPromptTokens, changed, err := applyFreeUserQuotaLimits(req, 0)
+	droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, 0)
 
 	require.NoError(t, err)
 	require.True(t, changed)
@@ -22,7 +22,7 @@ func TestApplyFreeUserQuotaLimitsCapMaxTokensAndN(t *testing.T) {
 	require.Equal(t, freeUserMaxResponses, req.N)
 }
 
-func TestApplyFreeUserQuotaLimitsDropOldestMessages(t *testing.T) {
+func TestApplyFreeRequestBoundsDropOldestMessages(t *testing.T) {
 	msg1 := FrontendReqMessage{Role: OpenaiMessageRoleSystem, Content: FrontendReqMessageContent{StringContent: "system rules"}}
 	msg2 := FrontendReqMessage{Role: OpenaiMessageRoleUser, Content: FrontendReqMessageContent{StringContent: "oldest context message"}}
 	msg3 := FrontendReqMessage{Role: OpenaiMessageRoleAI, Content: FrontendReqMessageContent{StringContent: "middle context message"}}
@@ -35,7 +35,7 @@ func TestApplyFreeUserQuotaLimitsDropOldestMessages(t *testing.T) {
 	}
 
 	limit := req.PromptTokens() - CountTextTokens(msg2.Content.String()) - CountTextTokens(msg3.Content.String())
-	droppedMessages, finalPromptTokens, changed, err := applyFreeUserQuotaLimits(req, limit)
+	droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, limit)
 
 	require.NoError(t, err)
 	require.True(t, changed)
@@ -48,7 +48,7 @@ func TestApplyFreeUserQuotaLimitsDropOldestMessages(t *testing.T) {
 	require.LessOrEqual(t, finalPromptTokens, limit)
 }
 
-func TestApplyFreeUserQuotaLimitsNoChange(t *testing.T) {
+func TestApplyFreeRequestBoundsNoChange(t *testing.T) {
 	req := &FrontendReq{
 		MaxTokens: 1024,
 		N:         1,
@@ -58,7 +58,7 @@ func TestApplyFreeUserQuotaLimitsNoChange(t *testing.T) {
 	}
 
 	limit := req.PromptTokens() + 10
-	droppedMessages, finalPromptTokens, changed, err := applyFreeUserQuotaLimits(req, limit)
+	droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, limit)
 
 	require.NoError(t, err)
 	require.False(t, changed)
@@ -69,7 +69,7 @@ func TestApplyFreeUserQuotaLimitsNoChange(t *testing.T) {
 	require.Len(t, req.Messages, 1)
 }
 
-func TestApplyFreeUserQuotaLimitsReturnErrorWhenOnlyProtectedMessagesRemain(t *testing.T) {
+func TestApplyFreeRequestBoundsReturnErrorWhenOnlyProtectedMessagesRemain(t *testing.T) {
 	systemMsg := FrontendReqMessage{Role: OpenaiMessageRoleSystem, Content: FrontendReqMessageContent{StringContent: "very long system instruction that costs many tokens"}}
 	lastUserMsg := FrontendReqMessage{Role: OpenaiMessageRoleUser, Content: FrontendReqMessageContent{StringContent: "very long latest user prompt that also costs many tokens"}}
 
@@ -80,7 +80,7 @@ func TestApplyFreeUserQuotaLimitsReturnErrorWhenOnlyProtectedMessagesRemain(t *t
 	}
 
 	limit := req.PromptTokens() - 1
-	droppedMessages, finalPromptTokens, changed, err := applyFreeUserQuotaLimits(req, limit)
+	droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, limit)
 
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "exceeds free-user limit")

@@ -5,6 +5,7 @@ import {
   type SetStateAction,
 } from 'react'
 
+import { inferenceMode, invalidInferenceMessage } from '../utils/inference-mode'
 import {
   getApiBase,
   sendStreamingChatRequest,
@@ -205,6 +206,10 @@ export function useChatStreaming({
 }: ChatStreamingOptions) {
   const streamAssistantReply = useCallback(
     async ({ chatId, payload }: StreamAssistantRequest) => {
+      if (inferenceMode(config) === 'invalid') {
+        setError(invalidInferenceMessage)
+        return
+      }
       setIsLoading(true)
       currentChatIdRef.current = chatId
 

@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	gconfig "github.com/Laisky/go-config/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
@@ -218,7 +219,6 @@ func TestFreeNativeChatRejectsNonTextBeforePreparation(t *testing.T) {
 // text, response-side tools, and implicit memory defaults.
 func TestFreeNativeChatUsesSharedKeyForOneTextSend(t *testing.T) {
 	byokAuditSetup(t)
-	setupFreeUserTestQuota(t)
 	config.Config.EnableMemory = true
 	config.Config.RamjetURL = "https://fixture.invalid"
 	limiter := stubInferenceLimiters(t, true)
@@ -292,5 +292,79 @@ func TestNativeBYOKUsesOriginalKeyOnAllResults(t *testing.T) {
 			require.GreaterOrEqual(t, w.Code, 400)
 		}
 		require.Equal(t, before+1, calls)
+	}
+}
+
+func TestFreeRequestsHaveIndependentBounds(t *testing.T) {
+	byokAuditSetup(t)
+	stubInferenceLimiters(t, true)
+	config.Config.UserTokens[0].LimitPromptTokenLength = 32
+	var calls int
+	httpcli = &http.Client{Transport: byokAuditTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		var req OpenAIResponsesReq
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		require.EqualValues(t, freeUserMaxTokens, req.MaxOutputTokens)
+		return byokAuditResponse(r, `{"output_text":"fixture"}`), nil
+	})}
+	invoke := func(key, prompt string) int {
+		rec := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(rec)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", strings.NewReader(fmt.Sprintf(
+			`{"model":"gpt-4o-mini","max_tokens":9999,"messages":[{"role":"user","content":%q}]}`, prompt)))
+		ctx.Request.Header.Set("Authorization", "Bearer "+key)
+		ChatHandler(ctx)
+		return rec.Code
+	}
+	for i := range 5 {
+		identity := "FREETIER-identity-original"
+		if i == 4 {
+			identity = "FREETIER-identity-other"
+		}
+		require.Equal(t, http.StatusOK, invoke(identity, fmt.Sprintf("text %d", i)))
+	}
+	require.Equal(t, http.StatusBadRequest, invoke("FREETIER-identity-original", strings.Repeat(" word", 1024)))
+	require.Equal(t, 5, calls)
+}
+
+func TestFreeChatMemoryRateAllowanceWithoutRedis(t *testing.T) {
+	byokAuditSetup(t)
+	const key = "openai.rate_limiter_backend"
+	previous := gconfig.Shared.GetString(key)
+	gconfig.Shared.Set(key, "legacy")
+	t.Cleanup(func() { gconfig.Shared.Set(key, previous) })
+	oldFree, oldExpensive := freeModelRateLimiter, expensiveModelRateLimiter
+	freeModelRateLimiter, expensiveModelRateLimiter = nil, nil
+	onceLimiter = sync.Once{}
+	t.Cleanup(func() {
+		freeModelRateLimiter, expensiveModelRateLimiter = oldFree, oldExpensive
+		onceLimiter = sync.Once{}
+		if oldFree != nil || oldExpensive != nil {
+			onceLimiter.Do(func() {})
+		}
+	})
+	var calls int
+	httpcli = &http.Client{Transport: byokAuditTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return byokAuditResponse(r, `{"output_text":"fixture"}`), nil
+	})}
+	for i, model := range []string{"not-granted", "gpt-5-mini", "gpt-5-mini"} {
+		rec := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(rec)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", strings.NewReader(fmt.Sprintf(
+			`{"model":%q,"messages":[{"role":"user","content":"case %d"}]}`, model, i)))
+		ChatHandler(ctx)
+		if i == 1 {
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		} else {
+			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+		}
+	}
+	require.Equal(t, 1, calls)
+}
+
+func TestFreeTextModelFamilies(t *testing.T) {
+	for model, allow := range map[string]bool{"gpt-4o-mini": true, "claude-haiku-5.5": true, "gpt-image-2.6-flare": false, "gemini-3.1-flash-image": false, "gpt-4o-audio-preview": false, "text-embedding-3-small": false, "gpt-4o-transcribe": false, "whisper-1": false, "black-forest-labs/flux.2-dev": false} {
+		require.Equal(t, allow, isFreeTextModel(model), model)
 	}
 }

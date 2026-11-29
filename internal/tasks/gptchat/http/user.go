@@ -358,13 +358,13 @@ func findOldestRemovableMessageIdx(messages []FrontendReqMessage, firstSystemIdx
 	return -1
 }
 
-// applyFreeUserQuotaLimits adjusts req in place to satisfy free-user quotas.
+// applyFreeRequestBounds adjusts req in place to enforce free request limits.
 //
-// applyFreeUserQuotaLimits caps req.MaxTokens/req.N and drops oldest req.Messages
+// applyFreeRequestBounds caps req.MaxTokens/req.N and drops oldest req.Messages
 // while preserving the first system message and the last user message. It returns
 // dropped message count, final prompt token count, whether req was changed, and an
 // error when prompt tokens still exceed promptTokenLimit with no removable messages.
-func applyFreeUserQuotaLimits(req *FrontendReq, promptTokenLimit int) (droppedMessages int, finalPromptTokens int, changed bool, err error) {
+func applyFreeRequestBounds(req *FrontendReq, promptTokenLimit int) (droppedMessages int, finalPromptTokens int, changed bool, err error) {
 	if req.MaxTokens > freeUserMaxTokens {
 		req.MaxTokens = freeUserMaxTokens
 		changed = true
@@ -434,13 +434,13 @@ func IsModelAllowed(ctx context.Context,
 		ratelimitCost = config.Config.RateLimitExpensiveModelsIntervalSeconds
 	}
 	{
-		droppedMessages, finalPromptTokens, changed, err := applyFreeUserQuotaLimits(req, user.LimitPromptTokenLength)
+		droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, user.LimitPromptTokenLength)
 		if err != nil {
 			return errors.WithStack(err)
 		}
 
 		if changed {
-			logger.Debug("auto adjusted free user request to satisfy quota",
+			logger.Debug("auto adjusted free user request to satisfy per-request limits",
 				zap.String("model", req.Model),
 				zap.Int("dropped_messages", droppedMessages),
 				zap.Int("prompt_tokens", finalPromptTokens),

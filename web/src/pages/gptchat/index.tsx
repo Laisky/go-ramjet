@@ -49,6 +49,8 @@ import { useVersionCheck } from './hooks/use-version-check'
 import { ImageModelGptImage26Flare, isImageModel } from './models'
 import type { ChatAttachment, ChatMessageData } from './types'
 import {
+  inferenceMode,
+  invalidInferenceMessage,
   isFreeInference,
   isFreeTextModel,
   nativeInferenceConfig,
@@ -235,6 +237,9 @@ export function GPTChatPage() {
       onNavigate: lockViewport,
     })
 
+  const mode = inferenceMode(config)
+  const canUsePaidInference = mode === 'byok'
+  const inferenceBlocked = mode === 'invalid'
   const {
     requestTTS,
     stopTTS,
@@ -242,7 +247,7 @@ export function GPTChatPage() {
     error: ttsError,
     audioUrl: ttsAudioUrl,
   } = useTTS({
-    apiToken: config.api_token || '',
+    apiToken: canUsePaidInference ? config.api_token : '',
     apiBase: config.api_base,
   })
   const {
@@ -257,14 +262,15 @@ export function GPTChatPage() {
     onPrefill: setPrefillDraft,
     onSpeak: requestTTS,
   })
-  const { user } = useUser(config.api_token)
+  const { user } = useUser(inferenceBlocked ? '' : config.api_token)
 
   const isFree = isFreeInference(config)
   const chatModel = isFree
     ? nativeInferenceConfig(config).selected_model
     : config.selected_chat_model || config.selected_model
   const drawModel = config.selected_draw_model || ImageModelGptImage26Flare
-  const isDrawActive = !isFree && isImageModel(config.selected_model)
+  const isDrawActive =
+    canUsePaidInference && isImageModel(config.selected_model)
   const activeModelName = isDrawActive ? drawModel : chatModel
   const messagePlaceholder = activeModelName || 'Message...'
 
@@ -294,7 +300,7 @@ export function GPTChatPage() {
 
   useMcpSync(
     config,
-    configLoading || isFree,
+    configLoading || !canUsePaidInference,
     applyConfigInBackground,
     configUpdateOwner,
   )
@@ -453,7 +459,7 @@ export function GPTChatPage() {
               compact
               tone="ghost"
             />
-            {!isFree && (
+            {canUsePaidInference && (
               <ModelSelector
                 label="Draw"
                 categories={['Image']}
@@ -523,7 +529,7 @@ export function GPTChatPage() {
               ? userMessageByChatId.get(floatingHeaderState.chatId)
               : undefined
           }
-          apiToken={isFree ? undefined : config.api_token}
+          apiToken={canUsePaidInference ? config.api_token : undefined}
           apiBase={config.api_base}
           messageIndex={floatingHeaderState.index}
           onSelect={handleMessageSelect}
@@ -549,6 +555,39 @@ export function GPTChatPage() {
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
             </div>
           )}
+
+          {inferenceBlocked &&
+            !config.api_token_reset_required &&
+            !configLoading && (
+              <div
+                role="alert"
+                className="mx-4 mt-2 rounded-md bg-destructive/10 p-3 text-sm"
+              >
+                {invalidInferenceMessage}
+                <button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() => {
+                    setConfigFocus('api-key')
+                    setConfigOpen(true)
+                  }}
+                >
+                  Open Settings
+                </button>
+                <button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() => {
+                    void updateConfig({
+                      api_token: 'DEFAULT_PROXY_TOKEN',
+                      api_token_reset_required: false,
+                    })
+                  }}
+                >
+                  Choose free tier
+                </button>
+              </div>
+            )}
 
           {config.api_token_reset_required && !configLoading && (
             <ApiKeyResetBanner
@@ -627,7 +666,9 @@ export function GPTChatPage() {
                       isSelected={idx === selectedMessageIndex}
                       onSelect={handleMessageSelect}
                       messageIndex={idx}
-                      apiToken={isFree ? undefined : config.api_token}
+                      apiToken={
+                        canUsePaidInference ? config.api_token : undefined
+                      }
                       apiBase={config.api_base}
                       isStreaming={
                         chatLoading &&
@@ -677,6 +718,7 @@ export function GPTChatPage() {
             onSend={handleSend}
             onStop={stopGeneration}
             isLoading={chatLoading}
+            disabled={inferenceBlocked}
             config={config}
             sessionId={sessionId}
             onVoiceMessage={upsertVoiceMessage}
@@ -747,10 +789,10 @@ export function GPTChatPage() {
       {editingMessage && (
         <Suspense fallback={null}>
           <EditMessageModal
-            allowAttachments={!isFree}
+            allowAttachments={canUsePaidInference}
             content={editingMessage.content}
             attachments={editingMessage.attachments}
-            apiToken={config.api_token}
+            apiToken={canUsePaidInference ? config.api_token : ''}
             onClose={cancelEdit}
             onConfirm={handleConfirmEdit}
           />
@@ -760,9 +802,9 @@ export function GPTChatPage() {
       {insertingAt !== null && (
         <Suspense fallback={null}>
           <EditMessageModal
-            allowAttachments={!isFree}
+            allowAttachments={canUsePaidInference}
             content=""
-            apiToken={config.api_token}
+            apiToken={canUsePaidInference ? config.api_token : ''}
             title="Insert into conversation"
             submitLabel="Send from here"
             placeholder="Ask something from this point..."
@@ -778,7 +820,7 @@ export function GPTChatPage() {
           text={activeSelectionData.text}
           position={activeSelectionData.position}
           onCopy={handleSelectionCopy}
-          onTTS={isFree ? undefined : handleSelectionTTS}
+          onTTS={canUsePaidInference ? handleSelectionTTS : undefined}
           onQuote={
             activeSelectionData.source === 'message' ? handleQuote : undefined
           }

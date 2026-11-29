@@ -13,8 +13,10 @@ plain text chat. The static picker can list supported text models; discovery
 does not grant permission. The server admits each logical free turn before
 calling a model or preparing optional features. It checks the existing
 allowlist, free and expensive model limits (including the 10-minute
-expensive-model interval), request bounds, and application token reservations.
-If policy, quota, credential, or the shared rate limiter is unavailable,
+expensive-model interval), and per-request prompt and output caps. Requests
+are independent; there is no rolling per-user token budget or output accounting.
+The default limiter is process-local; Redis is optional and fails closed when selected.
+If policy, credential, or the shared rate limiter is unavailable,
 free inference fails closed.
 
 A URL typed into free chat is literal text; GPTChat does not fetch it.

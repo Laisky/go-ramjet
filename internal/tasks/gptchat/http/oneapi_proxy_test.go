@@ -94,6 +94,10 @@ func TestOneAPIProxyPreservesUpstreamContract(t *testing.T) {
 				require.Equal(t, "Bearer "+testCallerOneAPIToken, req.Header.Get("Authorization"))
 				require.Empty(t, req.Header.Get(ramjetSessionHeader))
 				require.Empty(t, req.Header.Get("Cookie"))
+				for _, name := range []string{"X-Laisky-Sync-Key", "X-Laisky-User-Id", "X-Laisky-Storage-Auth", "X-Laisky-Account-Token"} {
+					require.Empty(t, req.Header.Get(name))
+				}
+				require.Equal(t, "fixture", req.Header.Get("Idempotency-Key"))
 				require.Empty(t, req.Header.Get("X-Laisky-Api-Base"))
 				if tc.request != "" {
 					payload, err := io.ReadAll(req.Body)
@@ -104,6 +108,7 @@ func TestOneAPIProxyPreservesUpstreamContract(t *testing.T) {
 				resp.StatusCode = tc.status
 				resp.Header.Set("X-Oneapi-Request-Id", "upstream-id")
 				resp.Header.Set("Retry-After", "42")
+				resp.Header.Set("Set-Cookie", "synthetic=upstream")
 				if tc.status == http.StatusTemporaryRedirect {
 					resp.Header.Set("Location", "https://fixture.invalid/other")
 				}
@@ -115,15 +120,18 @@ func TestOneAPIProxyPreservesUpstreamContract(t *testing.T) {
 			c.Request.Header.Set("Authorization", tc.auth)
 			c.Request.Header.Set("Cookie", "session=synthetic")
 			c.Request.Header.Set(ramjetSessionHeader, "Bearer synthetic-separate")
+			for _, name := range []string{"X-Laisky-Sync-Key", "X-Laisky-User-Id", "X-Laisky-Storage-Auth", "X-Laisky-Account-Token"} {
+				c.Request.Header.Set(name, "different-application-secret")
+			}
+			c.Request.Header.Set("Idempotency-Key", "fixture")
 			OneapiProxyHandler(c)
 			require.Equal(t, tc.status, w.Code)
 			require.Equal(t, tc.response, w.Body.String())
 			require.Equal(t, "42", w.Header().Get("Retry-After"))
+			require.Contains(t, w.Header().Get("Access-Control-Expose-Headers"), "Retry-After")
+			require.Empty(t, w.Header().Get("Set-Cookie"))
 			require.Equal(t, "upstream-id", w.Header().Get("X-Oneapi-Request-Id"))
 			require.Equal(t, 1, calls)
 		})
 	}
 }
-
-// TestGPTChatAudioTranscriptionAdmission checks that the dedicated route
-// uses shared credentials only for a configured, permitted transcription.

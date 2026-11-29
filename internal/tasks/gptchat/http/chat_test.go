@@ -475,7 +475,6 @@ func TestSendChatWithResponsesToolLoopMemoryDisabledNoInjection(t *testing.T) {
 
 func TestSendChatWithResponsesToolLoopMemoryDefaultDisabledForFreeUser(t *testing.T) {
 	isolateResponsesChatGlobals(t)
-	quotaHook := setupFreeUserTestQuota(t)
 	gin.SetMode(gin.TestMode)
 
 	var (
@@ -537,7 +536,6 @@ func TestSendChatWithResponsesToolLoopMemoryDefaultDisabledForFreeUser(t *testin
 
 	err := sendChatWithResponsesToolLoop(ctx)
 	require.NoError(t, err)
-	require.Positive(t, quotaHook.reads.Load(), "free-user path must still reserve quota")
 
 	mu.Lock()
 	defer mu.Unlock()

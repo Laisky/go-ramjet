@@ -23,7 +23,7 @@ const (
 func normaliseBackend(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	if value == "" {
-		return BackendRedis
+		return BackendLegacy
 	}
 
 	switch value {
@@ -82,7 +82,7 @@ func newMemoryLimiter(ctx context.Context, args Args) (Limiter, error) {
 	inner, err := gutils.NewRateLimiter(ctx, gutils.RateLimiterArgs{
 		Max:     args.Max,
 		NPerSec: args.NPerSec,
-	})
+	}, gutils.WithAvailableTokens(args.Max))
 	if err != nil {
 		return nil, errors.Wrap(err, "create memory rate limiter")
 	}

@@ -76,7 +76,7 @@ export function ApiKeyResetAlert({
                 <code className="font-mono">{previousHint}</code>) was the same
                 as your sync key. Either a browser password manager overwrote
                 the API key with the sync key, or you chose the same value for
-                both. Until you decide, this session uses the free tier.
+                both. Model requests are blocked until you choose.
               </p>
               <Button
                 size="sm"
@@ -94,9 +94,8 @@ export function ApiKeyResetAlert({
             </>
           ) : (
             <p>
-              A browser password manager overwrote this session&apos;s API key
-              with your sync key. This session has been switched to the free
-              tier so it keeps working.
+              This API key may be your sync key. Model requests are blocked
+              until you enter a One API key or choose free tier.
             </p>
           )}
           {choices.length > 0 && onUseChoice && (
@@ -165,7 +164,7 @@ export function ApiKeyResetAlert({
               onClick={onDismiss}
               disabled={busy}
             >
-              Keep free tier
+              Choose free tier
             </Button>
           </div>
         </div>
@@ -261,7 +260,11 @@ export function ApiKeyResetBanner({
       onResetApiKey={onOpenApiKeySettings}
       onDismiss={() => {
         void run(
-          () => updateConfig({ api_token_reset_required: false }),
+          () =>
+            updateConfig({
+              api_token: 'DEFAULT_PROXY_TOKEN',
+              api_token_reset_required: false,
+            }),
           'Saving your choice failed',
         )
       }}

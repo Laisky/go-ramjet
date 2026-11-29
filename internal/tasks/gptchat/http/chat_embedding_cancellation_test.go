@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,7 +21,6 @@ import (
 	"github.com/Laisky/zap/zapcore"
 	"github.com/Laisky/zap/zaptest/observer"
 	"github.com/gin-gonic/gin"
-	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
@@ -53,32 +51,6 @@ func (r embeddingCancelReader) Read(p []byte) (int, error) {
 // Close releases the fake body without performing any work.
 func (embeddingCancelReader) Close() error { return nil }
 
-// embeddingQuotaHook records attempted quota commands without dialing Redis.
-type embeddingQuotaHook struct{ calls atomic.Int32 }
-
-// DialHook rejects any unexpected Redis connection attempt.
-func (h *embeddingQuotaHook) DialHook(redis.DialHook) redis.DialHook {
-	return func(context.Context, string, string) (net.Conn, error) {
-		return nil, errors.New("unexpected Redis dial")
-	}
-}
-
-// ProcessHook counts quota commands and returns a local error without using the network.
-func (h *embeddingQuotaHook) ProcessHook(redis.ProcessHook) redis.ProcessHook {
-	return func(ctx context.Context, _ redis.Cmder) error {
-		h.calls.Add(1)
-		if err := ctx.Err(); err != nil {
-			return errors.WithStack(err)
-		}
-		return errors.New("quota tripwire")
-	}
-}
-
-// ProcessPipelineHook rejects unexpected pipeline commands without dialing Redis.
-func (h *embeddingQuotaHook) ProcessPipelineHook(redis.ProcessPipelineHook) redis.ProcessPipelineHook {
-	return func(context.Context, []redis.Cmder) error { return errors.New("unexpected Redis pipeline") }
-}
-
 // embeddingTestLogger returns a logger and observer for classification and privacy assertions.
 func embeddingTestLogger(t *testing.T) (*glog.LoggerT, *observer.ObservedLogs) {
 	t.Helper()
@@ -95,16 +67,11 @@ func embeddingTestSetup(t *testing.T, server *httptest.Server) (*glog.LoggerT, *
 	t.Setenv("DISABLE_LLM_CONSERVATION_AUDIT", "true")
 	originalConfig, originalClient, originalLogger := config.Config, httpcli, log.Logger
 	originalTransport := http.DefaultTransport
-	originalQuotaManager := tokenQuotaMgr
 	limiterInitialized := freeModelRateLimiter != nil || expensiveModelRateLimiter != nil
 	t.Cleanup(func() {
 		config.Config, httpcli, log.Logger = originalConfig, originalClient, originalLogger
 		http.DefaultTransport = originalTransport
-		tokenQuotaMgr = originalQuotaManager
-		tokenQuotaOnce, onceLimiter = sync.Once{}, sync.Once{}
-		if originalQuotaManager != nil {
-			tokenQuotaOnce.Do(func() {})
-		}
+		onceLimiter = sync.Once{}
 		if limiterInitialized {
 			onceLimiter.Do(func() {})
 		}
@@ -195,27 +162,18 @@ func TestURLEmbeddingRespectsParentCancellation(t *testing.T) {
 			if name == "already_cancelled" {
 				cancel()
 			}
-			quotaHook := &embeddingQuotaHook{}
-			quotaClient := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1})
-			quotaClient.AddHook(quotaHook)
-			t.Cleanup(func() { require.NoError(t, quotaClient.Close()) })
-			tokenQuotaOnce = sync.Once{}
-			tokenQuotaOnce.Do(func() {})
-			tokenQuotaMgr = &TokenQuotaManager{client: quotaClient, logger: logger, windowMinutes: 10}
 			ctx, recorder := embeddingTestContext(t, parent, logger, server.URL, false, "cancel")
 			err := sendChatWithResponsesToolLoop(ctx)
 			wantErr, wantStatus, wantMessage := context.Canceled, 499, "request canceled"
 			if deadline {
 				wantErr, wantStatus, wantMessage = context.DeadlineExceeded, http.StatusGatewayTimeout, "request timeout"
 			}
-			t.Logf("quota commands=%d, global ERRORs=%d, request status=%d", quotaHook.calls.Load(), globalLogs.FilterLevelExact(zap.ErrorLevel).Len(), recorder.Code)
 			if name != "already_cancelled" {
 				require.Equal(t, int32(1), queryCalls.Load(), "must exercise termination during actual query work")
 			} else {
 				require.Zero(t, queryCalls.Load(), "already-ended parent must not start a query")
 			}
 			require.ErrorIs(t, err, wantErr)
-			require.Zero(t, quotaHook.calls.Load(), "parent termination must stop before quota/DB preparation")
 			require.Zero(t, upstreamCalls.Load())
 			require.Equal(t, wantStatus, recorder.Code)
 			require.Zero(t, globalLogs.FilterLevelExact(zap.ErrorLevel).Len())

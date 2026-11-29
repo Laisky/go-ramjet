@@ -1,16 +1,43 @@
 import { DefaultModel, isImageModel, isRetiredFluxModel } from '../models'
 import type { SessionConfig } from '../types'
-import { describeApiTokenKind, usesOneAPIRelay } from './api-token'
+import {
+  describeApiTokenKind,
+  isGeneratedSyncKey,
+  usesOneAPIRelay,
+} from './api-token'
 
-/** isFreeInference reports whether the session lacks a caller-owned One API key. */
-export function isFreeInference(config: SessionConfig): boolean {
-  const kind = describeApiTokenKind(config.api_token)
-  return (
-    kind === 'missing' ||
-    kind === 'legacy-default' ||
-    kind === 'freetier' ||
-    !usesOneAPIRelay(config.api_base)
+export const invalidInferenceMessage =
+  'Inference is blocked. Enter a One API key in Settings or explicitly choose free tier.'
+
+/** Resolve inference and presentation from the same saved credential state. */
+export function inferenceMode(
+  config: SessionConfig,
+): 'free' | 'byok' | 'invalid' {
+  const key = config.api_token
+  if (config.api_token_reset_required) return 'invalid'
+  if (
+    key === undefined ||
+    key === null ||
+    key === '' ||
+    key === 'DEFAULT_PROXY_TOKEN'
   )
+    return 'free'
+  if (key !== key.trim() || key === config.sync_key || isGeneratedSyncKey(key))
+    return 'invalid'
+  if (/^FREETIER-[A-Za-z0-9_-]{6,}$/.test(key)) return 'free'
+  if (
+    key.length >= 15 &&
+    key.length <= 4096 &&
+    /^(sk-|laisky-)[A-Za-z0-9_-]+$/.test(key) &&
+    usesOneAPIRelay(config.api_base) &&
+    !/[@?#\\]/.test(config.api_base || '')
+  )
+    return 'byok'
+  return 'invalid'
+}
+
+export function isFreeInference(config: SessionConfig): boolean {
+  return inferenceMode(config) === 'free'
 }
 
 /**
@@ -21,7 +48,9 @@ export function isFreeTextModel(model: string): boolean {
   return (
     !isImageModel(model) &&
     !isRetiredFluxModel(model) &&
-    !/(^|[-/])(image|audio|video|tts|whisper|realtime)([-./]|$)/i.test(model)
+    !/flux\.|-image|audio|video|tts|whisper|realtime|embedding|transcribe/i.test(
+      model,
+    )
   )
 }
 
