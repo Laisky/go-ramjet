@@ -42,7 +42,7 @@ func ramjetPrivateRoute(req *http.Request) (bool, error) {
 		case http.MethodGet:
 			return false, nil
 		}
-	case "/gptchat/query/chunks", "/gptchat/chunks", "/gptchat/image/dalle":
+	case "/gptchat/query/chunks", "/gptchat/chunks":
 		if req.Method == http.MethodPost {
 			return false, nil
 		}

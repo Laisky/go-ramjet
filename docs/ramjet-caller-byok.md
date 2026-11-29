@@ -92,11 +92,9 @@ qualification slot. No production calls, deployment, host installation,
 credential configuration, or CI expansion is part of this work.
 
 
-## Image capability selection
+## Retired image proxy
 
-`POST /gptchat/ramjet/gptchat/image/dalle` is a BYOK model-bearing operation.
-The gateway forwards supported request fields to Ramjet with the original caller
-One API key and the fixed One API model destination. It does not choose a model,
-rewrite capabilities, or retry with an alternate provider. There is no active
-Ramjet image UI in this checkout. GPTChat's own standard One API-compatible
-image routes remain separate from this forwarding contract.
+The legacy go-ramjet route `POST /gptchat/ramjet/gptchat/image/dalle` is no
+longer forwarded to the Python ramjet service. Use go-ramjet's native
+image routes: `POST /gptchat/images/generations` and `POST /gptchat/images/edits`.
+File and context operations retain their existing Ramjet proxy contract.

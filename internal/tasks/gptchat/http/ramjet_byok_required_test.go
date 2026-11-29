@@ -141,18 +141,18 @@ func TestRamjetBYOKProviderResolutionLeavesGenericStateUnchanged(t *testing.T) {
 	require.Equal(t, key[:15], general.UserName)
 }
 
-// TestRamjetBYOKImageCredentialConsistency prevents image requests from using a cached replacement credential.
-func TestRamjetBYOKImageCredentialConsistency(t *testing.T) {
+// TestRamjetBYOKProxyCredentialConsistency prevents proxy requests from using a cached replacement credential.
+func TestRamjetBYOKProxyCredentialConsistency(t *testing.T) {
 	originalBackend := gconfig.Shared.GetString("openai.rate_limiter_backend")
 	gconfig.Shared.Set("openai.rate_limiter_backend", "legacy")
 	t.Cleanup(func() { gconfig.Shared.Set("openai.rate_limiter_backend", originalBackend) })
-	const key = "sk-SYNTHETIC-IMAGE-CALLER-KEY"
+	const key = "sk-SYNTHETIC-PROXY-CALLER-KEY"
 	for _, tc := range []struct {
-		name, imageToken string
+		name, modelToken string
 		rejected         bool
 	}{
 		{"missing", "", true},
-		{"substituted", "SERVER_SYNTHETIC_IMAGE_SUBSTITUTE", true},
+		{"substituted", "SERVER_SYNTHETIC_PROXY_SUBSTITUTE", true},
 		{"caller", key, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -160,12 +160,12 @@ func TestRamjetBYOKImageCredentialConsistency(t *testing.T) {
 			config.Config.RateLimitExpensiveModelsIntervalSeconds = 60
 			original := newAuthContext(key)
 			original.Request.Method = http.MethodPost
-			original.Request.URL.Path = "/gptchat/ramjet/gptchat/image/dalle"
+			original.Request.URL.Path = "/gptchat/ramjet/gptchat/query/chunks"
 			original.Request.Body = io.NopCloser(strings.NewReader("{}"))
 			recorder := httptest.NewRecorder()
 			ctx, _ := gin.CreateTestContext(recorder)
 			ctx.Request = original.Request
-			ctx.Set(ctxKeyUser, &config.UserConfig{BYOK: true, Token: key, OpenaiToken: tc.imageToken, UserName: key[:15], APIBase: "http://100.64.0.10:3000", AllowedModels: []string{"*"}})
+			ctx.Set(ctxKeyUser, &config.UserConfig{BYOK: true, Token: key, OpenaiToken: tc.modelToken, UserName: key[:15], APIBase: "http://100.64.0.10:3000", AllowedModels: []string{"*"}})
 			calls := 0
 			httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
 				calls++
