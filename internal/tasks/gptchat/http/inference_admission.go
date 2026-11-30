@@ -107,7 +107,7 @@ func validateFreeTextRequest(req *FrontendReq) error {
 			return errFreeTextOnly
 		}
 		for _, part := range msg.Content.ArrayContent {
-			if (part.Type != "text" && part.Type != "input_text") || part.ImageUrl != nil {
+			if !isTextPart(part.Type) || part.ImageUrl != nil {
 				return errFreeTextOnly
 			}
 		}

@@ -19,15 +19,17 @@ import (
 )
 
 type fixtureInferenceLimiter struct {
-	permit bool
-	calls  atomic.Int32
+	permit   bool
+	calls    atomic.Int32
+	lastCost atomic.Int64
 }
 
 // Allow consumes one unit from the test limiter.
 func (l *fixtureInferenceLimiter) Allow() bool { return l.AllowN(1) }
 
 // AllowN records an admission attempt and returns the configured result.
-func (l *fixtureInferenceLimiter) AllowN(_ int) bool {
+func (l *fixtureInferenceLimiter) AllowN(n int) bool {
+	l.lastCost.Store(int64(n))
 	l.calls.Add(1)
 	return l.permit
 }
@@ -117,7 +119,9 @@ func TestFreeTierDenialStopsChatBeforeModelPreparation(t *testing.T) {
 	ChatHandler(ctx)
 	require.Equal(t, http.StatusBadRequest, w.Code)
 	require.EqualValues(t, 1, limiter.calls.Load())
-	require.Contains(t, w.Body.String(), "restricts usage")
+	require.Contains(t, w.Body.String(), "choose another permitted text model")
+	require.Contains(t, w.Body.String(), "use your own One API key")
+	require.NotContains(t, w.Body.String(), "paid membership")
 }
 
 // TestOneShotPublicCredentialContract uses the public handler with mock
@@ -181,7 +185,7 @@ func TestFreeTierPolicyRejectsUnsafeConfiguration(t *testing.T) {
 	}
 }
 
-// Each direct API attempt must be denied before quota, fetches or model traffic.
+// Each direct API attempt must be denied before rate admission, fetches or model traffic.
 func TestFreeNativeChatRejectsNonTextBeforePreparation(t *testing.T) {
 	byokAuditSetup(t)
 	limiter := stubInferenceLimiters(t, true)

@@ -12,7 +12,7 @@ func TestApplyFreeRequestBoundsCapMaxTokensAndN(t *testing.T) {
 		N:         4,
 	}
 
-	droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, 0)
+	droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, 1)
 
 	require.NoError(t, err)
 	require.True(t, changed)

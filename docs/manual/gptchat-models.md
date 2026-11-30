@@ -60,6 +60,22 @@ text branch may use this token; no other inference endpoint may fall back
 to it. If the free entry or policy is not valid, leave free inference disabled;
 BYOK remains independent.
 
+Set `limit_prompt_token_length` on the `DEFAULT_PROXY_TOKEN` entry to
+cap each free text request. Omitted or zero uses 4,500 estimated input
+tokens; a negative value is invalid. The text in every part counts. GPTChat
+drops the oldest removable history first and retains the first system message
+and final user message. If those alone exceed the limit, it rejects the
+request without calling One API. BYOK is not subject to these local caps.
+
+The existing `openai.rate_limit_image_models_interval_secs` key controls
+the shared low-cost **text** model bucket (it is a legacy name). Omitting it
+keeps the effective 3-second interval. Explicit positive values are now
+honored (for example, `1` now means 1 second instead of the old hard-coded
+3 seconds). The expensive-model bucket remains separate and defaults to
+600 seconds. Both buckets retain one token per second of refill and the
+existing 1.3× burst formula. Explicit non-positive intervals disable
+free inference until corrected; BYOK is unaffected.
+
 Before enabling free inference, confirm in One API that the existing shared
 token has model restrictions enabled, is limited to the intended free text
 models, has a finite quota, and has a serving channel for each enabled model.

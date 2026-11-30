@@ -516,12 +516,13 @@ func TestSendChatWithResponsesToolLoopMemoryDefaultDisabledForFreeUser(t *testin
 	t.Cleanup(func() { config.Config = originalConfig })
 
 	user := &config.UserConfig{
-		Token:         "FREETIER-abcdefgh",
-		UserName:      "free-user",
-		IsFree:        true,
-		APIBase:       strings.TrimRight(upstream.URL, "/"),
-		OpenaiToken:   "sk-shared",
-		AllowedModels: []string{"gpt-4.1"},
+		Token:                  "FREETIER-abcdefgh",
+		UserName:               "free-user",
+		IsFree:                 true,
+		APIBase:                strings.TrimRight(upstream.URL, "/"),
+		OpenaiToken:            "sk-shared",
+		AllowedModels:          []string{"gpt-4.1"},
+		LimitPromptTokenLength: 4500,
 	}
 	require.NoError(t, user.Valid())
 	stubInferenceLimiters(t, true)

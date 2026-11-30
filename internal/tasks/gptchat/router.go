@@ -97,7 +97,6 @@ func registerGPTChatRoutes(grp *gin.RouterGroup, rateLimiter gin.HandlerFunc) {
 	apiWithRatelimiter.GET("/audio/tts", ihttp.TTSHanler)
 	apiWithRatelimiter.POST("/audio/transcriptions", ihttp.AudioTranscriptionHandler)
 	grp.GET("/user/me", ihttp.GetCurrentUser)
-	// grp.GET("/user/me/quota", ihttp.GetCurrentUserQuota)
 	apiWithRatelimiter.POST("/user/config", ihttp.UploadUserConfig)
 	apiWithRatelimiter.DELETE("/user/config", ihttp.DeleteUserConfig)
 	grp.GET("/user/config", ihttp.DownloadUserConfig)

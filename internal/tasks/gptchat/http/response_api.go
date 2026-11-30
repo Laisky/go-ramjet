@@ -186,11 +186,12 @@ func convertFrontendToResponsesRequest(frontendReq *FrontendReq, isFreeTier bool
 				mappedPart := map[string]any{}
 				// OpenAI Responses API (Realtime/Responses) uses input_text and input_image
 				// instead of text and image_url.
-				switch strings.ToLower(string(part.Type)) {
-				case "text", "input_text":
+				kind := OpenaiVisionMessageContentType(strings.ToLower(string(part.Type)))
+				switch {
+				case isTextPart(kind):
 					mappedPart["type"] = "input_text"
 					mappedPart["text"] = part.Text
-				case "image_url", "input_image":
+				case kind == "image_url" || kind == "input_image":
 					mappedPart["type"] = "input_image"
 					if part.ImageUrl != nil {
 						mappedPart["image_url"] = part.ImageUrl.URL

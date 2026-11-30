@@ -167,23 +167,46 @@ func Tiktoken() *tiktoken.Tiktoken {
 	return tik
 }
 
-// PromptTokens count prompt tokens
-func (r *FrontendReq) PromptTokens() (n int) {
-	for _, msg := range r.Messages {
-		n += CountTextTokens(msg.Content.String())
-	}
+// isTextPart identifies the two supported wire representations of text.
+func isTextPart(kind OpenaiVisionMessageContentType) bool {
+	return kind == OpenaiVisionMessageContentTypeText || kind == "input_text"
+}
 
+// promptTokens counts parts separately, as forwarded to Responses, rather
+// than allowing adjacent strings to merge into fewer estimated tokens.
+func (c FrontendReqMessageContent) promptTokens(count func(string) int) (n int) {
+	if len(c.ArrayContent) == 0 {
+		return count(c.StringContent)
+	}
+	for _, part := range c.ArrayContent {
+		if isTextPart(part.Type) {
+			n += count(part.Text)
+		}
+	}
+	return n
+}
+
+// PromptTokens estimates the total input text tokens in the request.
+func (r *FrontendReq) PromptTokens() (n int) {
+	count := newTextTokenCounter()
+	for _, msg := range r.Messages {
+		n += msg.Content.promptTokens(count)
+	}
 	return n
 }
 
 // CountTextTokens returns the approximate token count for a string using tiktoken when available.
 func CountTextTokens(text string) int {
-	tik := Tiktoken()
-	if tik != nil {
-		return len(tik.Encode(text, nil, nil))
-	}
+	return newTextTokenCounter()(text)
+}
 
-	return len(text)
+// newTextTokenCounter shares one encoder within a single counting pass.
+func newTextTokenCounter() func(string) int {
+	tik := Tiktoken()
+	if tik == nil {
+		return func(s string) int { return len(s) }
+	}
+	return func(s string) int { return len(tik.Encode(s, nil, nil)) }
 }
 
 // OpenaiChatReq request to openai chat api
@@ -403,16 +426,6 @@ type OpenaiCompletionStreamRespToolCall struct {
 		Arguments string `json:"arguments"`
 	} `json:"function"`
 }
-
-// PromptTokens count prompt tokens
-// func (r *DrawImageByTextRequest) PromptTokens() int {
-// 	tik := Tiktoken()
-// 	if tik != nil {
-// 		return len(tik.Encode(r.Prompt, nil, nil))
-// 	}
-
-// 	return len(r.Prompt)
-// }
 
 // OneShotChatRequest request to one-shot chat api
 type OneShotChatRequest struct {

@@ -36,7 +36,7 @@ func SetupConfig() (err error) {
 	}
 	Config.ToolLoopMaxRounds = gutils.OptionalVal(&Config.ToolLoopMaxRounds, 5)
 	if !gconfig.Shared.IsSet("openai.rate_limit_image_models_interval_secs") {
-		Config.RateLimitFreeModelsIntervalSeconds = 1
+		Config.RateLimitFreeModelsIntervalSeconds = 3
 	}
 	Config.RateLimiterBackend = strings.ToLower(strings.TrimSpace(
 		gutils.OptionalVal(&Config.RateLimiterBackend, "legacy")))
@@ -205,7 +205,7 @@ type OpenAI struct {
 	ToolLoopMaxRounds int `json:"tool_loop_max_rounds" mapstructure:"tool_loop_max_rounds"`
 	// RateLimitExpensiveModelsIntervalSeconds (optional) rate limit interval seconds for expensive models, default is 600
 	RateLimitExpensiveModelsIntervalSeconds int `json:"rate_limit_expensive_models_interval_secs" mapstructure:"rate_limit_expensive_models_interval_secs"`
-	// RateLimitFreeModelsIntervalSeconds (optional) rate limit interval seconds for free models, default is 1
+	// RateLimitFreeModelsIntervalSeconds (optional) rate limit interval seconds for low-cost free text models, default is 3
 	RateLimitFreeModelsIntervalSeconds int `json:"rate_limit_image_models_interval_secs" mapstructure:"rate_limit_image_models_interval_secs"`
 	// RateLimiterBackend (optional) backend for rate limiting (redis or legacy/memory), default legacy
 	RateLimiterBackend string `json:"rate_limiter_backend" mapstructure:"rate_limiter_backend"`
@@ -428,7 +428,7 @@ type UserConfig struct {
 	// NoLimitOpenaiModels (optional) skip rate limiter for models that only supported by openai
 	// NoLimitOpenaiModels bool `json:"no_limit_openai_models" mapstructure:"no_limit_openai_models"`
 
-	// LimitPromptTokenLength (optional) set limit for prompt token length, <=0 means no limit
+	// LimitPromptTokenLength (optional) sets the input token limit; free-tier zero uses the default and negative is invalid
 	LimitPromptTokenLength int `json:"limit_prompt_token_length" mapstructure:"limit_prompt_token_length"`
 }
 
@@ -466,6 +466,8 @@ func (c *OpenAI) ManagedAPIBase() string {
 	return trimUrl(c.OneAPIBase)
 }
 
+const defaultFreePromptTokenLimit = 4500
+
 // FreeTierPolicy returns the unique explicit free-tier policy, or nil if
 // disabled. Only the configured One API deployment may receive its key.
 func (c *OpenAI) FreeTierPolicy() (*UserConfig, error) {
@@ -492,5 +494,13 @@ func (c *OpenAI) FreeTierPolicy() (*UserConfig, error) {
 			return nil, errors.New("Free-tier model allowlist must contain explicit model IDs")
 		}
 	}
-	return policy, nil
+	if policy.LimitPromptTokenLength < 0 {
+		return nil, errors.New("Free-tier limit_prompt_token_length must not be negative")
+	}
+	// Use a copy so request authentication never changes the loaded configuration.
+	effective := *policy
+	if effective.LimitPromptTokenLength == 0 {
+		effective.LimitPromptTokenLength = defaultFreePromptTokenLimit
+	}
+	return &effective, nil
 }
