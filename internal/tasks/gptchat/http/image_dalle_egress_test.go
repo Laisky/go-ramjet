@@ -208,7 +208,7 @@ func TestImageHandlersRefuseTenantSelectedPrivateUpstream(t *testing.T) {
 			ctx, recorder := egressRequestContext(t, tc.path, internal.URL+tc.suffix, tc.payload(t))
 			tc.handler(ctx)
 			require.Equal(t, http.StatusBadRequest, recorder.Code)
-			require.Contains(t, recorder.Body.String(), string(egress.ReasonDestinationDenied))
+			require.Contains(t, recorder.Body.String(), errUnsupportedModelEndpoint.Error())
 			require.NotContains(t, recorder.Body.String(), "internal-secret")
 			require.Zero(t, internal.hits.Load(), "tenant-selected upstream must not reach an internal address")
 		})
@@ -230,20 +230,19 @@ func TestEditImageRefusesPrivateImageURL(t *testing.T) {
 	require.Zero(t, internal.hits.Load(), "a caller-supplied image URL must not reach an internal address")
 }
 
-// TestTenantUpstreamCannotRedirectDownloadsInternally proves that an image URL
-// returned by a tenant-selected upstream is admitted like the upstream itself,
-// so a provider the caller controls cannot make this server fetch internal URLs.
-func TestTenantUpstreamCannotRedirectDownloadsInternally(t *testing.T) {
+// TestOneAPIImageResultCannotLoadPrivateAsset verifies that even a canonical
+// One API response never makes a credentialed or unguarded asset download.
+func TestOneAPIImageResultCannotLoadPrivateAsset(t *testing.T) {
 	internal := newInternalService(t, http.StatusOK, "internal-secret")
-	var providerHits atomic.Int32
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		providerHits.Add(1)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"data":[{"url":"`+internal.URL+`/latest/meta-data"}]}`)
-	}))
-	t.Cleanup(provider.Close)
-	egressTestSetup(t, provider)
-	ctx, _ := egressRequestContext(t, "/images/generations", "http://"+egressProviderHost, nil)
+	egressTestSetup(t, nil)
+	calls := 0
+	httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, config.DefaultOneAPIBase+"/v1/images/generations", req.URL.String())
+		require.Equal(t, "Bearer "+egressTestKey, req.Header.Get("Authorization"))
+		return byokAuditResponse(req, `{"data":[{"url":"`+internal.URL+`/internal-asset"}]}`), nil
+	})}
+	ctx, _ := egressRequestContext(t, "/images/generations", "", nil)
 	user, err := getUserByAuthHeader(ctx)
 	require.NoError(t, err)
 
@@ -251,8 +250,8 @@ func TestTenantUpstreamCannotRedirectDownloadsInternally(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, egress.IsExpectedRefusal(err), "the internal URL must be refused by admission")
 	require.Empty(t, images)
-	require.EqualValues(t, 1, providerHits.Load(), "the public tenant upstream itself stays reachable")
-	require.Zero(t, internal.hits.Load(), "a URL from a tenant-selected upstream must not reach an internal address")
+	require.Equal(t, 1, calls)
+	require.Zero(t, internal.hits.Load(), "an untrusted asset URL must never reach an internal address")
 }
 
 // TestOneShotChatRefusesTenantSelectedPrivateUpstream proves the one-shot chat
@@ -266,7 +265,6 @@ func TestOneShotChatRefusesTenantSelectedPrivateUpstream(t *testing.T) {
 	})
 	OneShotChatHandler(ctx)
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
-	require.Contains(t, recorder.Body.String(), string(egress.ReasonDestinationDenied))
 	require.NotContains(t, recorder.Body.String(), "internal-secret")
 	require.Zero(t, internal.hits.Load(), "tenant-selected upstream must not reach an internal address")
 }

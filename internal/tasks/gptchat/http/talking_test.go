@@ -47,7 +47,8 @@ func TestTranscript(t *testing.T) {
 	}
 
 	user := &config.UserConfig{
-		APIBase:     "https://oneapi.laisky.com",
+		APIBase:     config.DefaultOneAPIBase,
+		BYOK:        true,
 		OpenaiToken: token,
 	}
 

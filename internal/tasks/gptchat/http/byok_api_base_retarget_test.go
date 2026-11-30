@@ -30,21 +30,13 @@ func buildBYOKUpstreamRequest(t *testing.T, key, apiBase string) (host, path, au
 	return req.URL.Host, req.URL.Path, req.Header.Get("Authorization")
 }
 
-// TestBYOKApiBaseHeaderRetargetsUpstreamCredential pins the server half of
-// the link-supplied API base chain: for a BYOK key the server trusts the
-// caller's X-Laisky-Api-Base and sends that key, as the upstream
-// Authorization header, to whatever host the header names. The web client is
-// therefore the only place that can keep a link from re-targeting a stored
-// key, and it must never send a link-supplied API base the user has not
-// confirmed (see use-config-url-endpoint.test.ts).
-func TestBYOKApiBaseHeaderRetargetsUpstreamCredential(t *testing.T) {
+// A stale custom base fails without authenticating an inference caller.
+func TestBYOKApiBaseHeaderCannotRetargetUpstreamCredential(t *testing.T) {
 	byokAuditSetup(t)
-	const key = "sk-SYNTHETIC-ONLY-RETARGET-0123456789"
-
-	host, path, auth := buildBYOKUpstreamRequest(t, key, "https://evil.example")
-	require.Equal(t, "evil.example", host)
-	require.Equal(t, "/v1/responses", path)
-	require.Equal(t, "Bearer "+key, auth)
+	ctx := newAuthContext("sk-SYNTHETIC-ONLY-RETARGET-0123456789")
+	ctx.Request.Header.Set("X-Laisky-Api-Base", "https://fixture.invalid")
+	_, err := getUserByAuthHeader(ctx)
+	require.ErrorContains(t, err, "Custom inference endpoints are not supported")
 }
 
 // TestBYOKWithoutApiBaseHeaderUsesDefaultUpstream pins the other half: a

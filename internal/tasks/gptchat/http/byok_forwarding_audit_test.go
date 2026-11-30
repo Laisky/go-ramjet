@@ -48,10 +48,10 @@ func byokAuditSetup(t *testing.T) {
 	log.Logger = logger
 }
 
-// TestBYOKAuditProxyForwarding preserves the selected caller key and API base.
+// TestBYOKAuditProxyForwarding keeps the caller key and selects the canonical base.
 func TestBYOKAuditProxyForwarding(t *testing.T) {
 	for _, tc := range []struct{ name, token, expectedToken, expectedBase string }{
-		{"byok", "sk-SYNTHETIC-ONLY-KEY-0123456789", "sk-SYNTHETIC-ONLY-KEY-0123456789", "http://100.64.0.10:3000"},
+		{"byok", "sk-SYNTHETIC-ONLY-KEY-0123456789", "sk-SYNTHETIC-ONLY-KEY-0123456789", config.DefaultOneAPIBase},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			byokAuditSetup(t)
@@ -63,7 +63,6 @@ func TestBYOKAuditProxyForwarding(t *testing.T) {
 			ctx = proxyCtx
 			ctx.Request.Method = http.MethodPost
 			ctx.Request.URL.Path = "/gptchat/ramjet/gptchat/query/chunks"
-			ctx.Request.Header.Set("X-Laisky-Api-Base", "http://100.64.0.10:3000")
 			ctx.Request.Body = io.NopCloser(strings.NewReader("{}"))
 			httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
 				require.Equal(t, "ramjet.test:22280", req.URL.Host)
@@ -80,17 +79,16 @@ func TestBYOKAuditProxyForwarding(t *testing.T) {
 	}
 }
 
-// TestBYOKAuditChunksForwarding preserves the current user key and selected API base in chunk queries.
+// TestBYOKAuditChunksForwarding preserves the current user key and canonical One API base in chunk queries.
 func TestBYOKAuditChunksForwarding(t *testing.T) {
 	byokAuditSetup(t)
 	key := "sk-SYNTHETIC-ONLY-CHUNK-0123456789"
 	ctx := newAuthContext(key)
-	ctx.Request.Header.Set("X-Laisky-Api-Base", "http://100.64.0.10:3000")
 	user, err := getUserByAuthHeader(ctx)
 	require.NoError(t, err)
 	httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
 		require.Equal(t, key, req.Header.Get("Authorization"))
-		require.Equal(t, "http://100.64.0.10:3000", req.Header.Get("X-Laisky-Openai-Api-Base"))
+		require.Equal(t, config.DefaultOneAPIBase, req.Header.Get("X-Laisky-Openai-Api-Base"))
 		return byokAuditResponse(req, "{\"results\":\"synthetic-only\"}"), nil
 	})}
 	result, err := queryChunks(ctx, queryChunksArgs{user: user, query: "synthetic", ext: ".txt", model: "test-model", content: []byte("local content")})

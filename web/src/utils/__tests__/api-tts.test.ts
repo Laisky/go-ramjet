@@ -36,6 +36,19 @@ describe('fetchTTS', () => {
     expect(URL.createObjectURL).toHaveBeenCalled()
   })
 
+  it('ignores obsolete provider settings for caller-owned speech', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response('audio'))
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:synthetic')
+
+    await fetchTTS('Test', 'sk-synthetic-client-owned-key')
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/audio/tts'),
+      {
+        method: 'GET',
+      },
+    )
+  })
+
   it('should include apikey and text in URL', async () => {
     const mockBlob = new Blob(['audio data'], { type: 'audio/wav' })
     const mockBlobUrl = 'blob:http://localhost/mock-audio-url'

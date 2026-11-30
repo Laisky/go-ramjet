@@ -88,20 +88,7 @@ func (t refusingTransport) RoundTrip(request *http.Request) (*http.Response, err
 	return nil, t.err
 }
 
-// upstreamHTTPClient returns the client for requests to user's model upstream
-// and to URLs that upstream returns. An API base the caller selected through
-// X-Laisky-Api-Base gets tenantEgressClient. An operator-configured upstream
-// keeps the server client, which may legitimately reach private networks and
-// use the configured proxy.
-func upstreamHTTPClient(user *config.UserConfig) *http.Client {
-	if user != nil && user.APIBaseUserSelected {
-		return tenantEgressClient()
-	}
-	return httpcli
-}
-
-// userOneshotChat runs openai.OneshotChat against user's model upstream,
-// admitting the destination when the caller selected it.
+// userOneshotChat sends one BYOK completion to One API.
 //
 // Parameters:
 //   - ctx: Request-scoped context carrying the logger and cancellation.
@@ -110,15 +97,11 @@ func upstreamHTTPClient(user *config.UserConfig) *http.Client {
 //
 // Returns the assistant answer or a wrapped error.
 func userOneshotChat(ctx context.Context, user *config.UserConfig, model, systemPrompt, userPrompt string) (string, error) {
-	if user == nil {
-		return "", errors.New("nil user")
+	if user == nil || !user.BYOK || user.IsFree {
+		return "", errors.New("A caller-owned One API key is required")
 	}
-	var opts []openai.OneshotOption
-	if user.APIBaseUserSelected {
-		// One-shot chat never used the operator proxy, so it stays direct.
-		opts = append(opts, openai.WithHTTPClient(pinnedTenantClient()))
-	}
-	answer, err := openai.OneshotChat(ctx, user.APIBase, user.OpenaiToken, model, systemPrompt, userPrompt, opts...)
+	answer, err := openai.OneshotChat(ctx, user.APIBase, user.OpenaiToken, model, systemPrompt, userPrompt,
+		openai.WithHTTPClient(mediaInferenceClient(user)))
 	if err != nil {
 		return "", errors.Wrap(err, "chat with user upstream")
 	}

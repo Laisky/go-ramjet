@@ -62,16 +62,22 @@ function bindSessionSyncKey(
   config: SessionConfig,
   syncKey: string | null | undefined,
 ): SessionConfig {
-  return syncKey ? { ...config, sync_key: syncKey } : config
+  if (!syncKey || config.sync_key === syncKey) return config
+  const matchedPreviousSyncKey =
+    !!config.sync_key && config.api_token?.trim() === config.sync_key.trim()
+  return {
+    ...config,
+    sync_key: syncKey,
+    ...(matchedPreviousSyncKey ? { api_token_reset_required: true } : {}),
+  }
 }
 
 /**
  * exportAllData collects every stored key (sessions, configs, shortcuts) for
  * sync, except device-local ones. Every session config is exported bound to
  * the browser-wide sync key, so the backup never mixes an older key in. A
- * session config whose API token is a clobbered sync key is exported with a
- * free-tier token instead, so a device that has not been updated yet never
- * receives a sync key as its API token.
+ * Known clobbered credentials are quarantined before backup. Rebinding an
+ * older sync key must not make a formerly ambiguous key valid for inference.
  * It returns the export as a key/value record.
  */
 export async function exportAllData(): Promise<Record<string, unknown>> {
@@ -97,8 +103,8 @@ export async function exportAllData(): Promise<Record<string, unknown>> {
  * sanitizeIncomingSessionConfig enforces the API token invariant on a
  * session config arriving from the cloud before it overwrites localConfig.
  * A clobbered incoming token gives way to the same session's local token,
- * the only credential with known provenance, and otherwise to a free-tier
- * token that awaits a reset. syncKeys lists the sync keys in play.
+ * the only credential with known provenance, and otherwise to a blocked
+ * placeholder that awaits explicit resolution. syncKeys lists the sync keys in play.
  * It returns the config to store.
  */
 function sanitizeIncomingSessionConfig(

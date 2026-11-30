@@ -9,7 +9,6 @@ import (
 
 	"github.com/Laisky/errors/v2"
 	gmw "github.com/Laisky/gin-middlewares/v7"
-	gconfig "github.com/Laisky/go-config/v2"
 	gutils "github.com/Laisky/go-utils/v6"
 	"github.com/Laisky/go-utils/v6/json"
 	"github.com/Laisky/zap"
@@ -80,6 +79,10 @@ func ChatHandler(ctx *gin.Context) {
 func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 	logger := gmw.GetLogger(ctx)
 	frontendReq, user, responsesReq, err := convert2UpstreamResponsesRequest(ctx)
+	if errors.Is(err, errFreeTextOnly) {
+		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"err": err.Error()})
+		return err
+	}
 	if web.AbortErr(ctx, err) {
 		return err
 	}
@@ -124,19 +127,12 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 		return nil
 	}
 
-	reservation := getTokenReservation(ctx)
-	defer clearTokenReservation(ctx)
-
 	// responseCacheAllowed skips the cache for memory and MCP-credential requests;
 	// cached answers are scoped to the caller's API key and upstream.
 	if respContent, ok, err := loadCachedResponse(ctx, user, frontendReq); err != nil {
 		logger.Debug("skip response cache lookup", zap.Error(err))
 	} else if ok {
 		finalText := respContent
-		if reservation != nil {
-			_ = reservation.Finalize(gmw.Ctx(ctx), CountTextTokens(finalText))
-		}
-		clearTokenReservation(ctx)
 		return writeFinalToUI(ctx, frontendReq, nil, finalText, "", nil)
 	}
 
@@ -179,6 +175,10 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 		}
 		lastCalls = len(calls)
 
+		if user.IsFree {
+			finalText = extractPlainOutputTextFromResponses(resp)
+			break
+		}
 		if len(calls) == 0 {
 			finalText = extractOutputTextFromResponses(resp)
 			break
@@ -253,11 +253,6 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 		} else {
 			finalText = "(no output)"
 		}
-	}
-
-	// Finalize quota based on actual output tokens.
-	if reservation != nil {
-		_ = reservation.Finalize(gmw.Ctx(ctx), CountTextTokens(finalText))
 	}
 
 	// Save to cache and audit log.
@@ -378,7 +373,7 @@ func flattenResponsesInput(in any) ([]any, error) {
 }
 
 // convert2UpstreamResponsesRequest parses the frontend request, applies feature switches,
-// reserves quota, and converts the request into the OpenAI Responses API schema.
+// enforces per-request bounds, and converts the request into the OpenAI Responses API schema.
 func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.UserConfig, *OpenAIResponsesReq, error) {
 	logger := gmw.GetLogger(ctx)
 	var err error
@@ -389,7 +384,7 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 	}
 
 	frontendReq := &FrontendReq{}
-	requestMemoryEnabled := true
+	requestMemoryEnabled := !user.IsFree
 	if gutils.Contains([]string{http.MethodPost, http.MethodPut}, ctx.Request.Method) {
 		frontendReq, err = bodyChecker(ctx.Request.Body)
 		if err != nil {
@@ -400,10 +395,27 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 			zap.Any("request", sanitizePayloadForLog(frontendReq)),
 		)
 
+		if user.IsFree {
+			if err := validateFreeTextRequest(frontendReq); err != nil {
+				return nil, nil, nil, err
+			}
+			noTools := false
+			frontendReq.EnableMCP = &noTools
+		}
+
+		if err := IsModelAllowed(ctx, user, frontendReq); err != nil {
+			return nil, nil, nil, errors.Wrapf(err, "check is model allowed for user %q", user.UserName)
+		}
+
+		if user.IsFree && frontendReq.MaxTokens == 0 {
+			frontendReq.MaxTokens = freeUserMaxTokens
+		}
+		grantInferenceBudget(ctx, user, frontendReq.Model)
+
 		// enhance user query
-		if config.Config.RamjetURL != "" &&
+		if !user.IsFree && config.Config.RamjetURL != "" &&
 			frontendReq.LaiskyExtra != nil &&
-			!frontendReq.LaiskyExtra.ChatSwitch.DisableHttpsCrawler {
+			(frontendReq.LaiskyExtra.ChatSwitch.DisableHttpsCrawler == nil || !*frontendReq.LaiskyExtra.ChatSwitch.DisableHttpsCrawler) {
 			if err := frontendReq.embeddingUrlContent(ctx, user); err != nil {
 				return nil, nil, nil, errors.Wrap(err, "enhance user query")
 			}
@@ -411,15 +423,9 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 
 		if frontendReq.LaiskyExtra != nil &&
 			frontendReq.LaiskyExtra.ChatSwitch.EnableGoogleSearch {
-			if user.IsFree {
-				ratelimitCost := gconfig.Shared.GetInt("openai.rate_limit_expensive_models_interval_secs")
-				if !expensiveModelRateLimiter.AllowN(ratelimitCost) {
-					return nil, nil, nil, errors.New("web search is limited for free users" +
-						"you need upgrade to a paid membership to enable this feature unlimitedly, " +
-						"more info at https://wiki.laisky.com/projects/gpt/pay/")
-				}
+			if !user.IsFree {
+				frontendReq.embeddingGoogleSearch(ctx, user)
 			}
-			frontendReq.embeddingGoogleSearch(ctx, user)
 		}
 
 		if frontendReq.LaiskyExtra != nil && frontendReq.LaiskyExtra.ChatSwitch.EnableMemory != nil {
@@ -437,18 +443,6 @@ func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.U
 
 		// never forward app-specific config to upstream.
 		frontendReq.LaiskyExtra = nil
-
-		if err := IsModelAllowed(ctx, user, frontendReq); err != nil {
-			return nil, nil, nil, errors.Wrapf(err, "check is model allowed for user %q", user.UserName)
-		}
-
-		if frontendReq != nil && len(frontendReq.Messages) > 0 {
-			reservation, reserveErr := ReserveTokens(ctx, user, frontendReq)
-			if reserveErr != nil {
-				return nil, nil, nil, errors.Wrap(reserveErr, "reserve token quota")
-			}
-			_ = reservation
-		}
 
 		if strings.HasPrefix(frontendReq.Model, "o") ||
 			strings.HasPrefix(frontendReq.Model, "gpt-oss-") ||

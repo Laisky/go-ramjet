@@ -7,7 +7,6 @@ import {
   resolveRealtimeAPIBase,
   VIEWPORT_MARGIN,
 } from '../realtime-plugin-utils'
-import { DefaultSessionConfig, type UserConfig } from '../../types'
 
 describe('resolveAudioPlugin', () => {
   it('defaults to Realtime when the server sent no choice', () => {
@@ -24,36 +23,8 @@ describe('resolveAudioPlugin', () => {
 })
 
 describe('resolveRealtimeAPIBase', () => {
-  const user: UserConfig = {
-    user_name: 'example',
-    token: '',
-    openai_token: '',
-    image_token: '',
-    is_free: false,
-    byok: true,
-    is_admin: false,
-    allowed_models: ['*'],
-    no_limit_expensive_models: true,
-    api_base: 'https://account.example.com',
-    image_url: '',
-  }
-
-  it('uses the account base when the session still has the default origin', () => {
-    expect(resolveRealtimeAPIBase(DefaultSessionConfig, user)).toBe(
-      'https://account.example.com',
-    )
-  })
-
-  it('prefers an explicit session API base override', () => {
-    expect(
-      resolveRealtimeAPIBase(
-        {
-          ...DefaultSessionConfig,
-          api_base: 'https://session.example.com',
-        },
-        user,
-      ),
-    ).toBe('https://session.example.com')
+  it('uses the canonical One API endpoint', () => {
+    expect(resolveRealtimeAPIBase()).toBe('https://oneapi.laisky.com')
   })
 })
 

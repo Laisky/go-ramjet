@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"encoding/base64"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -99,8 +98,7 @@ func requireAdmissionRefusal(t *testing.T, err error) {
 }
 
 // TestRequestForgerySinksRefuseInternalTargets calls every fetch function that
-// sends a caller-chosen URL (the go/request-forgery sinks in image_dalle.go and
-// one-shot chat) with loopback, link-local metadata and private-DNS targets, and
+// still sends a caller-chosen media URL (model URLs are now canonical) with loopback, link-local metadata and private-DNS targets, and
 // with a public provider that redirects to the metadata address. Each must fail
 // with a typed admission refusal before contacting the internal target; the
 // redirect case must reach the public provider first, so the refusal is the
@@ -108,33 +106,8 @@ func requireAdmissionRefusal(t *testing.T, err error) {
 // plain http.Client makes the stand-in count a request and the test fail.
 func TestRequestForgerySinksRefuseInternalTargets(t *testing.T) {
 	sinks := map[string]func(t *testing.T, base string) error{
-		// image_dalle.go:199, fetchImageFromOpenaiDalle -> cli.Do (alerts #121, #94).
-		"openai generation": func(t *testing.T, base string) error {
-			_, err := fetchImageFromOpenaiDalle(t.Context(), tenantSelectedUser(base), "dall-e-3", "synthetic", 1, "")
-			return err
-		},
-		// image_dalle.go:281, fetchImageFromAzureDalle -> cli.Do (alerts #122, #95).
-		"azure generation": func(t *testing.T, base string) error {
-			user := tenantSelectedUser(base)
-			user.ImageUrl, user.ImageToken = base+"/openai.azure.com/images/generations", egressTestKey
-			_, err := fetchImageFromAzureDalle(t.Context(), user, "synthetic")
-			return err
-		},
-		// image_dalle.go:322, downloadImage of a caller image URL (alerts #123, #83).
 		"caller image download": func(t *testing.T, base string) error {
 			_, err := getDataFromUrlOrBase64(t.Context(), base+"/latest/meta-data")
-			return err
-		},
-		// image_dalle.go:522, fetchImageEditFromOpenai -> cli.Do (alerts #124, #96).
-		"openai edit": func(t *testing.T, base string) error {
-			png, err := base64.StdEncoding.DecodeString(testPNGBase64(t))
-			require.NoError(t, err)
-			_, err = fetchImageEditFromOpenai(t.Context(), tenantSelectedUser(base), "gpt-image-1", "synthetic", png, nil)
-			return err
-		},
-		// library/openai/oneshot.go cli.Do through userOneshotChat (alert #97).
-		"one-shot chat": func(t *testing.T, base string) error {
-			_, err := userOneshotChat(t.Context(), tenantSelectedUser(base), "", "", "synthetic")
 			return err
 		},
 	}

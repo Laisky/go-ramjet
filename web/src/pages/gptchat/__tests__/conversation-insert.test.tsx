@@ -267,15 +267,14 @@ describe('GPTChatPage conversation insertion boundaries', () => {
     expectInsertTargets([])
   })
 
-  it('keeps valid insertion controls disabled without an API key', async () => {
+  it('allows text insertion without an API key', async () => {
     state.apiToken = ''
     render(<GPTChatPage />)
     expectInsertTargets(['second-user'])
     const button = screen.getByRole('button', { name: 'Insert message here' })
-    expect(button).toBeDisabled()
+    expect(button).toBeEnabled()
     await userEvent.setup().click(button)
-    expect(state.insertMessageAt).not.toHaveBeenCalled()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
   })
 
   it('keeps valid insertion controls disabled during a voice call', async () => {

@@ -4,7 +4,7 @@ import {
   AllModels,
   DefaultModel,
   ModelCategories,
-  ImageModelFluxDev,
+  ImageModelGptImage26Flare,
 } from '../../models'
 import { DefaultSessionConfig } from '../../types'
 import {
@@ -66,12 +66,12 @@ describe('llm-storm research retirement', () => {
       ...DefaultSessionConfig,
       selected_model: 'deep-research',
       selected_chat_model: 'deep-research',
-      selected_draw_model: ImageModelFluxDev,
+      selected_draw_model: ImageModelGptImage26Flare,
       chat_switch: { ...DefaultSessionConfig.chat_switch, enable_mcp: true },
     })
     expect(config.selected_model).toBe(DefaultModel)
     expect(config.selected_chat_model).toBe(DefaultModel)
-    expect(config.selected_draw_model).toBe(ImageModelFluxDev)
+    expect(config.selected_draw_model).toBe(ImageModelGptImage26Flare)
     expect(config.chat_switch.enable_mcp).toBe(true)
   })
 
@@ -127,11 +127,71 @@ describe('llm-storm research retirement', () => {
     expect(mocks.image).not.toHaveBeenCalled()
   })
 
+  it.each(['', 'DEFAULT_PROXY_TOKEN', 'FREETIER-browser-fixture'])(
+    'keeps native free chat usable with saved paid preferences (%s)',
+    async (apiToken) => {
+      const config = {
+        ...DefaultSessionConfig,
+        api_token: apiToken,
+        selected_model: ImageModelGptImage26Flare,
+        chat_switch: {
+          ...DefaultSessionConfig.chat_switch,
+          disable_https_crawler: false,
+          all_in_one: true,
+          enable_mcp: true,
+          enable_talk: true,
+          enable_memory: true,
+          agent_mode: true,
+        },
+      }
+      const { result } = renderHook(() => useChat({ sessionId: 1, config }))
+      await act(async () => {
+        await result.current.sendMessage(
+          'A plain URL: https://example.test/a',
+          [
+            {
+              type: 'image',
+              filename: 'image.png',
+              contentB64: 'data:image/png;base64,eA==',
+            },
+          ],
+        )
+      })
+      expect(mocks.streamingConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          api_token: apiToken || 'DEFAULT_PROXY_TOKEN',
+          selected_model: DefaultModel,
+          chat_switch: expect.objectContaining({
+            disable_https_crawler: true,
+            all_in_one: false,
+            enable_mcp: false,
+            enable_memory: false,
+            agent_mode: false,
+            enable_talk: false,
+          }),
+        }),
+      )
+      expect(mocks.stream).toHaveBeenCalledOnce()
+      expect(JSON.stringify(mocks.stream.mock.calls[0])).toContain(
+        'https://example.test/a',
+      )
+      expect(JSON.stringify(mocks.stream.mock.calls[0])).not.toContain(
+        'image_url',
+      )
+      expect(mocks.image).not.toHaveBeenCalled()
+      expect(config.chat_switch.enable_mcp).toBe(true)
+    },
+  )
+
   it('preserves image model dispatch', async () => {
     const { result } = renderHook(() =>
       useChat({
         sessionId: 1,
-        config: { ...DefaultSessionConfig, selected_model: ImageModelFluxDev },
+        config: {
+          ...DefaultSessionConfig,
+          api_token: 'sk-caller-owned-012345',
+          selected_model: ImageModelGptImage26Flare,
+        },
       }),
     )
     await act(async () => {
@@ -140,4 +200,58 @@ describe('llm-storm research retirement', () => {
     expect(mocks.image).toHaveBeenCalledOnce()
     expect(mocks.stream).not.toHaveBeenCalled()
   })
+})
+
+describe('inference credential boundary', () => {
+  it.each([
+    {
+      api_token: 'sk-retired-provider-fixture',
+      api_base: 'https://old.invalid',
+    },
+    { api_token: 'unsupported-key' },
+    { api_token: '    ' },
+    { api_token: 'FREETIER-repaired-fixture', api_token_reset_required: true },
+    {
+      api_token: 'sk-equal-to-sync-fixture',
+      sync_key: 'sk-equal-to-sync-fixture',
+    },
+  ])(
+    'blocks sends, retries, uploads and media while unresolved',
+    async (patch) => {
+      vi.clearAllMocks()
+      const config = {
+        ...DefaultSessionConfig,
+        ...patch,
+        selected_model: ImageModelGptImage26Flare,
+      }
+      const { result, rerender } = renderHook(
+        ({ source }) => useChat({ sessionId: 1, config: source }),
+        { initialProps: { source: config } },
+      )
+      await act(async () => {
+        await result.current.sendMessage('hello')
+        await result.current.insertMessageAt(0, 'hello')
+        await result.current.regenerateMessage('fixture')
+        await result.current.editAndRetry('fixture', 'hello')
+      })
+      expect(mocks.stream).not.toHaveBeenCalled()
+      expect(mocks.image).not.toHaveBeenCalled()
+      expect(mocks.save).not.toHaveBeenCalled()
+      expect(result.current.error).toContain('Inference is blocked')
+      rerender({
+        source: {
+          ...config,
+          api_token: 'DEFAULT_PROXY_TOKEN',
+          api_token_reset_required: false,
+        },
+      })
+      await act(async () => {
+        await result.current.sendMessage('explicitly selected free')
+      })
+      expect(mocks.stream).toHaveBeenCalledTimes(1)
+      expect(mocks.streamingConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({ api_token: 'DEFAULT_PROXY_TOKEN' }),
+      )
+    },
+  )
 })

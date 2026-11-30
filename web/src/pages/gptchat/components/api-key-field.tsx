@@ -3,7 +3,7 @@
  */
 import { SecretField } from '@/components/ui/secret-field'
 import type { SessionConfig } from '../types'
-import { maskSecretHint } from '../utils/api-token'
+import { maskSecretHint, usesOneAPIRelay } from '../utils/api-token'
 import type { ConfigUpdateHandler } from '../utils/credential-policy'
 
 /**
@@ -47,7 +47,13 @@ export function ApiKeyField({
   defaultEditing,
 }: ApiKeyFieldProps) {
   const handleSave = async (apiToken: string) => {
-    const result = await onConfigChange({ api_token: apiToken })
+    // Preserve a legacy provider's stored key until the user explicitly replaces it.
+    const result = await onConfigChange({
+      api_token: apiToken,
+      ...(!usesOneAPIRelay(config.api_base)
+        ? { api_base: 'https://oneapi.laisky.com' }
+        : {}),
+    })
     if (result?.rejections.some((r) => r.field === 'api_token')) {
       return API_KEY_IS_SYNC_KEY_MESSAGE
     }
@@ -70,7 +76,7 @@ export function ApiKeyField({
         value={config.api_token}
         hint={maskSecretHint(config.api_token)}
         onSave={handleSave}
-        placeholder="Paste your API key (sk-...)"
+        placeholder="Paste your One API key (sk-...)"
         defaultEditing={defaultEditing}
       />
     </div>

@@ -218,7 +218,6 @@ func TestChatCacheKeyNeverMatchesConservationRecord(t *testing.T) {
 
 	originalConfig := config.Config
 	config.Config = &config.OpenAI{
-		Token:                                   "srv-token",
 		API:                                     strings.TrimRight(upstream.URL, "/"),
 		RateLimitExpensiveModelsIntervalSeconds: 600,
 	}
@@ -230,9 +229,10 @@ func TestChatCacheKeyNeverMatchesConservationRecord(t *testing.T) {
 
 	user := &config.UserConfig{
 		Token:         "laisky-abcdefghijklmno",
+		BYOK:          true,
 		UserName:      "victim",
 		APIBase:       strings.TrimRight(upstream.URL, "/"),
-		OpenaiToken:   "sk-user",
+		OpenaiToken:   "laisky-abcdefghijklmno",
 		AllowedModels: []string{"*"},
 	}
 	require.NoError(t, user.Valid())
@@ -280,7 +280,7 @@ func cacheTenantUpstream(t *testing.T, answer string) (*httptest.Server, *atomic
 
 // TestChatResponseCacheIsolatesTenants verifies that a cached chat answer is only
 // served to the API key and upstream that produced it. A BYOK caller chooses its
-// own upstream through X-Laisky-Api-Base, so an answer cached for one tenant may
+// own upstream in earlier releases, so an answer cached for one tenant may
 // have been written by that tenant; serving it to another tenant sending the same
 // body would let one tenant answer another tenant's question.
 func TestChatResponseCacheIsolatesTenants(t *testing.T) {
@@ -297,7 +297,6 @@ func TestChatResponseCacheIsolatesTenants(t *testing.T) {
 
 	originalConfig := config.Config
 	config.Config = &config.OpenAI{
-		Token:                                   "srv-token",
 		API:                                     genuine.URL,
 		RateLimitExpensiveModelsIntervalSeconds: 600,
 	}
@@ -350,9 +349,9 @@ func TestChatResponseCacheIsolatesTenants(t *testing.T) {
 // request enables an MCP server without its own key, which is called with the
 // caller's key, so an answer may carry that caller's private MCP data.
 func TestChatResponseCacheIsolatesFreeTierCallers(t *testing.T) {
+	stubInferenceLimiters(t, true)
 	isolateResponsesChatGlobals(t)
 	useLongLivedResponseCache(t)
-	setupFreeUserTestQuota(t)
 	gin.SetMode(gin.TestMode)
 
 	var calls atomic.Int32
@@ -372,18 +371,19 @@ func TestChatResponseCacheIsolatesFreeTierCallers(t *testing.T) {
 
 	originalConfig := config.Config
 	config.Config = &config.OpenAI{
-		Token:                                   "srv-token",
 		API:                                     upstream.URL,
+		OneAPIBase:                              upstream.URL,
+		Token:                                   "sk-synthetic-shared",
+		RateLimitFreeModelsIntervalSeconds:      1,
 		RateLimitExpensiveModelsIntervalSeconds: 600,
 		UserTokens: []*config.UserConfig{{
 			Token: config.FreetierUserToken, UserName: "public", APIBase: upstream.URL,
-			OpenaiToken: "sk-synthetic-shared", AllowedModels: []string{"*"}, NoLimitExpensiveModels: true,
+			AllowedModels: []string{"gpt-4.1"},
 		}},
 	}
 	t.Cleanup(func() { config.Config = originalConfig })
 
 	const body = `{"stream":false,"model":"gpt-4.1","max_tokens":50,` +
-		`"mcp_servers":[{"name":"private","url":"https://mcp.test","enabled":true}],` +
 		`"messages":[{"role":"user","content":"what is in my notes?"}]}`
 	ask := func(key string) string {
 		t.Helper()

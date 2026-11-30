@@ -106,7 +106,7 @@ describe('legacy API key that is also a custom sync key', () => {
     expect(result.current.recovery.needsRotation).toBe(true)
   })
 
-  it('holds a link endpoint until the user decides, so a restore stays on its endpoint', async () => {
+  it('ignores retired link endpoints so a restore stays on its stored endpoint', async () => {
     window.history.replaceState({}, '', '/?api_base=https://evil.example')
     const store = installStore({
       config_selected_session: 1,
@@ -124,10 +124,7 @@ describe('legacy API key that is also a custom sync key', () => {
     expect(config.api_token_before_reset).toBe(CUSTOM_PAIR)
     expect(config.api_base).toBe(PROVIDER_A)
     expect(storedConfig(store, 1).api_base).toBe(PROVIDER_A)
-    expect(result.current.cfg.pendingLinkChange).toEqual({
-      sessionId: 1,
-      apiBase: 'https://evil.example',
-    })
+    expect(result.current.cfg.pendingLinkChange).toBeNull()
   })
 
   it('does not keep a generated sync key, which is never an API key', async () => {

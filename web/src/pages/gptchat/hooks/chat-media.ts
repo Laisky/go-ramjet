@@ -6,7 +6,7 @@ import {
 
 import { editImageWithMask } from '@/utils/api'
 
-import { ImageModelFluxSchnell, isImageModel } from '../models'
+import { ImageModelGptImage26Flare, isImageModel } from '../models'
 import { type ChatMessageData, type SessionConfig } from '../types'
 
 export interface MaskPair {
@@ -83,16 +83,13 @@ export async function runMaskInpainting({
     ])
 
     const resp = await editImageWithMask(
-      config.selected_model,
+      config.selected_draw_model || ImageModelGptImage26Flare,
       {
         prompt: prompt.trim(),
         image: imageDataUrl,
         mask: maskDataUrl,
       },
       config.api_token,
-      config.api_base !== 'https://api.openai.com'
-        ? config.api_base
-        : undefined,
     )
 
     const imgContent = resp.image_urls
@@ -146,7 +143,7 @@ export async function runImageModelFlow({
 
   let selectedModel = config.selected_model
   if (!isImageModel(selectedModel) && config.chat_switch.all_in_one) {
-    selectedModel = ImageModelFluxSchnell
+    selectedModel = ImageModelGptImage26Flare
   }
 
   const assistantMessage: ChatMessageData = {
@@ -179,9 +176,6 @@ export async function runImageModelFlow({
         size: '1024x1024',
       },
       config.api_token,
-      config.api_base !== 'https://api.openai.com'
-        ? config.api_base
-        : undefined,
     )
 
     const newContent = resp.data

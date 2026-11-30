@@ -15,7 +15,6 @@ import (
 
 	"github.com/Laisky/errors/v2"
 	gmw "github.com/Laisky/gin-middlewares/v7"
-	gconfig "github.com/Laisky/go-config/v2"
 	gutils "github.com/Laisky/go-utils/v6"
 	gcompress "github.com/Laisky/go-utils/v6/compress"
 	gcrypto "github.com/Laisky/go-utils/v6/crypto"
@@ -39,9 +38,8 @@ var (
 )
 
 const (
-	freeModelRateLimitCost = 3
-	freeUserMaxTokens      = 4500
-	freeUserMaxResponses   = 1
+	freeUserMaxTokens    = 4500
+	freeUserMaxResponses = 1
 )
 
 // GetCurrentUser get current user
@@ -74,28 +72,6 @@ func setNoStoreHeaders(ctx *gin.Context) {
 	ctx.Header("Expires", "0")
 	ctx.Header("Surrogate-Control", "no-store")
 }
-
-// func GetCurrentUserQuota(ctx *gin.Context) {
-// 	usertoken := ctx.Query("apikey")
-// 	user, err := getUserByToken(ctx, usertoken)
-// 	if web.AbortErr(ctx, err) {
-// 		return
-// 	}
-
-// 	externalBill, err := GetUserExternalBillingQuota(gmw.Ctx(ctx), user)
-// 	if err != nil {
-// 		log.Logger.Error("get user external billing quota", zap.Error(err))
-// 	}
-
-// 	// internalBill, err := GetUserInternalBill(gmw.Ctx(ctx), user, db.BillTypeTxt2Image)
-// 	// if err != nil {
-// 	// 	log.Logger.Error("get user internal billing quota", zap.Error(err))
-// 	// }
-
-// 	ctx.JSON(http.StatusOK, map[string]any{
-// 		"external": externalBill,
-// 	})
-// }
 
 func userConfigS3Key(apikey string) string {
 	hashed := sha256.Sum256([]byte(apikey))
@@ -352,42 +328,16 @@ func deleteUserConfigObjects(
 	return deleted, nil
 }
 
-// findLastUserMessageIdx returns the index of the last user message in messages.
+// applyFreeRequestBounds adjusts req in place to enforce free request limits.
 //
-// findLastUserMessageIdx returns -1 when no user message exists.
-func findLastUserMessageIdx(messages []FrontendReqMessage) int {
-	for idx := len(messages) - 1; idx >= 0; idx-- {
-		if messages[idx].Role == OpenaiMessageRoleUser {
-			return idx
-		}
-	}
-
-	return -1
-}
-
-// findOldestRemovableMessageIdx returns the oldest message index that can be dropped.
-//
-// findOldestRemovableMessageIdx keeps firstSystemIdx and lastUserIdx untouched and
-// returns -1 when no removable message remains.
-func findOldestRemovableMessageIdx(messages []FrontendReqMessage, firstSystemIdx, lastUserIdx int) int {
-	for idx := range messages {
-		if idx == firstSystemIdx || idx == lastUserIdx {
-			continue
-		}
-
-		return idx
-	}
-
-	return -1
-}
-
-// applyFreeUserQuotaLimits adjusts req in place to satisfy free-user quotas.
-//
-// applyFreeUserQuotaLimits caps req.MaxTokens/req.N and drops oldest req.Messages
+// applyFreeRequestBounds caps req.MaxTokens/req.N and drops oldest req.Messages
 // while preserving the first system message and the last user message. It returns
 // dropped message count, final prompt token count, whether req was changed, and an
 // error when prompt tokens still exceed promptTokenLimit with no removable messages.
-func applyFreeUserQuotaLimits(req *FrontendReq, promptTokenLimit int) (droppedMessages int, finalPromptTokens int, changed bool, err error) {
+func applyFreeRequestBounds(req *FrontendReq, promptTokenLimit int) (droppedMessages int, finalPromptTokens int, changed bool, err error) {
+	if promptTokenLimit <= 0 {
+		return 0, 0, false, errors.New("Free-tier prompt token limit is not configured")
+	}
 	if req.MaxTokens > freeUserMaxTokens {
 		req.MaxTokens = freeUserMaxTokens
 		changed = true
@@ -398,29 +348,42 @@ func applyFreeUserQuotaLimits(req *FrontendReq, promptTokenLimit int) (droppedMe
 		changed = true
 	}
 
-	firstSystemIdx := -1
-	if len(req.Messages) > 0 && req.Messages[0].Role == OpenaiMessageRoleSystem {
-		firstSystemIdx = 0
+	firstSystemIdx, lastUserIdx := -1, -1
+	costs := make([]int, len(req.Messages))
+	count := newTextTokenCounter()
+	for i, msg := range req.Messages {
+		switch msg.Role {
+		case OpenaiMessageRoleSystem:
+			if firstSystemIdx < 0 {
+				firstSystemIdx = i
+			}
+		case "", OpenaiMessageRoleUser:
+			// Responses treats the empty role as user.
+			lastUserIdx = i
+		}
+		costs[i] = msg.Content.promptTokens(count)
+		finalPromptTokens += costs[i]
 	}
-	lastUserIdx := findLastUserMessageIdx(req.Messages)
 
-	finalPromptTokens = req.PromptTokens()
-	for promptTokenLimit > 0 && finalPromptTokens > promptTokenLimit && len(req.Messages) > 0 {
-		oldestRemovableIdx := findOldestRemovableMessageIdx(req.Messages, firstSystemIdx, lastUserIdx)
-		if oldestRemovableIdx < 0 {
-			return droppedMessages, finalPromptTokens, changed,
-				errors.Errorf("prompt tokens %d exceeds free-user limit %d even after preserving first system and last user messages",
-					finalPromptTokens, promptTokenLimit)
+	if finalPromptTokens > promptTokenLimit {
+		kept := 0
+		for i, msg := range req.Messages {
+			if finalPromptTokens > promptTokenLimit && i != firstSystemIdx && i != lastUserIdx {
+				finalPromptTokens -= costs[i]
+				droppedMessages++
+				continue
+			}
+			req.Messages[kept] = msg
+			kept++
 		}
-
-		req.Messages = append(req.Messages[:oldestRemovableIdx], req.Messages[oldestRemovableIdx+1:]...)
-		droppedMessages++
-		changed = true
-
-		if oldestRemovableIdx < lastUserIdx {
-			lastUserIdx--
-		}
-		finalPromptTokens = req.PromptTokens()
+		clear(req.Messages[kept:])
+		req.Messages = req.Messages[:kept]
+		changed = changed || droppedMessages > 0
+	}
+	if finalPromptTokens > promptTokenLimit {
+		return droppedMessages, finalPromptTokens, changed,
+			errors.Errorf("prompt tokens %d exceeds free-user limit %d even after preserving first system and last user messages",
+				finalPromptTokens, promptTokenLimit)
 	}
 
 	return droppedMessages, finalPromptTokens, changed, nil
@@ -430,82 +393,39 @@ func applyFreeUserQuotaLimits(req *FrontendReq, promptTokenLimit int) (droppedMe
 func IsModelAllowed(ctx context.Context,
 	user *config.UserConfig,
 	req *FrontendReq) error {
-	onceLimiter.Do(setupRateLimiter)
 	logger := gmw.GetLogger(ctx)
 
-	switch {
-	case user.BYOK: // bypass if user bring their own token
-		logger.Debug("bypass rate limit for BYOK user")
+	if user != nil && user.BYOK && !user.IsFree {
 		return nil
-	case user.NoLimitExpensiveModels:
-		logger.Debug("bypass rate limit for no_limit_expensive_models user")
-		return nil
-	default:
 	}
-
-	if len(user.AllowedModels) == 0 {
-		return errors.Errorf("no allowed models for current user %q", user.UserName)
+	if err := checkFreeModel(user, req.Model); err != nil {
+		return errors.Wrap(err, "check model admission")
 	}
-
-	var allowed bool
-	for _, m := range user.AllowedModels {
-		if m == "*" {
-			allowed = true
-			break
-		}
-
-		if m == req.Model {
-			allowed = true
-			break
-		}
+	if config.Config == nil || config.Config.RateLimitExpensiveModelsIntervalSeconds <= 0 ||
+		config.Config.RateLimitFreeModelsIntervalSeconds <= 0 {
+		return errors.New("Free-tier inference rate limits are not configured")
 	}
-	if !allowed {
-		return errors.Errorf("model %q is not allowed for user %q", req.Model, user.UserName)
-	}
+	onceLimiter.Do(setupRateLimiter)
 
-	// if !globalRatelimiter.Allow() { // check rate limit
-	// 	return errors.Errorf("too many requests, please try again later")
-	// }
-
-	// rate limit only support limit by second,
-	// so we consume 60 tokens once to make it limit by minute
+	// Each bucket refills one token per second and charges its interval per request.
 	var (
 		ratelimitCost int
 		ratelimiter   = expensiveModelRateLimiter
 	)
-	// Free models. Keep this in sync with FreeModels in web/src/pages/gptchat/models.ts;
-	// an id missing here silently falls through to the expensive rate limiter.
-	switch req.Model {
-	case "gpt-4o-mini",
-		"gpt-5.4-nano",
-		"openai/gpt-oss-20b",
-		"openai/gpt-oss-120b",
-		"deepseek-v4-flash",
-		"@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-		"meta-llama/llama-prompt-guard-2-86m",
-		"qwen/qwen3.6-27b",
-		"tts",
-		"gemini-3.1-flash-lite-preview",
-		"gemini-3.5-flash-lite",
-		"gemini-3.8-flash":
+	if isLowCostFreeModel(req.Model) {
 		ratelimiter = freeModelRateLimiter
-		ratelimitCost = freeModelRateLimitCost
-	default: // expensive model
-		if user.NoLimitExpensiveModels {
-			return nil
-		}
-
-		ratelimitCost = gconfig.Shared.GetInt("openai.rate_limit_expensive_models_interval_secs")
+		ratelimitCost = config.Config.RateLimitFreeModelsIntervalSeconds
+	} else {
+		ratelimitCost = config.Config.RateLimitExpensiveModelsIntervalSeconds
 	}
-
-	if !user.NoLimitExpensiveModels {
-		droppedMessages, finalPromptTokens, changed, err := applyFreeUserQuotaLimits(req, user.LimitPromptTokenLength)
+	{
+		droppedMessages, finalPromptTokens, changed, err := applyFreeRequestBounds(req, user.LimitPromptTokenLength)
 		if err != nil {
 			return errors.WithStack(err)
 		}
 
 		if changed {
-			logger.Debug("auto adjusted free user request to satisfy quota",
+			logger.Debug("auto adjusted free user request to satisfy per-request limits",
 				zap.String("model", req.Model),
 				zap.Int("dropped_messages", droppedMessages),
 				zap.Int("prompt_tokens", finalPromptTokens),
@@ -515,50 +435,62 @@ func IsModelAllowed(ctx context.Context,
 		}
 	}
 
-	// if price less than 0, means no limit
+	if ratelimiter == nil || ratelimitCost <= 0 {
+		return errors.New("Free-tier inference limiter is unavailable")
+	}
 	logger.Debug("check rate limit",
-		zap.String("model", req.Model), zap.Int("price", ratelimitCost))
-	if ratelimitCost > 0 && !ratelimiter.AllowN(ratelimitCost) { // check rate limit
-		return errors.Errorf("This model(%s) restricts usage for free users. "+
-			"Please hold on for %d seconds before trying again, "+
-			"alternatively, you may opt to switch to the free gpt-4o-mini, "+
-			"or upgrade to a paid membership by https://wiki.laisky.com/projects/gpt/pay/",
-			req.Model, (ratelimitCost - ratelimiter.Len()))
+		zap.String("model", req.Model), zap.Int("rate_limit_cost", ratelimitCost))
+	if !ratelimiter.AllowN(ratelimitCost) { // check rate limit
+		return errors.Errorf("Free-tier rate limit reached for model %q. Retry after the allowance refills, choose another permitted text model, or use your own One API key.", req.Model)
 	}
 
 	return nil
 }
 
-// setupRateLimiter setup ratelimiter depends on loaded config
-func setupRateLimiter() {
+// isLowCostFreeModel selects the short interval for configured free models.
+func isLowCostFreeModel(model string) bool {
+	switch model {
+	case "gpt-4o-mini",
+		"gpt-5.4-nano",
+		"openai/gpt-oss-20b",
+		"openai/gpt-oss-120b",
+		"deepseek-v4-flash",
+		"deepseek-flash",
+		"@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+		"meta-llama/llama-prompt-guard-2-86m",
+		"qwen/qwen3.6-27b",
+		"qwen/qwen3.8-27b",
+		"gemini-3.1-flash-lite-preview",
+		"gemini-3.5-flash-lite",
+		"gemini-3.8-flash":
+		return true
+	default:
+		return false
+	}
+}
+
+// modelRateLimiterArgs uses the same interval that admission charges.
+func modelRateLimiterArgs(interval int) rlimiter.Args {
 	const burstRatio = 1.3
-	var err error
+	return rlimiter.Args{Max: int(math.Ceil(float64(interval) * burstRatio)), NPerSec: 1}
+}
+
+// setupRateLimiter initializes the shared model buckets from the startup config.
+func setupRateLimiter() {
 	logger := log.Logger.Named("gptchat.ratelimiter")
+	var err error
 
-	// {
-	// 	if globalRatelimiter, err = gutils.NewRateLimiter(context.Background(),
-	// 		gutils.RateLimiterArgs{
-	// 			Max:     10,
-	// 			NPerSec: 1,
-	// 		}); err != nil {
-	// 		log.Logger.Panic("new ratelimiter", zap.Error(err))
-	// 	}
-	// 	logger.Info("set overall ratelimiter", zap.Int("burst", 10))
-	// }
-
-	burst := int(math.Ceil(float64(config.Config.RateLimitExpensiveModelsIntervalSeconds) * burstRatio))
-	if expensiveModelRateLimiter, err = rlimiter.New(context.Background(),
-		"gptchat:expensive",
-		rlimiter.Args{Max: burst, NPerSec: 1}); err != nil {
-		log.Logger.Panic("new expensiveModelRateLimiter", zap.Error(err))
+	expensive := modelRateLimiterArgs(config.Config.RateLimitExpensiveModelsIntervalSeconds)
+	if expensiveModelRateLimiter, err = rlimiter.NewStrict(context.Background(),
+		"gptchat:expensive", expensive); err != nil {
+		logger.Error("new expensiveModelRateLimiter", zap.Error(err))
 	}
-	logger.Info("set ratelimiter for expensive models", zap.Int("burst", burst))
+	logger.Info("set ratelimiter for expensive models", zap.Int("burst", expensive.Max))
 
-	freeBurst := int(math.Ceil(float64(freeModelRateLimitCost) * burstRatio))
-	if freeModelRateLimiter, err = rlimiter.New(context.Background(),
-		"gptchat:free",
-		rlimiter.Args{Max: freeBurst, NPerSec: 1}); err != nil {
-		log.Logger.Panic("new freeModelRateLimiter", zap.Error(err))
+	free := modelRateLimiterArgs(config.Config.RateLimitFreeModelsIntervalSeconds)
+	if freeModelRateLimiter, err = rlimiter.NewStrict(context.Background(),
+		"gptchat:free", free); err != nil {
+		logger.Error("new freeModelRateLimiter", zap.Error(err))
 	}
-	logger.Info("set ratelimiter for free models", zap.Int("burst", freeBurst))
+	logger.Info("set ratelimiter for free models", zap.Int("burst", free.Max))
 }

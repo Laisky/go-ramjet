@@ -11,6 +11,7 @@ import {
   SYNC_KEY,
 } from '../../__tests__/fixtures/credential-store'
 import { importAllData } from '../../utils/data-sync'
+import { inferenceMode } from '../../utils/inference-mode'
 import {
   listApiTokenChoices,
   readAdoptableApiToken,
@@ -331,7 +332,7 @@ describe('useConfig URL overrides honor the API token invariant', () => {
     expect(result.current.config.api_token_reset_required).toBe(false)
   })
 
-  it('scopes key choices to the endpoint chosen by the URL', async () => {
+  it('does not let retired endpoint parameters change stored key recovery choices', async () => {
     window.history.replaceState({}, '', `/?api_base=${PROVIDER_B}`)
     const store: Record<string, unknown> = {
       config_selected_session: 1,
@@ -353,21 +354,19 @@ describe('useConfig URL overrides honor the API token invariant', () => {
 
     const { result } = await renderLoadedConfig()
 
-    // A stored session moves to the link's endpoint only once the user
-    // confirms it (credential policy I4).
     expect(result.current.config.api_base).toBe(PROVIDER_A)
-    expect(result.current.pendingLinkChange?.apiBase).toBe(PROVIDER_B)
+    expect(result.current.pendingLinkChange).toBeNull()
     await act(async () => {
       await result.current.confirmPendingLinkChange()
     })
 
-    expect(result.current.config.api_base).toBe(PROVIDER_B)
+    expect(result.current.config.api_base).toBe(PROVIDER_A)
     expect(result.current.config.api_token).toMatch(/^FREETIER-/)
     const choices = await listApiTokenChoices(1, {
       apiBase: result.current.config.api_base,
       syncKey: SYNC_KEY,
     })
-    expect(choices.map((c) => c.sourceSessionId)).toEqual([3])
+    expect(choices.map((c) => c.sourceSessionId)).toEqual([2])
   })
 })
 
@@ -388,8 +387,7 @@ describe('useConfig API token reset state machine', () => {
     installStore(store)
 
     const first = await renderLoadedConfig()
-    // "Reset settings" writes an empty token; the next load fills a
-    // free-tier one. Neither is the user's own key.
+    // Reset settings must not accidentally re-enable inference.
     await act(async () => {
       await first.result.current.updateConfig({ api_token: '' })
     })
@@ -398,7 +396,7 @@ describe('useConfig API token reset state machine', () => {
     first.unmount()
 
     const { result } = await renderLoadedConfig()
-    expect(result.current.config.api_token).toMatch(/^FREETIER-/)
+    expect(result.current.config.api_token).toBe('')
     expect(result.current.config.api_token_reset_required).toBe(true)
   })
 
@@ -419,4 +417,23 @@ describe('useConfig API token reset state machine', () => {
     expect(result.current.config.api_token).toBe('sk-half-typed')
     expect(result.current.config.api_token_reset_required).toBe(true)
   })
+})
+
+it('quarantines an API-shaped previous sync credential across hydration and reload', async () => {
+  const oldSyncKey = 'sk-synthetic-old-sync-key'
+  const store = installStore({
+    config_selected_session: 1,
+    config_sync_key: SYNC_KEY,
+    chat_user_config_1: sessionConfig({
+      api_token: oldSyncKey,
+      sync_key: oldSyncKey,
+    }),
+  })
+  const loaded = await renderLoadedConfig()
+  expect(inferenceMode(loaded.result.current.config)).toBe('invalid')
+  expect(storedConfig(store, 1).api_token).toBe(oldSyncKey)
+  expect(storedConfig(store, 1).api_token_reset_required).toBe(true)
+  loaded.unmount()
+  const { result } = await renderLoadedConfig()
+  expect(inferenceMode(result.current.config)).toBe('invalid')
 })

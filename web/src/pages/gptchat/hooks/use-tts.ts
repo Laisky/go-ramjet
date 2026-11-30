@@ -12,6 +12,7 @@ import { fetchTTS } from '@/utils/api'
 export interface UseTTSOptions {
   /** API token for authentication */
   apiToken: string
+  apiBase?: string
   /** Callback when TTS starts loading */
   onLoadStart?: () => void
   /** Callback when TTS finishes loading */
@@ -68,7 +69,7 @@ export function stripMarkdownForTTS(input: string): string {
 }
 
 /**
- * useTTS provides text-to-speech functionality using server-side Azure TTS.
+ * useTTS provides text-to-speech functionality using GPTChat speech synthesis.
  *
  * @param options - Configuration options for TTS
  * @returns TTS state and control functions

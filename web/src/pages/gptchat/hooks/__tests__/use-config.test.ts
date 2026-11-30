@@ -4,8 +4,8 @@ import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ChatModelGPT6Sol,
   DefaultModel,
-  ImageModelFluxDev,
-  ImageModelFluxPro2,
+  ImageModelGptImage26Flare,
+  ImageModelGptImage26Sunburst,
 } from '../../models'
 import { DefaultSessionConfig } from '../../types'
 import { useConfig } from '../use-config'
@@ -81,7 +81,9 @@ describe('useConfig', () => {
 
     expect(result.current.config.selected_model).toBe(ChatModelGPT6Sol)
     expect(result.current.config.selected_chat_model).toBe(ChatModelGPT6Sol)
-    expect(result.current.config.selected_draw_model).toBe(ImageModelFluxDev)
+    expect(result.current.config.selected_draw_model).toBe(
+      ImageModelGptImage26Flare,
+    )
   })
 
   it('should use DefaultModel if no saved config exists', async () => {
@@ -99,7 +101,7 @@ describe('useConfig', () => {
 
   it('should migrate legacy image model to selected_draw_model', async () => {
     const legacyConfig = {
-      selected_model: ImageModelFluxPro2,
+      selected_model: ImageModelGptImage26Sunburst,
     }
 
     ;(kvGet as Mock).mockImplementation((key: string) => {
@@ -114,9 +116,13 @@ describe('useConfig', () => {
       expect(result.current.isLoading).toBe(false)
     })
 
-    expect(result.current.config.selected_model).toBe(ImageModelFluxPro2)
+    expect(result.current.config.selected_model).toBe(
+      ImageModelGptImage26Sunburst,
+    )
     expect(result.current.config.selected_chat_model).toBe(DefaultModel)
-    expect(result.current.config.selected_draw_model).toBe(ImageModelFluxPro2)
+    expect(result.current.config.selected_draw_model).toBe(
+      ImageModelGptImage26Sunburst,
+    )
   })
 
   it('should update config state before async persistence completes', async () => {
@@ -270,7 +276,7 @@ describe('useConfig research retirement', () => {
       ...DefaultSessionConfig,
       selected_model: 'deep-research',
       selected_chat_model: 'deep-research',
-      selected_draw_model: ImageModelFluxPro2,
+      selected_draw_model: ImageModelGptImage26Sunburst,
       api_token: 'test-retirement-token',
       session_name: 'Retained research session',
     }
@@ -289,7 +295,9 @@ describe('useConfig research retirement', () => {
     })
     expect(result.current.config.selected_model).toBe(DefaultModel)
     expect(result.current.config.selected_chat_model).toBe(DefaultModel)
-    expect(result.current.config.selected_draw_model).toBe(ImageModelFluxPro2)
+    expect(result.current.config.selected_draw_model).toBe(
+      ImageModelGptImage26Sunburst,
+    )
     expect(result.current.config.session_name).toBe('Retained research session')
     expect(kvSet).toHaveBeenCalledWith(
       'chat_user_config_1',

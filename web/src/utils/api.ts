@@ -6,6 +6,7 @@ import {
   requestWithDiagnostics,
 } from '@/telemetry/request-diagnostics'
 import type { Annotation } from '@/pages/gptchat/types'
+import {} from '@/pages/gptchat/utils/api-token'
 
 /**
  * API client for GPTChat backend endpoints.
@@ -193,7 +194,6 @@ export async function getSHA1(str: string): Promise<string> {
  */
 export async function buildHeaders(
   apiToken: string,
-  apiBase?: string,
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -205,10 +205,6 @@ export async function buildHeaders(
     headers['X-Laisky-User-Id'] = await getSHA1(apiToken)
   }
 
-  if (apiBase) {
-    headers['X-Laisky-Api-Base'] = apiBase
-  }
-
   return headers
 }
 
@@ -218,9 +214,8 @@ export async function buildHeaders(
 export async function sendChatRequest(
   request: ChatRequest,
   apiToken: string,
-  apiBase?: string,
 ): Promise<ChatCompletionResponse> {
-  const headers = await buildHeaders(apiToken, apiBase)
+  const headers = await buildHeaders(apiToken)
 
   return requestWithDiagnostics('Chat completion', async () => {
     const response = await fetch(`${getApiBase()}/api`, {
@@ -270,7 +265,6 @@ export function sendStreamingChatRequest(
   request: ChatRequest,
   apiToken: string,
   callbacks: StreamCallbacks,
-  apiBase?: string,
 ): AbortController {
   const abortController = new AbortController()
   let isThinking = false
@@ -278,7 +272,7 @@ export function sendStreamingChatRequest(
 
   const run = async () => {
     try {
-      const headers = await buildHeaders(apiToken, apiBase)
+      const headers = await buildHeaders(apiToken)
       headers['Accept'] = 'text/event-stream'
 
       const response = await fetch(`${getApiBase()}/api`, {
@@ -460,9 +454,8 @@ export function sendStreamingChatRequest(
 export async function generateImage(
   request: ImageGenerationRequest,
   apiToken: string,
-  apiBase?: string,
 ): Promise<ImageGenerationResponse> {
-  const headers = await buildHeaders(apiToken, apiBase)
+  const headers = await buildHeaders(apiToken)
 
   const response = await fetch(`${getApiBase()}/images/generations`, {
     method: 'POST',
@@ -482,7 +475,7 @@ export async function generateImage(
 }
 
 /**
- * Edit an image with mask using Flux fill endpoint.
+ * Edit an image with a mask through the native image endpoint.
  */
 export async function editImageWithMask(
   model: string,
@@ -492,9 +485,8 @@ export async function editImageWithMask(
     mask: string
   },
   apiToken: string,
-  apiBase?: string,
 ): Promise<ImageEditResponse> {
-  const headers = await buildHeaders(apiToken, apiBase)
+  const headers = await buildHeaders(apiToken)
   const body = {
     prompt: payload.prompt,
     image: payload.image,
@@ -591,17 +583,15 @@ export async function transcribeAudio(
   formData.append('file', file)
   formData.append('model', 'whisper-1')
 
-  const response = await fetch(
-    `${getApiBase()}/oneapi/v1/audio/transcriptions`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-        'X-Laisky-User-Id': await getSHA1(apiToken),
-      },
-      body: formData,
-    },
-  )
+  const path = '/oneapi/v1/audio/transcriptions'
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiToken}`,
+  }
+  const response = await fetch(`${getApiBase()}${path}`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  })
 
   if (!response.ok) {
     const text = await response.text()
@@ -678,7 +668,7 @@ export async function createPaymentIntent(
 }
 
 /**
- * Fetch TTS audio from the server (Azure TTS).
+ * Fetch WAV speech from the configured model provider via GPTChat.
  * Returns an object URL for the audio blob that can be used with an <audio> element.
  *
  * @param text - The text to convert to speech
@@ -693,9 +683,8 @@ export async function fetchTTS(
 
   console.debug('[fetchTTS] Requesting TTS audio.')
 
-  const response = await fetch(url, {
-    method: 'GET',
-  })
+  const request: RequestInit = { method: 'GET' }
+  const response = await fetch(url, request)
 
   if (!response.ok) {
     const errorText = await response.text()

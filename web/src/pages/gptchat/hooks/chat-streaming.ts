@@ -5,6 +5,7 @@ import {
   type SetStateAction,
 } from 'react'
 
+import { inferenceMode, invalidInferenceMessage } from '../utils/inference-mode'
 import {
   getApiBase,
   sendStreamingChatRequest,
@@ -22,6 +23,7 @@ import {
   type McpTool,
   type SessionConfig,
 } from '../types'
+import { describeApiTokenKind } from '../utils/api-token'
 import { callMCPTool } from '../utils/mcp'
 
 export interface ChatStreamingOptions {
@@ -204,6 +206,10 @@ export function useChatStreaming({
 }: ChatStreamingOptions) {
   const streamAssistantReply = useCallback(
     async ({ chatId, payload }: StreamAssistantRequest) => {
+      if (inferenceMode(config) === 'invalid') {
+        setError(invalidInferenceMessage)
+        return
+      }
       setIsLoading(true)
       currentChatIdRef.current = chatId
 
@@ -404,9 +410,6 @@ export function useChatStreaming({
                 reject(err)
               },
             },
-            config.api_base !== 'https://api.openai.com'
-              ? config.api_base
-              : undefined,
           )
           currentChatIdRef.current = chatId
         })
@@ -460,10 +463,13 @@ export function useChatStreaming({
           requestid: lastRequestId,
         }
 
-        if (lastRequestId) {
+        if (
+          lastRequestId &&
+          describeApiTokenKind(config.api_token) === 'byok'
+        ) {
           try {
             const resp = await fetch(
-              `${getApiBase()}/oneapi/api/cost/request/${lastRequestId}`,
+              `${getApiBase()}/oneapi/api/cost/request/${encodeURIComponent(lastRequestId)}`,
               {
                 headers: {
                   Authorization: `Bearer ${config.api_token}`,

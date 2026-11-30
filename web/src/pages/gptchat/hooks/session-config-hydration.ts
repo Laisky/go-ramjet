@@ -9,7 +9,11 @@
  * would change a stored session's endpoint or key waits for the user.
  */
 import { kvGet, kvSet, StorageKeys } from '@/utils/storage'
-import { DefaultModel, ImageModelFluxDev, isImageModel } from '../models'
+import {
+  DefaultModel,
+  ImageModelGptImage26Flare,
+  isImageModel,
+} from '../models'
 import { DefaultSessionConfig, type SessionConfig } from '../types'
 import {
   createFreeTierToken,
@@ -183,7 +187,7 @@ export async function hydrateSessionConfig(
     )
     finalConfig.selected_draw_model = isImageModel(finalConfig.selected_model)
       ? finalConfig.selected_model
-      : ImageModelFluxDev
+      : ImageModelGptImage26Flare
     configChanged = true
   }
 
@@ -195,6 +199,7 @@ export async function hydrateSessionConfig(
   // The browser-wide key is authoritative. A stale per-session copy (left
   // by a sync key change or an older import) is corrected in storage too,
   // so nothing exports or reads an older key.
+  const oldSyncKey = finalConfig.sync_key
   const globalSyncKey = await resolveGlobalSyncKey(finalConfig, fallbackConfig)
   if (savedConfig && savedConfig.sync_key !== globalSyncKey) {
     configChanged = true
@@ -215,19 +220,28 @@ export async function hydrateSessionConfig(
   }
 
   // A token that is really the sync key (browser password-manager autofill
-  // in the settings sidebar) is never sent anywhere. The session falls back
-  // to the free tier and the UI asks the user to re-enter or pick a key;
+  // in the settings sidebar) is never sent for inference. The session stays
+  // blocked until the user provides a key or explicitly selects free tier;
   // another session's key is never adopted silently, because sharing an
   // endpoint does not mean sharing an account. This runs before URL
   // overrides, so a key the repair sets aside already counts as held when
   // a link asks to change the session's endpoint (I4).
-  const repair = repairStoredApiToken(finalConfig, [globalSyncKey])
+  const repair = repairStoredApiToken(finalConfig, [globalSyncKey, oldSyncKey])
   if (repair.outcome !== 'healthy') {
     finalConfig = repair.config
     configChanged = true
     console.warn(
       `[useConfig] API token awaiting reset: session=${sessionId} outcome=${repair.outcome}`,
     )
+  }
+
+  if (
+    oldSyncKey &&
+    oldSyncKey !== globalSyncKey &&
+    finalConfig.api_token?.trim() === oldSyncKey.trim()
+  ) {
+    finalConfig.api_token_reset_required = true
+    configChanged = true
   }
 
   let pendingLinkChange: LinkCredentialChange | undefined
@@ -252,9 +266,8 @@ export async function hydrateSessionConfig(
             accepted.api_token_reset_required
         }
       }
-      // The server sends a BYOK key, and the session's recent history, to
-      // whatever endpoint the client names, so a link must not silently
-      // change a stored session's endpoint or key (I4).
+      // A link must not silently change a stored session's credential or
+      // provider provenance (I4). An unsupported endpoint blocks inference.
       const held = holdLinkCredentialChange(
         finalConfig,
         overridden,
@@ -272,10 +285,7 @@ export async function hydrateSessionConfig(
     }
   }
 
-  if (
-    !finalConfig.api_token?.trim() ||
-    finalConfig.api_token === 'DEFAULT_PROXY_TOKEN'
-  ) {
+  if (!finalConfig.api_token_reset_required && !finalConfig.api_token) {
     const fallbackApiToken = pickFallbackApiToken(
       fallbackConfig,
       finalConfig.api_base,

@@ -46,8 +46,15 @@ import { useSelectionActions } from './hooks/use-selection-actions'
 import { useTTS } from './hooks/use-tts'
 import { useUser } from './hooks/use-user'
 import { useVersionCheck } from './hooks/use-version-check'
-import { ImageModelFluxDev, isImageModel } from './models'
+import { ImageModelGptImage26Flare, isImageModel } from './models'
 import type { ChatAttachment, ChatMessageData } from './types'
+import {
+  inferenceMode,
+  invalidInferenceMessage,
+  isFreeInference,
+  isFreeTextModel,
+  nativeInferenceConfig,
+} from './utils/inference-mode'
 import { exportSessionToXml } from './utils/session-export'
 
 // Lazy load heavy sidebar & modal components - only needed on user interaction
@@ -230,6 +237,9 @@ export function GPTChatPage() {
       onNavigate: lockViewport,
     })
 
+  const mode = inferenceMode(config)
+  const canUsePaidInference = mode === 'byok'
+  const inferenceBlocked = mode === 'invalid'
   const {
     requestTTS,
     stopTTS,
@@ -237,7 +247,8 @@ export function GPTChatPage() {
     error: ttsError,
     audioUrl: ttsAudioUrl,
   } = useTTS({
-    apiToken: config.api_token || '',
+    apiToken: canUsePaidInference ? config.api_token : '',
+    apiBase: config.api_base,
   })
   const {
     activeSelectionData,
@@ -251,15 +262,17 @@ export function GPTChatPage() {
     onPrefill: setPrefillDraft,
     onSpeak: requestTTS,
   })
-  const { user } = useUser(config.api_token)
+  const { user } = useUser(inferenceBlocked ? '' : config.api_token)
 
-  const chatModel = config.selected_chat_model || config.selected_model
-  const drawModel = config.selected_draw_model || ImageModelFluxDev
-  const isDrawActive = isImageModel(config.selected_model)
+  const isFree = isFreeInference(config)
+  const chatModel = isFree
+    ? nativeInferenceConfig(config).selected_model
+    : config.selected_chat_model || config.selected_model
+  const drawModel = config.selected_draw_model || ImageModelGptImage26Flare
+  const isDrawActive =
+    canUsePaidInference && isImageModel(config.selected_model)
   const activeModelName = isDrawActive ? drawModel : chatModel
-  const messagePlaceholder = config.api_token
-    ? activeModelName || 'Message...'
-    : 'Enter your API key in Settings to start chatting'
+  const messagePlaceholder = activeModelName || 'Message...'
 
   const {
     handleConfigChange,
@@ -285,7 +298,12 @@ export function GPTChatPage() {
     }
   }, [sessionId, loadMessages, configLoading])
 
-  useMcpSync(config, configLoading, applyConfigInBackground, configUpdateOwner)
+  useMcpSync(
+    config,
+    configLoading || !canUsePaidInference,
+    applyConfigInBackground,
+    configUpdateOwner,
+  )
 
   // Scroll to bottom when footer height changes (e.g. typing long prompt)
   // to prevent messages from being covered.
@@ -361,7 +379,7 @@ export function GPTChatPage() {
   } = useMessageEditActions({
     editAndRetry,
     insertMessageAt,
-    canInsert: !chatLoading && !!config.api_token,
+    canInsert: !chatLoading,
     scrollModeRef,
   })
 
@@ -433,6 +451,7 @@ export function GPTChatPage() {
                 'Others',
               ]}
               allowedModels={user?.allowed_models}
+              showModel={isFree ? isFreeTextModel : undefined}
               selectedModel={chatModel}
               active={!isDrawActive}
               onModelChange={handleChatModelChange}
@@ -440,17 +459,19 @@ export function GPTChatPage() {
               compact
               tone="ghost"
             />
-            <ModelSelector
-              label="Draw"
-              categories={['Image']}
-              allowedModels={user?.allowed_models}
-              selectedModel={drawModel}
-              active={isDrawActive}
-              onModelChange={handleDrawModelChange}
-              className="h-9 shrink-0 min-w-[3.9rem] rounded-xl bg-background/70 px-2.5 shadow-sm shadow-primary/5 sm:min-w-[4.2rem]"
-              compact
-              tone="ghost"
-            />
+            {canUsePaidInference && (
+              <ModelSelector
+                label="Draw"
+                categories={['Image']}
+                allowedModels={user?.allowed_models}
+                selectedModel={drawModel}
+                active={isDrawActive}
+                onModelChange={handleDrawModelChange}
+                className="h-9 shrink-0 min-w-[3.9rem] rounded-xl bg-background/70 px-2.5 shadow-sm shadow-primary/5 sm:min-w-[4.2rem]"
+                compact
+                tone="ghost"
+              />
+            )}
             <TooltipWrapper content="Pay / Top up">
               <Button
                 variant="ghost"
@@ -508,7 +529,8 @@ export function GPTChatPage() {
               ? userMessageByChatId.get(floatingHeaderState.chatId)
               : undefined
           }
-          apiToken={config.api_token}
+          apiToken={canUsePaidInference ? config.api_token : undefined}
+          apiBase={config.api_base}
           messageIndex={floatingHeaderState.index}
           onSelect={handleMessageSelect}
           isStreaming={
@@ -533,6 +555,39 @@ export function GPTChatPage() {
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
             </div>
           )}
+
+          {inferenceBlocked &&
+            !config.api_token_reset_required &&
+            !configLoading && (
+              <div
+                role="alert"
+                className="mx-4 mt-2 rounded-md bg-destructive/10 p-3 text-sm"
+              >
+                {invalidInferenceMessage}
+                <button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() => {
+                    setConfigFocus('api-key')
+                    setConfigOpen(true)
+                  }}
+                >
+                  Open Settings
+                </button>
+                <button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() => {
+                    void updateConfig({
+                      api_token: 'DEFAULT_PROXY_TOKEN',
+                      api_token_reset_required: false,
+                    })
+                  }}
+                >
+                  Choose free tier
+                </button>
+              </div>
+            )}
 
           {config.api_token_reset_required && !configLoading && (
             <ApiKeyResetBanner
@@ -597,9 +652,7 @@ export function GPTChatPage() {
                         onInsert={() =>
                           handleOpenInsert(displayedStartIndex + idx)
                         }
-                        disabled={
-                          chatLoading || !config.api_token || voiceLocked
-                        }
+                        disabled={chatLoading || voiceLocked}
                       />
                     )}
                     <ChatMessage
@@ -613,7 +666,10 @@ export function GPTChatPage() {
                       isSelected={idx === selectedMessageIndex}
                       onSelect={handleMessageSelect}
                       messageIndex={idx}
-                      apiToken={config.api_token}
+                      apiToken={
+                        canUsePaidInference ? config.api_token : undefined
+                      }
+                      apiBase={config.api_base}
                       isStreaming={
                         chatLoading &&
                         msg.role === 'assistant' &&
@@ -662,7 +718,7 @@ export function GPTChatPage() {
             onSend={handleSend}
             onStop={stopGeneration}
             isLoading={chatLoading}
-            disabled={!config.api_token}
+            disabled={inferenceBlocked}
             config={config}
             sessionId={sessionId}
             onVoiceMessage={upsertVoiceMessage}
@@ -733,9 +789,10 @@ export function GPTChatPage() {
       {editingMessage && (
         <Suspense fallback={null}>
           <EditMessageModal
+            allowAttachments={canUsePaidInference}
             content={editingMessage.content}
             attachments={editingMessage.attachments}
-            apiToken={config.api_token}
+            apiToken={canUsePaidInference ? config.api_token : ''}
             onClose={cancelEdit}
             onConfirm={handleConfirmEdit}
           />
@@ -745,8 +802,9 @@ export function GPTChatPage() {
       {insertingAt !== null && (
         <Suspense fallback={null}>
           <EditMessageModal
+            allowAttachments={canUsePaidInference}
             content=""
-            apiToken={config.api_token}
+            apiToken={canUsePaidInference ? config.api_token : ''}
             title="Insert into conversation"
             submitLabel="Send from here"
             placeholder="Ask something from this point..."
@@ -762,7 +820,7 @@ export function GPTChatPage() {
           text={activeSelectionData.text}
           position={activeSelectionData.position}
           onCopy={handleSelectionCopy}
-          onTTS={handleSelectionTTS}
+          onTTS={canUsePaidInference ? handleSelectionTTS : undefined}
           onQuote={
             activeSelectionData.source === 'message' ? handleQuote : undefined
           }

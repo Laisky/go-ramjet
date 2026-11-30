@@ -46,12 +46,12 @@ describe('chat transport after research retirement', () => {
         },
       },
     }
-    await sendChatRequest(request, 'test-token', 'https://example.com/v1')
+    await sendChatRequest(request, 'test-token')
     expect(fetchMock).toHaveBeenCalledOnce()
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toMatch(/\/api$/)
     expect(JSON.parse(options.body)).toEqual({ ...request, stream: false })
-    expect(options.headers['X-Laisky-Api-Base']).toBe('https://example.com/v1')
+    expect(options.headers['X-Laisky-Api-Base']).toBeUndefined()
   })
 
   it('keeps provider research models on ordinary streaming transport', async () => {
@@ -89,7 +89,7 @@ describe('chat transport after research retirement', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     await generateImage(
-      { model: 'black-forest-labs/flux-dev', prompt: 'A tree' },
+      { model: 'gpt-image-2.6-flare', prompt: 'A tree' },
       'test-token',
     )
     await uploadFiles(

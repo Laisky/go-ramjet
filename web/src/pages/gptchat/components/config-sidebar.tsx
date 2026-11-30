@@ -16,6 +16,12 @@ import { ModelSelector } from './model-selector'
 import { PromptShortcutManager } from './prompt-shortcut-manager'
 import { SessionManager } from './session-manager'
 
+import {
+  inferenceMode,
+  isFreeInference,
+  isFreeTextModel,
+  nativeInferenceConfig,
+} from '../utils/inference-mode'
 import { useUser } from '../hooks/use-user'
 import type { PromptShortcut, SessionConfig } from '../types'
 import type { ConfigUpdateHandler } from '../utils/credential-policy'
@@ -85,7 +91,10 @@ export function ConfigSidebar({
   onPurgeAllSessions,
   onExportSession,
 }: ConfigSidebarProps) {
-  const { user } = useUser(config.api_token)
+  const { user } = useUser(
+    inferenceMode(config) === 'invalid' ? '' : config.api_token,
+  )
+  const isFree = isFreeInference(config)
 
   /**
    * applyChange stores updates in the background, for controls that apply
@@ -210,8 +219,11 @@ export function ConfigSidebar({
                     'Others',
                   ]}
                   allowedModels={user?.allowed_models}
+                  showModel={isFree ? isFreeTextModel : undefined}
                   selectedModel={
-                    config.selected_chat_model || config.selected_model
+                    isFree
+                      ? nativeInferenceConfig(config).selected_model
+                      : config.selected_chat_model || config.selected_model
                   }
                   active={
                     !config.selected_model ||
@@ -224,54 +236,60 @@ export function ConfigSidebar({
                     })
                   }
                 />
-                <ModelSelector
-                  label="Draw"
-                  categories={['Image']}
-                  allowedModels={user?.allowed_models}
-                  selectedModel={
-                    config.selected_draw_model || config.selected_model
-                  }
-                  active={config.selected_model === config.selected_draw_model}
-                  onModelChange={(model) =>
-                    applyChange({
-                      selected_model: model,
-                      selected_draw_model: model,
-                    })
-                  }
-                />
+                {inferenceMode(config) === 'byok' && (
+                  <ModelSelector
+                    label="Draw"
+                    categories={['Image']}
+                    allowedModels={user?.allowed_models}
+                    selectedModel={
+                      config.selected_draw_model || config.selected_model
+                    }
+                    active={
+                      config.selected_model === config.selected_draw_model
+                    }
+                    onModelChange={(model) =>
+                      applyChange({
+                        selected_model: model,
+                        selected_draw_model: model,
+                      })
+                    }
+                  />
+                )}
               </div>
             </div>
 
             {/* N Images */}
-            <div>
-              <label
-                htmlFor="cfg-n-images"
-                className="mb-1 flex items-center justify-between text-sm font-medium"
-              >
-                <span>N Images</span>
-                <span className="text-muted-foreground">
-                  {config.chat_switch.draw_n_images}
-                </span>
-              </label>
-              <input
-                id="cfg-n-images"
-                type="range"
-                min={1}
-                max={4}
-                step={1}
-                value={config.chat_switch.draw_n_images}
-                aria-valuetext={`${config.chat_switch.draw_n_images} images`}
-                onChange={(e) =>
-                  applyChange({
-                    chat_switch: {
-                      ...config.chat_switch,
-                      draw_n_images: parseInt(e.target.value, 10),
-                    },
-                  })
-                }
-                className="w-full"
-              />
-            </div>
+            {inferenceMode(config) === 'byok' && (
+              <div>
+                <label
+                  htmlFor="cfg-n-images"
+                  className="mb-1 flex items-center justify-between text-sm font-medium"
+                >
+                  <span>N Images</span>
+                  <span className="text-muted-foreground">
+                    {config.chat_switch.draw_n_images}
+                  </span>
+                </label>
+                <input
+                  id="cfg-n-images"
+                  type="range"
+                  min={1}
+                  max={4}
+                  step={1}
+                  value={config.chat_switch.draw_n_images}
+                  aria-valuetext={`${config.chat_switch.draw_n_images} images`}
+                  onChange={(e) =>
+                    applyChange({
+                      chat_switch: {
+                        ...config.chat_switch,
+                        draw_n_images: parseInt(e.target.value, 10),
+                      },
+                    })
+                  }
+                  className="w-full"
+                />
+              </div>
+            )}
 
             {/* Context Count */}
             <div>
@@ -429,31 +447,35 @@ export function ConfigSidebar({
             <div className="h-px bg-border" />
 
             {/* MCP Servers */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">
-                  Enable MCP Support
-                </label>
-                <Switch
-                  checked={config.chat_switch.enable_mcp}
-                  onCheckedChange={(checked) =>
-                    applyChange({
-                      chat_switch: {
-                        ...config.chat_switch,
-                        enable_mcp: checked,
-                      },
-                    })
-                  }
-                />
-              </div>
+            {inferenceMode(config) === 'byok' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">
+                    Enable MCP Support
+                  </label>
+                  <Switch
+                    checked={config.chat_switch.enable_mcp}
+                    onCheckedChange={(checked) =>
+                      applyChange({
+                        chat_switch: {
+                          ...config.chat_switch,
+                          enable_mcp: checked,
+                        },
+                      })
+                    }
+                  />
+                </div>
 
-              {config.chat_switch.enable_mcp && (
-                <McpServerManager
-                  servers={config.mcp_servers || []}
-                  onChange={(servers) => applyChange({ mcp_servers: servers })}
-                />
-              )}
-            </div>
+                {config.chat_switch.enable_mcp && (
+                  <McpServerManager
+                    servers={config.mcp_servers || []}
+                    onChange={(servers) =>
+                      applyChange({ mcp_servers: servers })
+                    }
+                  />
+                )}
+              </div>
+            )}
 
             <div className="h-px bg-border" />
 

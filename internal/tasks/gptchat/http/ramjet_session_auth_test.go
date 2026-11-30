@@ -25,7 +25,7 @@ func TestRamjetPrivateRoutePolicy(t *testing.T) {
 		{"GET", "/gptchat/ctx/list", true}, {"GET", "/gptchat/ctx/chat", true}, {"GET", "/gptchat/ctx/search", true},
 		{"POST", "/gptchat/ctx/build", true}, {"POST", "/gptchat/ctx/active", true}, {"POST", "/gptchat/ctx/share", true},
 		{"GET", "/gptchat/ctx/share", false}, {"POST", "/gptchat/query/chunks", false}, {"POST", "/gptchat/chunks", false},
-		{"POST", "/gptchat/image/dalle", false}, {"GET", "/gptchat/query/query", false}, {"GET", "/gptchat/query/search", false},
+		{"GET", "/gptchat/query/query", false}, {"GET", "/gptchat/query/search", false},
 		{"GET", "/gptchat/encrypted-files/legacy/file.pdf", false},
 	} {
 		t.Run(tc.method+tc.path, func(t *testing.T) {
@@ -36,7 +36,7 @@ func TestRamjetPrivateRoutePolicy(t *testing.T) {
 		})
 	}
 	for _, tc := range []struct{ method, path string }{
-		{"PUT", "/gptchat/files"}, {"GET", "/gptchat/ctx/build"}, {"DELETE", "/gptchat/ctx/share"},
+		{"POST", "/gptchat/image/dalle"}, {"PUT", "/gptchat/files"}, {"GET", "/gptchat/ctx/build"}, {"DELETE", "/gptchat/ctx/share"},
 		{"GET", "/gptchat/ctx/unknown"}, {"GET", "/gptchat/files/"}, {"GET", "/gptchat/%66iles"},
 		{"GET", "/gptchat/ctx/../files"}, {"GET", "/gptchat/encrypted-files/../private.store"},
 	} {
@@ -200,7 +200,7 @@ func TestOneAPIProxyDoesNotForwardAccountSession(t *testing.T) {
 	httpcli = &http.Client{Transport: byokAuditTransport(func(req *http.Request) (*http.Response, error) {
 		calls++
 		require.Equal(t, "oneapi.laisky.com", req.URL.Host)
-		require.Equal(t, key, req.Header.Get("Authorization"))
+		require.Equal(t, "Bearer "+key, req.Header.Get("Authorization"))
 		require.Empty(t, req.Header.Get(ramjetSessionHeader))
 		return byokAuditResponse(req, "{}"), nil
 	})}

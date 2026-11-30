@@ -211,6 +211,7 @@ export function validateCredentialUpdate(
       !sameSecret(token, current.api_token) && sameSecret(token, nextSyncKey)
     if (copiesSyncKey || isApiTokenClobberedBySyncKey(token, nextSyncKey)) {
       delete accepted.api_token
+      delete accepted.api_base
       rejections.push({ field: 'api_token', reason: 'api-token-is-sync-key' })
     } else if (
       current.api_token_reset_required === true &&
@@ -353,9 +354,10 @@ export function repairStoredApiToken(
   syncKeys: ReadonlyArray<string | null | undefined>,
   options?: { previous?: Partial<SessionConfig> | null },
 ): { config: SessionConfig; outcome: ApiTokenRepairOutcome } {
+  const knownSyncKeys = [...syncKeys, config.sync_key]
   const clobbered = (token?: string | null) =>
     isGeneratedSyncKey(token) ||
-    syncKeys.some((key) => isApiTokenClobberedBySyncKey(token, key))
+    knownSyncKeys.some((key) => isApiTokenClobberedBySyncKey(token, key))
 
   if (!clobbered(config.api_token)) {
     return { config, outcome: 'healthy' }

@@ -46,10 +46,8 @@ func responseCacheAllowed(req *FrontendReq) bool {
 // own API key as AGENTS.md requires, and the upstream API base. The raw key is used
 // rather than user.Token because every free-tier caller resolves to a copy of the
 // shared free-tier user, while an MCP server without its own key is called with
-// the caller's raw key, so an answer may carry that caller's private data. A BYOK
-// caller also chooses its upstream through X-Laisky-Api-Base and so may author the
-// cached answer. An answer is therefore only served to the key and upstream that
-// produced it. The API key enters the key only through an HMAC-SHA256 keyed with
+// the caller's raw key, so an answer may carry that caller's private data.
+// An answer is only served to the key and upstream that produced it. The API key enters the key only through an HMAC-SHA256 keyed with
 // responseCacheKeySecret, so the key cannot be recomputed outside this process.
 //
 // It returns an error when apiKey is empty or req cannot be encoded.

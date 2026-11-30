@@ -8,7 +8,7 @@ import { useCallback, useEffect } from 'react'
 import {
   ChatModels,
   getFirstAllowedModel,
-  ImageModelFluxDev,
+  ImageModelGptImage26Flare,
   ImageModels,
   isImageModel,
   isModelAllowed,
@@ -44,7 +44,7 @@ function pickAllowedModelUpdates(
   allowedModels: string[],
 ): Partial<SessionConfig> {
   const chatModel = config.selected_chat_model || config.selected_model
-  const drawModel = config.selected_draw_model || ImageModelFluxDev
+  const drawModel = config.selected_draw_model || ImageModelGptImage26Flare
   const nextChatModel = isModelAllowed(chatModel, allowedModels)
     ? chatModel
     : getFirstAllowedModel(ChatModels, allowedModels)
@@ -156,10 +156,13 @@ export function useConfigHandlers({
   )
 
   const handleReset = useCallback(async () => {
-    // Reset every setting except the browser-wide sync key.
-    const { sync_key: _syncKey, ...rest } = DefaultSessionConfig // eslint-disable-line @typescript-eslint/no-unused-vars
+    // Reset presentation, not any authentication or quarantine state.
+    const settings: Partial<SessionConfig> = { ...DefaultSessionConfig }
+    delete settings.sync_key
+    delete settings.api_token
+    delete settings.api_base
     try {
-      await updateConfig(rest)
+      await updateConfig(settings)
     } catch (error) {
       console.error(`[GPTChat] resetting settings failed: ${String(error)}`)
     }

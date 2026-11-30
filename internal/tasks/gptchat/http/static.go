@@ -171,7 +171,7 @@ func Chat(ctx *gin.Context) {
 
 	injectData := map[string]any{
 		"openai": map[string]any{
-			"direct": iconfig.Config.API,
+			"direct": iconfig.DefaultOneAPIBase,
 			"proxy":  "/api",
 		},
 		"static_libs": map[string]any{

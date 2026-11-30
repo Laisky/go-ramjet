@@ -162,34 +162,30 @@ describe('Ramjet dataset BYOK forwarding', () => {
         'synthetic-provider-key',
         'sk-synthetic-key',
         'laisky-synthetic-key',
-      ])(
-        'forwards valid key %s and the selected endpoint unchanged',
-        async (token) => {
-          const base = 'http://100.64.0.10:8080/provider'
-          await invoke(token, base)
+      ])('forwards valid key %s without a provider override', async (token) => {
+        const base = 'http://100.64.0.10:8080/provider'
+        await invoke(token, base)
 
-          if (requiresByok) expect(getSHA1).toHaveBeenCalledWith(token)
-          else expect(getSHA1).not.toHaveBeenCalled()
-          expect(fetch).toHaveBeenCalledExactlyOnceWith(
-            `/gptchat${endpoint}`,
-            expect.objectContaining({
-              method,
-              redirect: 'error',
-              mode: 'same-origin',
-              headers: expect.objectContaining({
-                ...(requiresByok
-                  ? {
-                      Authorization: 'Bearer ' + token,
-                      'X-Laisky-User-Id': 'synthetic-user-id',
-                      'X-Laisky-Api-Base': base,
-                    }
-                  : {}),
-                'X-Laisky-SSO-Token': 'Bearer synthetic-original-session',
-              }),
+        if (requiresByok) expect(getSHA1).toHaveBeenCalledWith(token)
+        else expect(getSHA1).not.toHaveBeenCalled()
+        expect(fetch).toHaveBeenCalledExactlyOnceWith(
+          `/gptchat${endpoint}`,
+          expect.objectContaining({
+            method,
+            redirect: 'error',
+            mode: 'same-origin',
+            headers: expect.objectContaining({
+              ...(requiresByok
+                ? {
+                    Authorization: 'Bearer ' + token,
+                    'X-Laisky-User-Id': 'synthetic-user-id',
+                  }
+                : {}),
+              'X-Laisky-SSO-Token': 'Bearer synthetic-original-session',
             }),
-          )
-        },
-      )
+          }),
+        )
+      })
 
       it('rejects a missing separate SSO session before any fetch', async () => {
         await expect(

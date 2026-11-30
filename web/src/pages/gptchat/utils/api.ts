@@ -55,11 +55,11 @@ async function request<T>(
 
 /**
  * buildRamjetHeaders validates a supplied BYOK key and returns its authorization,
- * legacy identity, separate original SSO session, and unchanged provider endpoint.
+ * legacy identity and separate original SSO session.
  */
 async function buildRamjetHeaders(
   apiToken: string,
-  apiBase?: string,
+  _legacyApiBase?: string,
   sessionToken?: string,
 ): Promise<Record<string, string>> {
   if (
@@ -76,9 +76,6 @@ async function buildRamjetHeaders(
     ...ownershipSessionHeader(sessionToken),
     Authorization: `Bearer ${apiToken}`,
     'X-Laisky-User-Id': await getSHA1(apiToken),
-  }
-  if (apiBase) {
-    headers['X-Laisky-Api-Base'] = apiBase
   }
   return headers
 }
@@ -163,7 +160,7 @@ export const api = {
     datasetName: string,
     dataKey: string,
     apiToken: string,
-    apiBase?: string,
+    _legacyApiBase?: string,
     sessionToken?: string,
     signal?: AbortSignal,
   ): Promise<void> {
@@ -172,7 +169,7 @@ export const api = {
     form.append('file_key', datasetName)
     form.append('data_key', dataKey)
 
-    const headers = await buildRamjetHeaders(apiToken, apiBase, sessionToken)
+    const headers = await buildRamjetHeaders(apiToken, undefined, sessionToken)
 
     const resp = await fetch(`${resolveApiBase()}/ramjet/gptchat/files`, {
       method: 'POST',
@@ -290,12 +287,12 @@ export const api = {
     dataKey: string,
     chatbotName: string,
     apiToken: string,
-    apiBase?: string,
+    _legacyApiBase?: string,
     sessionToken?: string,
     signal?: AbortSignal,
   ): Promise<void> {
     const headers: Record<string, string> = {
-      ...(await buildRamjetHeaders(apiToken, apiBase, sessionToken)),
+      ...(await buildRamjetHeaders(apiToken, undefined, sessionToken)),
       'Content-Type': 'application/json',
     }
 

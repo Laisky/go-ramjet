@@ -145,8 +145,9 @@ func TestUserConfigCarriesServerVoiceSettings(t *testing.T) {
 	require.NoError(t, SetupConfig())
 
 	user := &UserConfig{
-		UserName:      "someone",
-		Token:         "tok",
+		UserName:    "someone",
+		Token:       "tok",
+		OpenaiToken: "fixture-key", APIBase: DefaultOneAPIBase,
 		AllowedModels: []string{"*"},
 		Voice:         VoiceConfig{Plugin: "stale", RealtimeModel: "stale-model"},
 	}
@@ -172,11 +173,11 @@ func TestUserConfigDefaultUserNameIsFrozen(t *testing.T) {
 	setConfig(t, "openai.voice.realtime_model", "")
 	require.NoError(t, SetupConfig())
 
-	derived := &UserConfig{Token: "synthetic-user-token", AllowedModels: []string{"*"}}
+	derived := &UserConfig{Token: "synthetic-user-token", OpenaiToken: "fixture-key", APIBase: DefaultOneAPIBase, AllowedModels: []string{"*"}}
 	require.NoError(t, derived.Valid())
 	require.Equal(t, "a18124dce2d892dc", derived.UserName)
 
-	explicit := &UserConfig{UserName: "alice", Token: "synthetic-user-token", AllowedModels: []string{"*"}}
+	explicit := &UserConfig{UserName: "alice", Token: "synthetic-user-token", OpenaiToken: "fixture-key", APIBase: DefaultOneAPIBase, AllowedModels: []string{"*"}}
 	require.NoError(t, explicit.Valid())
 	require.Equal(t, "alice", explicit.UserName, "an explicit user_name must win")
 }
@@ -193,4 +194,23 @@ func TestSetupConfigWebFetchQueryForwarding(t *testing.T) {
 		require.NoError(t, SetupConfig())
 		require.Equal(t, enabled, Config.WebFetch.AllowQueryForwarding)
 	}
+}
+
+// TestLegacyFreeTierShape uses the established deployment fields without a
+// per-user key or a new inference endpoint setting.
+func TestLegacyFreeTierShape(t *testing.T) {
+	baseVoiceConfig(t)
+	setConfig(t, "openai.token", "fixture-shared-key")
+	setConfig(t, "openai.api", "https://legacy.invalid")
+	setConfig(t, "openai.one_api_base", "https://obsolete.invalid")
+	setConfig(t, "openai.user_tokens", []map[string]any{
+		{"token": FreetierUserToken, "api_base": "https://legacy.invalid", "allowed_models": []string{"gpt-4o-mini"}},
+	})
+	require.NoError(t, SetupConfig())
+	require.Equal(t, "fixture-shared-key", Config.Token)
+	require.Equal(t, DefaultOneAPIBase, Config.ManagedAPIBase())
+	p1, err := Config.FreeTierPolicy()
+	require.NoError(t, err)
+	require.Equal(t, []string{"gpt-4o-mini"}, p1.AllowedModels)
+	require.Empty(t, p1.OpenaiToken)
 }

@@ -35,7 +35,7 @@ describe('ApiKeyResetAlert', () => {
       name: 'Your API key needs to be re-entered',
     })
     expect(alert).toHaveTextContent('Settings → API Key')
-    expect(alert).toHaveTextContent('switched to the free tier')
+    expect(alert).toHaveTextContent('Model requests are blocked')
     expect(screen.getByRole('link', { name: 'API key guide' })).toHaveAttribute(
       'href',
       'https://wiki.laisky.com/projects/gpt/pay/#page_gpt_pay',
@@ -53,7 +53,7 @@ describe('ApiKeyResetAlert', () => {
     await user.click(screen.getByRole('button', { name: 'Re-enter API key' }))
     expect(onResetApiKey).toHaveBeenCalledTimes(1)
 
-    await user.click(screen.getByRole('button', { name: 'Keep free tier' }))
+    await user.click(screen.getByRole('button', { name: 'Choose free tier' }))
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 

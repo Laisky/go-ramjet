@@ -4,7 +4,7 @@ GPTChat keeps two secrets in the browser (IndexedDB). They have different roles,
 
 | Secret | Scope | Who sees it | What it unlocks |
 |---|---|---|---|
-| API key (`api_token`) | per session | the API endpoint (`api_base`), with every request | the account billed for requests |
+| API key (`api_token`) | per session | One API, for caller-funded inference | the account billed for requests |
 | Sync key (`sync_key`) | per browser | the Ramjet backend (`X-LAISKY-SYNC-KEY`) | the cloud backup: where it is stored and how it is encrypted. The backup holds every session config (API keys included) and the chat history. |
 
 The browser-wide sync key (`config_sync_key`) is authoritative. Each session config also carries a copy in `sync_key` for older clients. Loading a session and exporting a backup both rebind that copy to the browser-wide key, and a sync key change rewrites the copy in every stored session.
@@ -14,18 +14,18 @@ The browser-wide sync key (`config_sync_key`) is authoritative. Each session con
 All decisions live in [`credential-policy.ts`](../../web/src/pages/gptchat/utils/credential-policy.ts). Components, `useConfig`, URL overrides and cloud import/export call it; none of them decides on its own.
 
 1. **No write may make the API key and the sync key equal**, whatever their shape. Otherwise, whoever holds the API key (its provider included) could download and decrypt the backup. A pair stored before this rule was enforced is kept as is, so its backup stays reachable. The Data Sync section flags it and offers **Rotate sync key**.
-2. **A stored API key that is, or may be, a sync key is never used.** That covers a generated sync-key shape (current or older) and a value without an API-key prefix that equals the sync key. Such a key is replaced by a free-tier token, and the session sets `api_token_reset_required`.
+2. **A stored API key that is, or may be, a sync key is never used.** That covers a generated sync-key shape (current or older) and a value without an API-key prefix that equals the sync key. The session sets `api_token_reset_required` and blocks inference until the user deliberately replaces the key or chooses free tier.
    - A generated sync-key shape is never an API key, so it is discarded.
    - A value without an API-key prefix that equals the sync key is ambiguous: a password manager may have written it there, or the user may have chosen one value for both. It is set aside in `api_token_before_reset`. Nothing sends it, and it is never discarded silently. The reset alert asks the user to decide:
      - **It is my API key** restores it. If the value is still the sync key, the sync key is rotated first, so the restore cannot recreate the pair.
      - **Re-enter API key** opens the API key editor.
-     - **Keep free tier** keeps the free-tier token.
+     - **Choose free tier** explicitly switches the session to free-tier text inference.
 
      Any choice ends the reset and clears `api_token_before_reset`.
 3. **A key never moves between sessions without evidence.** Sharing an endpoint is not evidence, because one endpoint serves many accounts. Two kinds of evidence count:
    - the user picks the key from the reset alert;
    - it is the same session's own earlier value. For example, a cloud download carrying a clobbered copy keeps the local key of that session.
-4. **A link never silently changes the endpoint or the key of a stored session.** For a `sk-`/`laisky-` key, the server sends the key as the upstream `Authorization` to whatever `X-Laisky-Api-Base` the client names, together with the session's recent history (`n_contexts`), and realtime audio connects to `api_base` directly. The key's account also sees every request made with it. So for a session that already has a stored config, a link that would move it to another endpoint, or set a user-supplied key other than the stored one, is not applied, whatever key the session holds. This covers a session holding the user's own `byok` or `custom` key, a free-tier session, and a session awaiting a reset, whose set-aside key counts as held. Otherwise a link carrying its own key and endpoint could switch a stored free-tier session and receive its history with the next message. The chat page asks instead (**Keep my current settings** / **Apply link settings**), and only an explicit apply stores the change, endpoint and key in one write. A link key that is not user-supplied (empty, free tier, a sync key) or shorter than 15 characters (the server's minimum for `sk-`/`laisky-` keys) is dropped, never offered. A link that names the stored endpoint in another spelling (such as `https://API.openai.com:443/`) keeps the stored text, because chat, media and realtime routing treat exactly `https://api.openai.com` as the server default. The stored key is repaired before link values are considered, so a key the repair sets aside already counts as held. The prompt is dropped when its session is deleted, all sessions are purged, or a backup is imported. Only a first visit (nothing stored for the session yet) takes the link's values directly.
+4. **A link never silently replaces the key of a stored session.** The account owning that key sees inference billed to it. The chat page asks **Keep my current settings** / **Apply link settings** before saving a different valid One API key on a stored session. A session awaiting a reset still holds its set-aside key. Legacy link or storage values for `api_base` do not choose a destination or forward an override. The only model destination is One API; a sync token is never accepted for inference.
 
 ## Where the invariants are enforced
 
@@ -36,8 +36,8 @@ All decisions live in [`credential-policy.ts`](../../web/src/pages/gptchat/utils
 | Load and session switch (`hydrateSessionConfig`) | Repairs the session being loaded, and writes back a stale `sync_key` copy. |
 | Startup (`repairStoredSessionCredentials`) | Repairs every inactive session, so none is exported or uploaded while clobbered. |
 | Cloud import (`importAllData`) | Repairs incoming configs, preferring the same session's local key. Never adopts the backup's sync key: the device keeps the key it downloaded with, and incoming configs are bound to it. |
-| Cloud export (`exportAllData`) | Exports a free-tier token in place of a clobbered one, so devices not yet updated are protected. Binds every exported config to the browser-wide sync key. Device-local keys (`config_pending_backup_deletions`) are never exported. |
-| URL overrides | Only an explicit allowlist can be set from a link: the scalar fields of `DefaultSessionConfig` and of its `chat_switch`. Values are coerced to the default's type. `__proto__`, `prototype` and `constructor` are rejected anywhere in a path. `api_key` goes through the policy. An `api_base` or `api_key` change on a stored session waits for confirmation (invariant 4). An `api_base` the server would reject or read differently is dropped: it must be printable ASCII, `http(s)://` plus a plain host in canonical form (so `0x7f.1` or `127.1`, which the browser reads as IPv4 and Go as a host name, is refused), with no user info, `?`, `#`, backslash, percent-encoding in the host, or whitespace. Every consumed parameter is stripped from the address bar, even when its value matches what is stored. `sync_key`, `mcp_servers`, `api_token_reset_required` and `updated_at` can never be set from a link, and are stripped from the address bar. |
+| Cloud export (`exportAllData`) | Exports a quarantined placeholder plus the blocked-state flag instead of a clobbered token. Binds every exported config to the browser-wide sync key. Device-local keys (`config_pending_backup_deletions`) are never exported. |
+| URL overrides | Allow only recognized scalar session settings; reject prototype paths. Validate `api_key` through credential policy and confirm it before replacing the key of a stored session. Strip consumed parameters and obsolete provider overrides from the address bar; links cannot set sync keys, MCP credentials, reset flags, or timestamps. |
 
 ## Secret fields are write-only
 

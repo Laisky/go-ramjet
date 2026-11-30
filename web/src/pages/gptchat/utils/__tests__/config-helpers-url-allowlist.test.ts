@@ -215,7 +215,7 @@ describe('applyUrlOverridesToConfig allowlist', () => {
       expect(config.temperature).toBe(0.5)
       expect(config.n_contexts).toBe(31)
       expect(config.max_tokens).toBe(128)
-      expect(config.api_base).toBe('https://example.test')
+      expect(config.api_base).toBe(DefaultSessionConfig.api_base)
       expect(config.system_prompt).toBe('Be brief')
       expect(config.session_name).toBe('Shared')
       expect(config.token_type).toBe('direct')
@@ -290,12 +290,12 @@ describe('applyUrlOverridesToConfig allowlist', () => {
       'https://provider-b.example.:8443',
       'HTTPS://Provider-B.Example/V1/',
       'https://provider-b.example/',
-    ])('accepts the API base %s', (value) => {
+    ])('ignores the obsolete API base %s', (value) => {
       const { config, mutated } = applyWithSearch(
         `?api_base=${encodeURIComponent(value)}`,
       )
-      expect(config.api_base).toBe(value)
-      expect(mutated).toBe(true)
+      expect(config.api_base).toBe(DefaultSessionConfig.api_base)
+      expect(mutated).toBe(false)
       expect(window.location.search).toBe('')
     })
 
