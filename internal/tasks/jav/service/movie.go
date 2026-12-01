@@ -10,7 +10,6 @@ import (
 
 	"github.com/Laisky/errors/v2"
 	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
 	"github.com/Laisky/zap"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -18,9 +17,10 @@ import (
 
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/dto"
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/model"
+	"github.com/Laisky/go-ramjet/library/searchbudget"
 )
 
-var getMovieInfoCache = gutils.NewExpCache[(*dto.MovieResponse)](context.Background(), time.Hour)
+var getMovieInfoCache = searchbudget.NewCache[*dto.MovieResponse]("jav_movie", 2048, 16<<20, time.Hour)
 
 // GetMovieInfo is a service to get movie info
 func GetMovieInfo(ctx context.Context, movieID primitive.ObjectID) (*dto.MovieResponse, error) {
@@ -95,7 +95,7 @@ func GetMovieInfo(ctx context.Context, movieID primitive.ObjectID) (*dto.MovieRe
 	}
 
 	// update cache
-	getMovieInfoCache.Store(movieID.Hex(), resp)
+	getMovieInfoCache.StoreCopy(movieID.Hex(), resp, resp.CacheWeight(), (*dto.MovieResponse).Clone)
 
 	return resp, nil
 }

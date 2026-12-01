@@ -2,14 +2,12 @@
 package http
 
 import (
-	"context"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/Laisky/errors/v2"
 	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
 	gset "github.com/deckarep/golang-set/v3"
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
@@ -20,10 +18,35 @@ import (
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/model"
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/service"
 	"github.com/Laisky/go-ramjet/library/db/mongosearch"
+	"github.com/Laisky/go-ramjet/library/searchbudget"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
-var searchCache = gutils.NewExpCache[[]*dto.MovieResponse](context.Background(), time.Hour)
+var searchCache = newSearchCache()
+var searchGate = searchbudget.NewGate("jav_search", 4)
+
+func newSearchCache() *searchbudget.Cache[[]*dto.MovieResponse] {
+	return searchbudget.NewCache[[]*dto.MovieResponse]("jav_search", 256, 16<<20, time.Hour)
+}
+
+func movieResultsWeight(movies []*dto.MovieResponse) int {
+	weight := len(movies) * 8 // one pointer per item on a 64-bit build
+	for _, movie := range movies {
+		weight += movie.CacheWeight()
+	}
+	return weight
+}
+
+func cloneMovieResults(movies []*dto.MovieResponse) []*dto.MovieResponse {
+	if movies == nil {
+		return nil
+	}
+	result := make([]*dto.MovieResponse, len(movies))
+	for i, movie := range movies {
+		result[i] = movie.Clone()
+	}
+	return result
+}
 
 // maxSearchQueryBytes bounds the `q` parameter. Search is a substring match,
 // so a query longer than every stored word can never match anything; the bound
@@ -62,6 +85,16 @@ func Search(ctx *gin.Context) {
 	// search cache
 	if res, ok := searchCache.Load(query); ok {
 		ctx.JSON(200, res)
+		return
+	}
+
+	if !searchGate.Try() {
+		searchbudget.RejectHTTP(ctx, "err")
+		return
+	}
+	defer searchGate.Release()
+	if res, ok := searchCache.Load(query); ok {
+		ctx.JSON(http.StatusOK, res)
 		return
 	}
 
@@ -116,7 +149,7 @@ func Search(ctx *gin.Context) {
 	}
 
 	// update cache
-	searchCache.Store(query, movies)
+	searchCache.StoreCopy(query, movies, movieResultsWeight(movies), cloneMovieResults)
 
 	ctx.JSON(http.StatusOK, movies)
 }

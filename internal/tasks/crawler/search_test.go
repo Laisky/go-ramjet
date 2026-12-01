@@ -6,9 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
-	"time"
 
-	gutils "github.com/Laisky/go-utils/v6"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
@@ -25,7 +23,7 @@ import (
 //   - mt: mtest sub-test bound to a mock deployment.
 //
 // Returns:
-//   - *Service: service under test, with a cache scoped to mt.
+//   - *Service: service under test, with an independent cache.
 func newMockService(mt *mtest.T) *Service {
 	mt.Helper()
 
@@ -35,7 +33,7 @@ func newMockService(mt *mtest.T) *Service {
 			dbName:       "bbt",
 			docusColName: "docus",
 		}},
-		searchCache: gutils.NewExpCache[[]SearchResult](mt.Context(), time.Minute),
+		searchCache: newSearchCache(),
 	}
 }
 
@@ -164,4 +162,37 @@ func TestSearchHandlerKeepsUniqueTitleAndBodyMatches(t *testing.T) {
 			{Title: "Practical notes", URL: "https://example.test/body", Context: "Try <mark>concurrency</mark> today"},
 		}, got)
 	})
+}
+
+func TestSearchCachedResponseSurvivesOverload(t *testing.T) {
+	svc := &Service{searchCache: newSearchCache()}
+	cacheSearchResults(svc.searchCache, "hot", []SearchResult{{Title: "cached"}})
+	acquired := 0
+	for searchGate.Try() {
+		acquired++
+	}
+	t.Cleanup(func() {
+		for range acquired {
+			searchGate.Release()
+		}
+	})
+	require.Positive(t, acquired)
+
+	for _, tc := range []struct {
+		q          string
+		status     int
+		retryAfter string
+		body       string
+	}{
+		{"hot", http.StatusOK, "", "cached"},
+		{"cold", http.StatusServiceUnavailable, "1", "search capacity exhausted"},
+	} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/crawler/search?q="+tc.q, nil)
+		searchHandler(svc)(c)
+		require.Equal(t, tc.status, w.Code)
+		require.Equal(t, tc.retryAfter, w.Header().Get("Retry-After"))
+		require.Contains(t, w.Body.String(), tc.body)
+	}
 }
