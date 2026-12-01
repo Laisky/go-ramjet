@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/Laisky/errors/v2"
@@ -13,6 +14,7 @@ import (
 	mapset "github.com/deckarep/golang-set/v3"
 
 	"github.com/Laisky/go-ramjet/library/log"
+	"github.com/Laisky/go-ramjet/library/searchbudget"
 )
 
 var httpCli *http.Client
@@ -27,7 +29,7 @@ func init() {
 
 type Service struct {
 	dao         *Dao
-	searchCache gutils.ExpCacheInterface[[]SearchResult]
+	searchCache *searchbudget.Cache[[]SearchResult]
 }
 
 func NewService(ctx context.Context, addr, dbName, user, pwd, docusColName string) (*Service, error) {
@@ -38,7 +40,7 @@ func NewService(ctx context.Context, addr, dbName, user, pwd, docusColName strin
 
 	return &Service{
 		dao:         dao,
-		searchCache: gutils.NewExpCache[[]SearchResult](ctx, time.Minute),
+		searchCache: newSearchCache(),
 	}, nil
 }
 
@@ -46,7 +48,42 @@ func NewService(ctx context.Context, addr, dbName, user, pwd, docusColName strin
 // 	return s.dao.RemoveLegacy(time.Now().Add(10 * time.Minute))
 // }
 
+var searchGate = searchbudget.NewGate("crawler", 8)
+
+func newSearchCache() *searchbudget.Cache[[]SearchResult] {
+	return searchbudget.NewCache[[]SearchResult]("crawler", 256, 8<<20, time.Minute)
+}
+
+func cacheSearchResults(cache *searchbudget.Cache[[]SearchResult], key string, results []SearchResult) {
+	weight := len(results) * 80 // four string headers and ObjectID on a 64-bit build
+	for _, result := range results {
+		weight += len(result.Context) + len(result.Title) + len(result.URL) + len(result.Text)
+	}
+	cache.StoreCopy(key, results, weight, func(results []SearchResult) []SearchResult {
+		if results == nil {
+			return nil
+		}
+		copied := make([]SearchResult, len(results))
+		for i, result := range results {
+			result.Context = strings.Clone(result.Context)
+			result.Title = strings.Clone(result.Title)
+			result.URL = strings.Clone(result.URL)
+			result.Text = strings.Clone(result.Text)
+			copied[i] = result
+		}
+		return copied
+	})
+}
+
 func (s *Service) Search(ctx context.Context, text string) (rets []SearchResult, err error) {
+	if data, ok := s.searchCache.Load(text); ok {
+		return data, nil
+	}
+
+	if !searchGate.Try() {
+		return nil, searchbudget.ErrBusy
+	}
+	defer searchGate.Release()
 	if data, ok := s.searchCache.Load(text); ok {
 		return data, nil
 	}
@@ -56,7 +93,7 @@ func (s *Service) Search(ctx context.Context, text string) (rets []SearchResult,
 		return nil, errors.Wrapf(err, "search %s", text)
 	}
 
-	s.searchCache.Store(text, rets)
+	cacheSearchResults(s.searchCache, text, rets)
 	return rets, nil
 }
 

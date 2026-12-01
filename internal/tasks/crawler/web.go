@@ -1,6 +1,7 @@
 package crawler
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/library/db/mongosearch"
+	"github.com/Laisky/go-ramjet/library/searchbudget"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
@@ -49,6 +51,10 @@ func searchHandler(svc *Service) gin.HandlerFunc {
 		}
 
 		rets, err := svc.Search(gmw.Ctx(ctx), q)
+		if errors.Is(err, searchbudget.ErrBusy) {
+			searchbudget.RejectHTTP(ctx, "error")
+			return
+		}
 		if err != nil {
 			gmw.GetLogger(ctx).Error("crawler search failed", zap.Error(err))
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})

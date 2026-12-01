@@ -7,21 +7,18 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
-	gutils "github.com/Laisky/go-utils/v6"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo/integration/mtest"
 
-	"github.com/Laisky/go-ramjet/internal/tasks/jav/dto"
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/model"
 	"github.com/Laisky/go-ramjet/library/db/mongotest"
 )
 
-// useTestSearchCache swaps the package search cache for one whose cleanup
-// goroutine stops when t ends, and restores the original afterwards.
+// useTestSearchCache swaps the package search cache for an independent
+// cache, and restores the original afterwards.
 //
 // Parameters:
 //   - t: test handle that owns the cache lifetime.
@@ -29,7 +26,7 @@ func useTestSearchCache(t *testing.T) {
 	t.Helper()
 
 	orig := searchCache
-	searchCache = gutils.NewExpCache[[]*dto.MovieResponse](t.Context(), time.Hour)
+	searchCache = newSearchCache()
 	t.Cleanup(func() { searchCache = orig })
 }
 
@@ -262,4 +259,37 @@ func TestSearchRejectsQueriesMongoDBRefuses(t *testing.T) {
 		require.True(mt, ok)
 		require.Equal(mt, q, pattern)
 	})
+}
+
+func TestSearchCachedResponseSurvivesOverload(t *testing.T) {
+	useTestSearchCache(t)
+	searchCache.Store("hot", nil, 0)
+	acquired := 0
+	for searchGate.Try() {
+		acquired++
+	}
+	t.Cleanup(func() {
+		for range acquired {
+			searchGate.Release()
+		}
+	})
+	require.Positive(t, acquired)
+
+	for _, tc := range []struct {
+		q          string
+		status     int
+		retryAfter string
+		body       string
+	}{
+		{"hot", http.StatusOK, "", "null"},
+		{"cold", http.StatusServiceUnavailable, "1", "search capacity exhausted"},
+	} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/jav/search?q="+tc.q, nil)
+		Search(c)
+		require.Equal(t, tc.status, w.Code)
+		require.Equal(t, tc.retryAfter, w.Header().Get("Retry-After"))
+		require.Contains(t, w.Body.String(), tc.body)
+	}
 }
