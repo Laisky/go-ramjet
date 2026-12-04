@@ -9,18 +9,28 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { splitReasoningContent } from '@/utils/chat-parser'
 import { cn } from '@/utils/cn'
+import type { MarkdownProps } from '@/components/markdown'
 import { useTTS } from '../hooks/use-tts'
 import type { ChatAttachment, ChatMessageData } from '../types'
+import { markAssistantFormattingUnavailable } from '../utils/assistant-formatting-status'
 import { formatCostUsd } from '../utils/format'
 import { ChatMessageHeader } from './chat-message-header'
 import { ChatMessageContent } from './chat-message-content'
 import { TTSAudioPlayer } from './tts-audio-player'
 
 // Do not pay for highlighting, math and diagrams while the composer is empty.
-const Markdown = lazy(() =>
-  import('@/components/markdown').then(({ Markdown }) => ({
-    default: Markdown,
-  })),
+const Markdown = lazy<React.ComponentType<MarkdownProps>>(() =>
+  import('@/components/markdown').then(
+    ({ Markdown }) => ({ default: Markdown }),
+    () => {
+      markAssistantFormattingUnavailable()
+      // Resolve the lazy component to safe text, rather than throw the same
+      // failed import into every message's render error boundary.
+      return {
+        default: ({ children }) => <PlainAssistantText content={children} />,
+      }
+    },
+  ),
 )
 
 /** PlainAssistantText keeps the message visible when rich formatting is unavailable. */

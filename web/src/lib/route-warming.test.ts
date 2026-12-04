@@ -1,6 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { Tasks } from '@/pages/tasks'
+
 import { installRouteWarming } from './route-warming'
+
+vi.mock('@/pages/tasks', async (importOriginal) => {
+  const registry = await importOriginal<typeof import('@/pages/tasks')>()
+  return {
+    ...registry,
+    Tasks: [
+      ...registry.Tasks,
+      {
+        key: 'registry-fixture',
+        title: 'Fixture task',
+        description:
+          'Only the authoritative registry is changed in this fixture.',
+      },
+    ],
+  }
+})
 
 const routeFiles = {
   chat: [
@@ -85,6 +103,18 @@ describe('route asset warming', () => {
     expect(fetchFile).not.toHaveBeenCalled()
   })
 
+  it.each(Tasks.map(({ key }) => key))(
+    'warms the shared task chunk for the registered task %s',
+    async (key) => {
+      pointer(link(`/tasks/${key}`), 'pointerover')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(fetchFile).toHaveBeenCalledExactlyOnceWith(
+        '/assets/task-abc.js',
+        expect.anything(),
+      )
+    },
+  )
+
   it('warms only local static assets and shares a single task chunk across cards', async () => {
     for (const path of ['/tasks/cv', '/tasks/heartbeat', '/cv', '/gptchat']) {
       pointer(link(path), 'pointerover')
@@ -110,12 +140,20 @@ describe('route asset warming', () => {
       '/gptchat/payment',
       '/cv?sso_code=fixture',
       '/tasks/not-defined',
+      '/tasks/heartbeat/extra',
+      '/tasks/heartbeat?fixture=1',
+      '/tasks/heartbeat#fixture',
+      'https://other.test/tasks/heartbeat',
       'https://other.test/cv',
     ]) {
       pointer(link(path), 'pointerover')
       await vi.advanceTimersByTimeAsync(200)
     }
     pointer(link('/gptchat', false), 'pointerover')
+    pointer(link('/tasks/heartbeat', false), 'pointerover')
+    const download = link('/tasks/heartbeat')
+    download.download = 'fixture'
+    pointer(download, 'pointerover')
     const tab = link('/gptchat')
     tab.target = '_blank'
     pointer(tab, 'pointerover')

@@ -10,6 +10,7 @@ import { primaryModifierLabel } from '@/utils/keyboard'
 import type { AudioPluginProps } from '../audio/plugin-types'
 import { VoiceControls } from '../audio/voice-controls'
 import { TOOLBAR_BUTTON_LAYOUT, toolbarControlClasses } from './toolbar-control'
+import { useAssistantFormattingUnavailable } from '../utils/assistant-formatting-status'
 import { inferenceMode } from '../utils/inference-mode'
 import { useUser } from '../hooks/use-user'
 import { isImageModel } from '../models'
@@ -30,6 +31,8 @@ export interface ChatInputProps {
   /** locked disables sending while a voice call records into the displayed session. */
   locked?: boolean
   isSidebarOpen?: boolean
+  /** Block a formatting reload while page-owned transient work is ongoing. */
+  formattingReloadBlocked?: boolean
   onConfigChange?: (updates: Partial<SessionConfig['chat_switch']>) => void
   placeholder?: string
   prefillDraft?: { id: string; text: string }
@@ -53,6 +56,7 @@ export function ChatInput({
   onCallSessionChange,
   locked,
   isSidebarOpen,
+  formattingReloadBlocked,
   onConfigChange,
   placeholder = 'Type a message...',
   prefillDraft,
@@ -67,11 +71,13 @@ export function ChatInput({
   const [message, setMessage] = useState(() => draftMessage ?? '')
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [audioBusy, setAudioBusy] = useState(false)
-  const [, setAudioActive] = useState(false)
+  const [audioActive, setAudioActive] = useState(false)
+  const [processingAttachments, setProcessingAttachments] = useState(false)
   const [audioStatus, setAudioStatus] = useState<string | null>(null)
   const [inputError, setInputError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const lastPrefillIdRef = useRef<string | null>(null)
+  const formattingUnavailable = useAssistantFormattingUnavailable()
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
 
   // Helper to update message and sync to parent
@@ -259,9 +265,44 @@ export function ChatInput({
     [config.chat_switch, onConfigChange],
   )
 
+  const formattingReloadDisabled = Boolean(
+    formattingReloadBlocked ||
+    isSidebarOpen ||
+    isLoading ||
+    locked ||
+    audioBusy ||
+    audioActive ||
+    processingAttachments ||
+    message ||
+    draftMessage ||
+    prefillDraft ||
+    attachments.length,
+  )
+
   return (
     <>
       <div className="theme-surface w-full p-1">
+        {formattingUnavailable && (
+          <div className="mb-1 flex flex-wrap items-center gap-x-2 rounded-md bg-muted px-2 py-1 text-xs">
+            <p role="status">
+              <span>Rich formatting unavailable.</span>{' '}
+              {formattingReloadDisabled
+                ? 'Finish active work and clear or copy any unsent draft before reloading.'
+                : 'Answers are readable as plain text. Reloading keeps saved chats.'}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={formattingReloadDisabled}
+              onClick={() => {
+                if (!formattingReloadDisabled) window.location.reload()
+              }}
+            >
+              Reload to restore formatting
+            </Button>
+          </div>
+        )}
         <div className="flex items-start gap-1.5">
           <MessageInput
             textareaRef={textareaRef}
@@ -270,6 +311,7 @@ export function ChatInput({
             attachments={canUsePaidInference ? attachments : []}
             allowAttachments={canUsePaidInference}
             onAttachmentsChange={setAttachments}
+            onAttachmentProcessingChange={setProcessingAttachments}
             onKeyDown={handleKeyDown}
             onKeyUp={handleInputKeyUp}
             onMouseUp={handleInputMouseUp}

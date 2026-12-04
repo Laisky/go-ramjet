@@ -725,6 +725,12 @@ export function GPTChatPage() {
             onCallSessionChange={setVoiceCallSessionId}
             locked={voiceLocked}
             isSidebarOpen={configOpen}
+            formattingReloadBlocked={
+              configLoading ||
+              voiceCallSessionId !== null ||
+              Boolean(editingMessage) ||
+              insertingAt !== null
+            }
             onConfigChange={handleChatSwitchChange}
             prefillDraft={prefillDraft}
             onPrefillUsed={() => setPrefillDraft(undefined)}

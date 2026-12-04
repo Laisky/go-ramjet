@@ -203,3 +203,36 @@ Compare the `SSR_CONTRACT` records by host/URL/variant; the fixture drops only D
 route handlers and server middleware; the loopback transport excludes the
 edge proxy and uses a synthetic fallback index solely for navigation/HEAD
 qualification.
+
+## Review regressions: task registry and deferred Chat formatting
+
+The comparison below uses the reviewed PR revision `81caa44c`, not the
+pre-optimization baseline above. Both candidates were tested as production
+Vite builds against local Chromium fixtures; no inference provider was called.
+
+| Finding | Reviewed behavior | Revised behavior |
+| --- | --- | --- |
+| Registry drift | A fixture added only to the task registry was a valid route but made zero warm requests after hovering its marked link. | That link warms the same static task chunk as other registered routes. The registry also drives the existing homepage order; labels, descriptions, icons, and both Chat URLs are unchanged. Unknown and otherwise ineligible links still do not warm. |
+| Geometry after formatting | The fixture answer grew 1,339 px after its chunk arrived. In restored history, after a completed reply, and during regeneration, the selected anchor ended about 1,308 px below the footer. | The selected anchor remained 8 px above the footer in all three cases. Regeneration followed the active answer with the unchanged tail still below the viewport. Manual wheel mode and viewport lock kept the same scroll position on both revisions. |
+| Formatting chunk fails | An aborted JS request, a missing JS chunk, and a missing required CSS preload each left subsequent answers in plain text after the network became available, with no recovery within the document. | Plain text stays readable. One status and an explicit reload action restore rich formatting for saved and new answers without resubmitting existing requests. Reload is unavailable during a stream or while transient edits, drafts, voice, or attachments are present. Persistent failures never cause automatic reloads. |
+
+The scroll observer uses the existing anchor calculation and applies the
+correction in one cancellable animation frame. It checks the scroll mode in
+that frame and clamps rather than auto-follows in manual or locked mode.
+The render path still imports Markdown only for an assistant answer; an empty
+composer does not fetch it. The reload button does not change storage, and
+there is no cache-busting retry or alternate Markdown parser.
+
+Run both regression harnesses with the built `web/dist` (Python Playwright and
+Chromium required):
+
+```sh
+python web/bench/chat_scroll_parity.py web/dist --chromium /path/to/chrome-headless-shell
+python web/bench/chat_markdown_recovery.py web/dist --chromium /path/to/chrome-headless-shell
+```
+
+Use `--observe` on the scroll harness or `--demonstrate` on the recovery
+harness to inspect the earlier build without enforcing the new behavior.
+The frontend unit suite separately covers renderer pending/failure states,
+escaped fallback, reload guards, task registry eligibility, and an observer
+callback cancelled on session switch/unmount.

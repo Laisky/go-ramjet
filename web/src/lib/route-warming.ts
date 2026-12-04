@@ -1,14 +1,6 @@
-const taskLinks = new Set([
-  '/tasks/arweave',
-  '/tasks/auditlog',
-  '/tasks/crawler',
-  '/tasks/cv',
-  '/tasks/elasticsearch',
-  '/tasks/gitlab',
-  '/tasks/gptchat',
-  '/tasks/heartbeat',
-  '/tasks/jav',
-])
+import { taskPath, Tasks } from '@/pages/tasks'
+
+const taskLinks = new Set(Tasks.map(({ key }) => taskPath(key)))
 
 /** identifyRoute accepts only the static, same-origin SPA navigation links. */
 function identifyRoute(link: HTMLAnchorElement, origin: string) {
