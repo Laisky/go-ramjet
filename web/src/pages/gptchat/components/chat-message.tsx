@@ -2,9 +2,9 @@
  * Chat message component for displaying user and assistant messages.
  */
 import { Check, Copy, RotateCcw } from 'lucide-react'
-import { memo, useCallback, useEffect, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useState } from 'react'
 
-import { Markdown } from '@/components/markdown'
+import { ErrorBoundary } from '@/components/error-boundary'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { splitReasoningContent } from '@/utils/chat-parser'
@@ -15,6 +15,18 @@ import { formatCostUsd } from '../utils/format'
 import { ChatMessageHeader } from './chat-message-header'
 import { ChatMessageContent } from './chat-message-content'
 import { TTSAudioPlayer } from './tts-audio-player'
+
+// Do not pay for highlighting, math and diagrams while the composer is empty.
+const Markdown = lazy(() =>
+  import('@/components/markdown').then(({ Markdown }) => ({
+    default: Markdown,
+  })),
+)
+
+/** PlainAssistantText keeps the message visible when rich formatting is unavailable. */
+function PlainAssistantText({ content }: { content: string }) {
+  return <p className="whitespace-pre-wrap break-words">{content}</p>
+}
 
 export interface ChatMessageProps {
   message: ChatMessageData
@@ -277,9 +289,17 @@ export const ChatMessage = memo(function ChatMessage({
               variant="assistant"
               isStreaming={isStreaming}
             >
-              <Markdown className="prose prose-sm max-w-none break-words leading-relaxed dark:prose-invert sm:prose-base text-foreground">
-                {message.content}
-              </Markdown>
+              <ErrorBoundary
+                fallback={<PlainAssistantText content={message.content} />}
+              >
+                <Suspense
+                  fallback={<PlainAssistantText content={message.content} />}
+                >
+                  <Markdown className="prose prose-sm max-w-none break-words leading-relaxed dark:prose-invert sm:prose-base text-foreground">
+                    {message.content}
+                  </Markdown>
+                </Suspense>
+              </ErrorBoundary>
             </ChatMessageContent>
           ) : isStreaming && !message.reasoningContent ? (
             <div

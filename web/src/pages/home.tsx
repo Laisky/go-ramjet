@@ -130,7 +130,7 @@ export function HomePage() {
       {/* Featured Task */}
       {featuredTask && (
         <section>
-          <Link to={`/gptchat`} className="block">
+          <Link to="/gptchat" className="block" data-route-warm>
             <Card className="group bg-primary p-6 text-primary-foreground transition-shadow hover:shadow-xl hover:shadow-primary/20">
               <div className="mb-4 inline-flex rounded-lg bg-primary-foreground/20 p-3">
                 {featuredTask.icon}
@@ -154,7 +154,12 @@ export function HomePage() {
         <h2 className="mb-4 text-lg font-semibold">Other Services</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {otherTasks.map((task) => (
-            <Link key={task.key} to={`/tasks/${task.key}`} className="block">
+            <Link
+              key={task.key}
+              to={`/tasks/${task.key}`}
+              className="block"
+              data-route-warm
+            >
               <Card className="group h-full transition-all hover:border-primary/50 hover:shadow-md">
                 <div className="flex items-start gap-3">
                   <div

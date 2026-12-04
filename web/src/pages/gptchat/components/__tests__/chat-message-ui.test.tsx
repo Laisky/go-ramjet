@@ -28,6 +28,22 @@ describe('ChatMessage UI', () => {
     expect(img).toHaveAttribute('decoding', 'async')
   })
 
+  it('renders the rich formatting after the message fallback', async () => {
+    const { container } = render(
+      <ChatMessage
+        message={{
+          chatID: 'formatted',
+          role: 'assistant',
+          content: '**Fixture emphasis**',
+        }}
+      />,
+    )
+    await screen.findByText('Fixture emphasis')
+    expect(container.querySelector('strong')).toHaveTextContent(
+      'Fixture emphasis',
+    )
+  })
+
   it('shows the default loading animation for an empty streaming assistant message', () => {
     const message: ChatMessageData = {
       chatID: 'c1',
