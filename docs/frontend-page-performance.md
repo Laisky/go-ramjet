@@ -41,10 +41,7 @@ existing renderer handles assistant content, math and diagrams on demand. CV
 owner, PDF and machine-agent paths remain unchanged. The task pages only link
 to services: their downstream APIs and links are not prefetched. The old
 payment page component is not registered in the SPA, and its POST endpoint is
-not touched. CV host-only routes for pricing, about, contact, privacy and
-developer resources already return small server-rendered HTML without any
-SPA JavaScript. They were inspected, left as-is and excluded from the browser
-bundle timings, as were API and machine-document responses.
+not touched. The server-rendered CV information routes are mounted by the origin for both CV and generic hosts. They already return small HTML without SPA JavaScript and are verified separately below. API and machine-document responses are not included in the browser bundle timings.
 
 ### Reproduce the measurements
 
@@ -71,33 +68,65 @@ and hover tests wait the same 1.3 s before clicking. This is a cold SPA
 synthetic baseline, not an estimate of production Core Web Vitals, SSO,
 authenticated history, inference, CDN, or mobile-browser latency.
 
-### All routes: one cold execution per entry point
+### All SPA entry points: three paired cold runs
 
-Timings here are individual fixture runs, not percentiles; byte reductions are
-the stronger and more repeatable signal.
+Each row reports the median of three fresh contexts per build. We alternated
+baseline/candidate order within each pair on the same throttled loopback
+fixture and used identical dependency lockfiles. These are fixture medians,
+not production or mobile-device timings. All 16 medians fell by 16–42%, and every route transferred fewer compressed JS/CSS bytes.
 
-| Site / URL | Ready before → after | Gzip bytes before → after |
+| Site / URL | Median ready before → after | Gzip bytes before → after |
 | --- | ---: | ---: |
-| default `/` | 2,382 → 1,529 ms | 365,220 → 175,224 |
-| default `/cv` | 2,819 → 1,926 ms | 373,859 → 234,266 |
-| default `/gptchat` | 3,352 → 1,956 ms | 550,610 → 300,920 |
-| cv `/` | 2,848 → 1,974 ms | 373,859 → 234,266 |
-| chat `/` | 3,388 → 1,955 ms | 550,610 → 300,920 |
-| default `/not-found` | 2,430 → 1,463 ms | 365,220 → 175,224 |
-| default `/tasks/unknown` | 2,462 → 1,923 ms | 366,386 → 176,376 |
-| default `/tasks/arweave` | 3,156 → 1,936 ms | 366,386 → 176,376 |
-| default `/tasks/auditlog` | 2,490 → 1,976 ms | 366,386 → 176,376 |
-| default `/tasks/crawler` | 2,952 → 1,935 ms | 366,386 → 176,376 |
-| default `/tasks/cv` | 2,960 → 1,930 ms | 366,386 → 176,376 |
-| default `/tasks/elasticsearch` | 2,451 → 1,929 ms | 366,386 → 176,376 |
-| default `/tasks/gitlab` | 2,445 → 1,933 ms | 366,386 → 176,376 |
-| default `/tasks/gptchat` | 2,472 → 1,937 ms | 366,386 → 176,376 |
-| default `/tasks/heartbeat` | 2,446 → 1,912 ms | 366,386 → 176,376 |
-| default `/tasks/jav` | 2,494 → 1,918 ms | 366,386 → 176,376 |
+| default `/` | 2,330 → 1,446 ms | 365,220 → 175,224 |
+| default `/cv` | 2,906 → 1,969 ms | 373,859 → 234,266 |
+| default `/gptchat` | 3,314 → 1,923 ms | 550,610 → 300,920 |
+| cv `/` | 2,913 → 1,932 ms | 373,859 → 234,266 |
+| chat `/` | 3,334 → 1,923 ms | 550,610 → 300,920 |
+| default `/not-found` | 2,303 → 1,417 ms | 365,220 → 175,224 |
+| default `/tasks/unknown` | 2,316 → 1,917 ms | 366,386 → 176,376 |
+| default `/tasks/arweave` | 2,314 → 1,929 ms | 366,386 → 176,376 |
+| default `/tasks/auditlog` | 2,326 → 1,926 ms | 366,386 → 176,376 |
+| default `/tasks/crawler` | 2,308 → 1,931 ms | 366,386 → 176,376 |
+| default `/tasks/cv` | 2,313 → 1,927 ms | 366,386 → 176,376 |
+| default `/tasks/elasticsearch` | 2,317 → 1,948 ms | 366,386 → 176,376 |
+| default `/tasks/gitlab` | 2,310 → 1,930 ms | 366,386 → 176,376 |
+| default `/tasks/gptchat` | 2,313 → 1,931 ms | 366,386 → 176,376 |
+| default `/tasks/heartbeat` | 2,345 → 1,927 ms | 366,386 → 176,376 |
+| default `/tasks/jav` | 2,321 → 1,926 ms | 366,386 → 176,376 |
 
 The CV and Chat hostnames reuse the same corresponding root variant; Chat's
 two public hostnames run the same UI. The 404 and unknown-task cases exercise
 different fallbacks.
+
+### Functional parity on desktop and touch layouts
+
+The [paired audit](../web/bench/page_parity.py) compares all 16 SPA entry
+points on desktop and 390-pixel touch layouts. All 32 route/layout comparisons matched.
+It checks visible content, document title/description, links and form
+controls, and the method, path and count of app reads. It exercises:
+
+- All eight Home task links, featured Chat, and return navigation.
+- Each task page and both not-found paths, including the Back to home action.
+  Downstream task APIs are not followed.
+- Chat settings open/close and composing a draft without sending it.
+  Fresh per-context generated key hints are normalized, not compared as values.
+- CV Markdown and PDF download, guest controls, owner editor access, and
+  denial for a fixture non-owner session.
+
+Authentication, initial account reads and PDF downloads are local synthetic
+fixtures. This does not perform live SSO, inference, payments, or external
+navigation. Existing frontend tests separately cover deferred rich assistant
+rendering and its failure fallback.
+
+Run the optional paired audit against the production builds:
+
+```sh
+python web/bench/page_parity.py /tmp/ramjet-before /tmp/ramjet-after \
+  --chromium /path/to/chrome-headless-shell --repeat 3 --output /tmp/ramjet-audit.json
+```
+
+Use `--parity-only` or `--timing-only` to rerun one part. The audit is not
+added to mandatory CI.
 
 ### Intent navigation: one comparative Chromium pass
 
@@ -126,3 +155,51 @@ keeps CV cold-load improvements without speculation on its full-document link.
 - Both builds were exercised with the loopback-only browser fixture. Blocking
   external fonts caused the untouched baseline landing to time out after
   12 seconds; the untouched candidate rendered landing and CV.
+
+## Server-rendered public CV information pages
+
+Verified the production Go/Gin discovery route registration and default
+middleware with Go 1.27.4, against baseline `76a942d3` and PR head
+`31431687`. The Go SSR sources are byte-identical between revisions.
+No live site, proxy, CDN, auth provider, PDF service or storage was contacted.
+
+| URL | Origin HTML bytes, before → after | Warm loopback median, before → after | Warm loopback p95, before → after |
+| --- | ---: | ---: | ---: |
+| `/pricing` | 554 → 554 | 75.20 → 44.20 µs | 149.81 → 157.46 µs |
+| `/about` | 660 → 660 | 74.02 → 36.43 µs | 168.95 → 138.50 µs |
+| `/contact` | 642 → 642 | 65.94 → 56.70 µs | 188.93 → 155.43 µs |
+| `/privacy` | 992 → 992 | 71.42 → 61.57 µs | 184.14 → 211.04 µs |
+| `/developer` | 948 → 948 | 66.48 → 66.11 µs | 145.22 → 161.36 µs |
+| `/docs` (alias of `/developer`) | 948 → 948 | 67.58 → 63.06 µs | 148.27 → 198.72 µs |
+
+The body SHA-256 and normalized status/headers are identical for all 60
+comparisons: six URLs, CV host and generic host, identity GET, gzip/br GET,
+conditional GET, HEAD, and trailing-slash GET. Dynamic Date and trace IDs
+were excluded from equality. The origin returns uncompressed HTML and emits
+no GET cache-control or validators here; edge caching/compression were not
+tested. Each page keeps its heading, canonical URL, and links to Home,
+Developer and OpenAPI, with no scripts, CSS, images, or other subresources.
+The fixture verified the Home and OpenAPI targets return 200. Trailing slashes
+retain their 301 destination. HEAD still takes the existing SPA fallback for
+HTML Accept requests in this fixture; its placeholder index is not a claim
+about production SPA HEAD response size.
+
+Timing uses 300 serial requests per route on a reused local HTTP connection,
+excluding a 10-request warmup. It includes the fixture's response read and
+snapshot calculation. Both revisions have the same SSR code and response
+size; the microsecond variation is fixture noise, not a performance gain or
+a proven regression. At 554–992 bytes and zero subresource requests, none
+justified a production change, extra speculation, or a caching-policy change.
+
+Reproduce by copying [`web/bench/cv_ssr_parity_test.go.txt`](../web/bench/cv_ssr_parity_test.go.txt) to
+`internal/tasks/cv/frontend_ssr_parity_test.go` in independent checkouts of
+both SHAs, then run:
+
+```sh
+go test ./internal/tasks/cv -run '^TestCVPublicHTMLParityAudit$' -count=1 -v
+```
+
+Compare the `SSR_CONTRACT` records by host/URL/variant; the fixture drops only Date and Uber-Trace-Id.
+route handlers and server middleware; the loopback transport excludes the
+edge proxy and uses a synthetic fallback index solely for navigation/HEAD
+qualification.

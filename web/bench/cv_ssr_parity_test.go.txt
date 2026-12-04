@@ -1,0 +1,180 @@
+package cv
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	html "golang.org/x/net/html"
+
+	"github.com/Laisky/go-ramjet/library/web"
+)
+
+var auditPages = []struct{ path, heading string }{
+	{"/pricing", "Pricing"},
+	{"/about", "About Zhonghua (Laisky) Cai"},
+	{"/contact", "Contact"},
+	{"/privacy", "Privacy"},
+	{"/developer", "CV Developer Portal"},
+	{"/docs", "CV Developer Portal"},
+}
+
+type auditSnapshot struct {
+	Status  int
+	Bytes   int
+	Hash    string
+	Headers http.Header
+}
+
+func auditResponse(t *testing.T, client *http.Client, origin, path, host, method, encoding string, conditional bool) (auditSnapshot, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(method, origin+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = host
+	req.Header.Set("Accept", "text/html")
+	req.Header.Set("Accept-Encoding", encoding)
+	if conditional {
+		req.Header.Set("If-None-Match", `"fixture"`)
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	document, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers := res.Header.Clone()
+	headers.Del("Date")
+	headers.Del("Uber-Trace-Id")
+	return auditSnapshot{res.StatusCode, len(document), fmt.Sprintf("%x", sha256.Sum256(document)), headers}, document
+}
+
+func auditMarkup(t *testing.T, body []byte, heading string) {
+	t.Helper()
+	doc, err := html.Parse(strings.NewReader(string(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var headings, hrefs, canonical, assets []string
+	var walk func(*html.Node)
+	walk = func(node *html.Node) {
+		if node.Type == html.ElementNode {
+			attrs := map[string]string{}
+			for _, attr := range node.Attr {
+				attrs[attr.Key] = attr.Val
+			}
+			switch node.Data {
+			case "h1":
+				if child := node.FirstChild; child != nil && child.Type == html.TextNode {
+					headings = append(headings, child.Data)
+				}
+			case "a":
+				hrefs = append(hrefs, attrs["href"])
+			case "link":
+				if attrs["rel"] == "canonical" {
+					canonical = append(canonical, attrs["href"])
+				}
+				if attrs["rel"] == "stylesheet" {
+					assets = append(assets, attrs["href"])
+				}
+			case "script", "iframe", "img":
+				assets = append(assets, node.Data)
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+	}
+	walk(doc)
+	if fmt.Sprint(headings) != fmt.Sprint([]string{heading}) ||
+		strings.Join(hrefs, ",") != "/,/developer,/openapi.json" ||
+		strings.Join(canonical, ",") != "https://cv.laisky.com/" || len(assets) != 0 {
+		t.Fatalf("unexpected h1/link/asset behavior: %v %v %v %v", headings, hrefs, canonical, assets)
+	}
+}
+
+func TestCVPublicHTMLParityAudit(t *testing.T) {
+	gin.SetMode(gin.ReleaseMode)
+	registerAgentDiscoveryRoutes(web.Server, &handler{})
+	dist := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte("<!doctype html><title>SPA fixture</title>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := web.RegisterSPA(web.Server, dist); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(web.Server)
+	t.Cleanup(server.Close)
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.DisableCompression = true
+	client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	t.Cleanup(tr.CloseIdleConnections)
+	for _, page := range auditPages {
+		for _, host := range []string{"cv.laisky.com", "fixture.invalid"} {
+			for _, variant := range []struct {
+				suffix, method, encoding string
+				conditional              bool
+			}{
+				{"identity", "GET", "identity", false},
+				{"gzip", "GET", "gzip, br", false},
+				{"conditional", "GET", "gzip, br", true},
+				{"head", "HEAD", "gzip, br", false},
+				{"slash", "GET", "gzip, br", false},
+			} {
+				target := page.path
+				if variant.suffix == "slash" {
+					target += "/"
+				}
+				observed, body := auditResponse(t, client, server.URL, target, host, variant.method, variant.encoding, variant.conditional)
+				if variant.method == "GET" && variant.suffix != "slash" {
+					if observed.Status != 200 || observed.Headers.Get("Content-Encoding") != "" ||
+						observed.Headers.Get("Cache-Control") != "" || observed.Headers.Get("ETag") != "" ||
+						observed.Headers.Get("Last-Modified") != "" || observed.Headers.Get("Content-Type") != "text/html; charset=utf-8" ||
+						observed.Headers.Get("X-Frame-Options") != "SAMEORIGIN" {
+						t.Fatalf("unexpected origin headers %s %s: %+v", target, variant.suffix, observed)
+					}
+					auditMarkup(t, body, page.heading)
+				}
+				data, err := json.Marshal(observed)
+				if err != nil {
+					t.Fatal(err)
+				}
+				fmt.Printf("SSR_CONTRACT %s %s %s %s\n", host, page.path, variant.suffix, data)
+			}
+		}
+		const trials = 300
+		samples := make([]int64, trials)
+		for n := -10; n < trials; n++ {
+			start := time.Now()
+			response, _ := auditResponse(t, client, server.URL, page.path, "cv.laisky.com", "GET", "gzip", false)
+			if n >= 0 {
+				samples[n] = time.Since(start).Nanoseconds()
+			}
+			if response.Status != 200 {
+				t.Fatal(response.Status)
+			}
+		}
+		sort.Slice(samples, func(i, j int) bool { return samples[i] < samples[j] })
+		fmt.Printf("SSR_TIMING %s n=%d median_us=%.2f p95_us=%.2f\n", page.path, trials, float64(samples[149])/1e3, float64(samples[284])/1e3)
+	}
+	for _, path := range []string{"/", "/openapi.json"} {
+		seen, _ := auditResponse(t, client, server.URL, path, "cv.laisky.com", "GET", "identity", false)
+		if seen.Status != 200 {
+			t.Fatalf("navigation target %s: %d", path, seen.Status)
+		}
+	}
+}
