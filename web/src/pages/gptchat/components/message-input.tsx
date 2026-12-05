@@ -16,6 +16,7 @@ export interface MessageInputProps {
   allowAttachments?: boolean
   attachments: ChatAttachment[]
   onAttachmentsChange: (attachments: ChatAttachment[]) => void
+  onAttachmentProcessingChange?: (processing: boolean) => void
   placeholder?: string
   disabled?: boolean
   apiToken: string
@@ -56,6 +57,7 @@ export function MessageInput({
   attachments,
   allowAttachments = true,
   onAttachmentsChange,
+  onAttachmentProcessingChange,
   placeholder = 'Type a message...',
   disabled,
   apiToken,
@@ -72,6 +74,7 @@ export function MessageInput({
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null)
   const textareaRef = externalTextareaRef || internalTextareaRef
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const pendingFileBatches = useRef(0)
 
   const [editorIndex, setEditorIndex] = useState<number | null>(null)
   const [isEditorOpen, setIsEditorOpen] = useState(false)
@@ -94,7 +97,7 @@ export function MessageInput({
     }
   }, [autoFocus, disabled, textareaRef])
 
-  const handleProcessFiles = useCallback(
+  const processFiles = useCallback(
     async (files: File[]) => {
       if (!files.length) return
 
@@ -157,6 +160,21 @@ export function MessageInput({
       }
     },
     [attachments, onAttachmentsChange, value, onChange, apiToken],
+  )
+
+  const handleProcessFiles = useCallback(
+    async (files: File[]) => {
+      if (!files.length) return
+      if (++pendingFileBatches.current === 1)
+        onAttachmentProcessingChange?.(true)
+      try {
+        await processFiles(files)
+      } finally {
+        if (--pendingFileBatches.current === 0)
+          onAttachmentProcessingChange?.(false)
+      }
+    },
+    [onAttachmentProcessingChange, processFiles],
   )
 
   const handlePaste = useCallback(

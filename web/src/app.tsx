@@ -1,6 +1,7 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 
+import { installRouteWarming } from '@/lib/route-warming'
 import { AppLayout } from '@/components/app-layout'
 import { SiteLanding } from '@/site/site-landing'
 
@@ -41,6 +42,8 @@ function NotFoundPage() {
  * App renders the application routes inside the layout and returns the root element.
  */
 export function App() {
+  useEffect(() => installRouteWarming(window), [])
+
   return (
     <AppLayout>
       <Suspense fallback={<PageLoader />}>

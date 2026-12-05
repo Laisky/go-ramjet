@@ -768,3 +768,7 @@ input[type='range']:focus-visible {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+html {
+  scroll-behavior: smooth;
+}

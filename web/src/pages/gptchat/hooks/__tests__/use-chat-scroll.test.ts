@@ -719,4 +719,96 @@ describe('useChatScroll', () => {
       expect(scrollToSpy).toHaveBeenCalled()
     })
   })
+  it.each(['auto-follow', 'user-scrolled', 'viewport-locked'] as const)(
+    'preserves the intended %s geometry when the active message grows without a React update',
+    (mode) => {
+      const active = document.createElement('div')
+      active.id = 'chat-message-active-assistant'
+      let anchorBottom = 900
+      vi.spyOn(active, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, anchorBottom - scrollTopValue - 100, 0, 100),
+      )
+      document.body.appendChild(active)
+      try {
+        setScrollMetrics(0, 2600, 500)
+        const messages = buildMessages(4)
+        const { result } = renderHook(() =>
+          useChatScroll({
+            messages,
+            pageSize: 40,
+            sessionId: 1,
+            footerHeight: 100,
+            streamingChatId: 'active',
+          }),
+        )
+        expect(scrollTopValue).toBe(508)
+        if (mode === 'user-scrolled') {
+          window.dispatchEvent(new WheelEvent('wheel'))
+          setScrollMetrics(400, 2600, 500)
+        } else if (mode === 'viewport-locked') {
+          result.current.lockViewport()
+        }
+
+        const before = scrollTopValue
+        anchorBottom += 240
+        // This also grows the document tail; it must not become the target.
+        setScrollMetrics(before, 2840, 500)
+        resizeObserverCallback?.([], resizeObserverInstance!)
+
+        expect(scrollTopValue).toBe(mode === 'auto-follow' ? 748 : before)
+        expect(result.current.scrollModeRef.current).toBe(mode)
+      } finally {
+        active.remove()
+      }
+    },
+  )
+
+  it('rechecks user intent and cancels deferred resize work across session change and unmount', () => {
+    let nextId = 0
+    const queued = new Map<number, FrameRequestCallback>()
+    vi.mocked(window.requestAnimationFrame).mockImplementation((callback) => {
+      const id = ++nextId
+      queued.set(id, callback)
+      return id
+    })
+    const cancel = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation((id) => {
+        queued.delete(id)
+      })
+    const flush = () => {
+      const callbacks = [...queued.values()]
+      queued.clear()
+      callbacks.forEach((run) => run(0))
+    }
+    const messages = buildMessages(4)
+    setScrollMetrics(0, 1200, 500)
+    const { result, rerender, unmount } = renderHook(
+      ({ sessionId }) => useChatScroll({ messages, pageSize: 40, sessionId }),
+      { initialProps: { sessionId: 1 } },
+    )
+    flush()
+    setScrollMetrics(600, 1600, 500)
+    resizeObserverCallback?.([], resizeObserverInstance!)
+    window.dispatchEvent(new WheelEvent('wheel'))
+    flush()
+    expect(scrollTopValue).toBe(600)
+    expect(result.current.scrollModeRef.current).toBe('user-scrolled')
+
+    resizeObserverCallback?.([], resizeObserverInstance!)
+    resizeObserverCallback?.([], resizeObserverInstance!)
+    const [oldFrame] = queued.keys()
+    expect(queued.size).toBe(1)
+    rerender({ sessionId: 2 })
+    expect(cancel).toHaveBeenCalledWith(oldFrame)
+    expect(result.current.scrollModeRef.current).toBe('auto-follow')
+    flush()
+    expect(scrollTopValue).toBe(1100)
+
+    resizeObserverCallback?.([], resizeObserverInstance!)
+    const [unmountedFrame] = queued.keys()
+    unmount()
+    expect(cancel).toHaveBeenCalledWith(unmountedFrame)
+    expect(queued.size).toBe(0)
+  })
 })

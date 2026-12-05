@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import '@/styles/cv.css'
+
+import { loadCvFonts } from './cv-fonts'
 import { slugify } from './cv-helpers'
 
 /**
@@ -28,6 +31,7 @@ function extractPlainText(node: ReactNode): string {
  * CvMarkdown renders markdown with heading anchors for the CV preview.
  */
 export function CvMarkdown({ content }: { content: string }) {
+  useEffect(() => loadCvFonts(document), [])
   const renderHeading =
     (level: 1 | 2 | 3 | 4 | 5 | 6) =>
     ({ children }: { children?: ReactNode }) => {
