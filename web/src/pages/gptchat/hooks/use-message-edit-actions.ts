@@ -65,13 +65,18 @@ export function useMessageEditActions({
   const handleConfirmEdit = useCallback(
     async (newContent: string, attachments?: ChatAttachment[]) => {
       if (!editingMessage) return
-      setEditingMessage(null)
       // The streamingChatId anchor in useChatScroll keeps the edited message's
       // regenerated content visible when auto-follow is active, and leaves the
       // viewport alone when the user has scrolled away.  Forcing viewport-lock
       // here would instead strand the user with no auto-follow even if they
       // explicitly triggered this edit from the bottom of the conversation.
-      await editAndRetry(editingMessage.chatId, newContent, attachments)
+      const pending = editAndRetry(
+        editingMessage.chatId,
+        newContent,
+        attachments,
+      )
+      setEditingMessage(null)
+      await pending
     },
     [editAndRetry, editingMessage],
   )
@@ -88,9 +93,10 @@ export function useMessageEditActions({
     async (content: string, attachments?: ChatAttachment[]) => {
       if (insertingAt === null) return
       const insertIndex = insertingAt
-      setInsertingAt(null)
       scrollModeRef.current = 'auto-follow'
-      await insertMessageAt(insertIndex, content, attachments)
+      const pending = insertMessageAt(insertIndex, content, attachments)
+      setInsertingAt(null)
+      await pending
     },
     [insertMessageAt, insertingAt, scrollModeRef],
   )

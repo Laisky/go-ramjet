@@ -57,6 +57,7 @@ def run(browser, origin, failure, demonstrate):
             replies.append(route.request.post_data_json)
             if state["hold_stream"]:
                 pending.append(route)
+                page.evaluate("window.fixtureStreamHeld = true")
             else:
                 fulfill_stream(route, len(replies))
         elif RENDERER.search(path):
@@ -112,9 +113,14 @@ def run(browser, origin, failure, demonstrate):
             composer.fill("")
             expect(recovery).to_be_enabled()
             state["hold_stream"] = True
-        send("Fixture question two")
+        if demonstrate:
+            send("Fixture question two")
+        else:
+            with page.expect_request(lambda req: req.method == "POST" and urlsplit(req.url).path == "/gptchat/api"):
+                send("Fixture question two")
         if not demonstrate:
             expect(recovery).to_be_disabled()
+            page.wait_for_function("window.fixtureStreamHeld === true")
             assert len(pending) == 1, pending
             fulfill_stream(pending.pop(), len(replies))
             state["hold_stream"] = False

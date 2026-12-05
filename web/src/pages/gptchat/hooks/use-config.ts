@@ -3,6 +3,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import {
+  untrackedReloadWork,
+  useReloadWork,
+  type TrackReloadWork,
+} from './use-reload-safety'
+
 import { createLatestValueWriter } from '@/utils/latest-value-writer'
 import { kvDel, kvGet, kvList, kvSet, StorageKeys } from '@/utils/storage'
 import {
@@ -49,7 +55,9 @@ const alwaysActive = () => true
 /**
  * Hook for managing session configuration
  */
-export function useConfig() {
+export function useConfig(
+  trackReloadWork: TrackReloadWork = untrackedReloadWork,
+) {
   const [config, setConfigState] = useState<SessionConfig>(DefaultSessionConfig)
   const [sessionId, setSessionId] = useState<number>(DEFAULT_SESSION_ID)
   const [sessions, setSessions] = useState<
@@ -777,27 +785,37 @@ export function useConfig() {
     [invalidateConfigOwner, loadSessionIntoState, persistQueue],
   )
 
+  const mutations = {
+    updateConfig: useReloadWork(trackReloadWork, updateConfig),
+    confirmPendingLinkChange: useReloadWork(
+      trackReloadWork,
+      confirmPendingLinkChange,
+    ),
+    switchSession: useReloadWork(trackReloadWork, switchSession),
+    reorderSessions: useReloadWork(trackReloadWork, reorderSessions),
+    createSession: useReloadWork(trackReloadWork, createSession),
+    deleteSession: useReloadWork(trackReloadWork, deleteSession),
+    renameSession: useReloadWork(trackReloadWork, renameSession),
+    updateSessionVisibility: useReloadWork(
+      trackReloadWork,
+      updateSessionVisibility,
+    ),
+    duplicateSession: useReloadWork(trackReloadWork, duplicateSession),
+    forkSession: useReloadWork(trackReloadWork, forkSession),
+    purgeAllSessions: useReloadWork(trackReloadWork, purgeAllSessions),
+    importAllData: useReloadWork(trackReloadWork, importAllData),
+  }
+
   return {
     config,
+    ...mutations,
     sessionId,
     sessions,
     isLoading,
     configUpdateOwner,
-    updateConfig,
     pendingLinkChange:
       pendingLinkChange?.sessionId === sessionId ? pendingLinkChange : null,
-    confirmPendingLinkChange,
     dismissPendingLinkChange,
-    switchSession,
-    reorderSessions,
-    createSession,
-    deleteSession,
-    renameSession,
-    updateSessionVisibility,
-    duplicateSession,
-    forkSession,
-    purgeAllSessions,
     exportAllData,
-    importAllData,
   }
 }

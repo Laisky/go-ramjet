@@ -60,7 +60,12 @@ def check_page(browser, origin, path, kind, viewport):
     def observe(request):
         """Record non-static app requests without collecting headers or private data."""
         uri = urlsplit(request.url)
-        if uri.netloc == urlsplit(origin).netloc and request.resource_type in {"fetch", "xhr"}:
+        if (
+            uri.netloc == urlsplit(origin).netloc
+            and request.resource_type in {"fetch", "xhr"}
+            # Route warming uses fetch for immutable built JS; it is not an API read.
+            and not (request.method == "GET" and uri.path.startswith("/assets/") and uri.path.endswith(".js"))
+        ):
             traffic.append((request.method, uri.path))
 
     page.on("request", observe)

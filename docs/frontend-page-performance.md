@@ -236,3 +236,47 @@ harness to inspect the earlier build without enforcing the new behavior.
 The frontend unit suite separately covers renderer pending/failure states,
 escaped fallback, reload guards, task registry eligibility, and an observer
 callback cancelled on session switch/unmount.
+
+## Review regression: GPTChat reload safety
+
+Compare against `f5b56bb3`. In Chromium, the harness fails the real Markdown
+chunk and announces a new version, exposing both reload actions. It delays
+notification of selected real IndexedDB commits without mocking inference
+beyond local fixture responses. In the previous build, both actions could
+reload while send/insert still had to index the new message, or after
+regenerate/edit deleted the old reply but before the new one could start.
+The new turn or previous reply was missing after reopening. A separate Stop
+case reached an enabled reload while final commit acknowledgement was held;
+the answer in that fixture was already durable, so it demonstrates premature
+enablement, not loss on its own.
+
+Both actions now share a page-local reload guard. Every operation holds its own
+lease from entry through persistence and cancellation cleanup, independent of
+the loading indicator. Composer and page blockers preserve existing protection
+for drafts, prefill, attachments, audio, edits and settings. Debounced draft
+writes retain their lease until settled and use the existing ordered writer.
+A rejected operation releases its lease but is not converted to a success.
+The guard changes neither storage keys/schema nor inference requests, costs,
+cancellation, or the Markdown rendering policy.
+
+The browser regression checks both actions for send, edit, regenerate, middle
+insertion, Stop during final commit acknowledgement, and overlapping send and
+draft writes. It checks persisted order and rich formatting after a safe
+reload, with no duplicate inference requests. Unit coverage includes overlapping
+work with rejection, ordered debounced draft writes, voice and attachment
+guards, and the escaped plain-text fallback.
+
+```sh
+python web/bench/chat_reload_safety.py /path/to/previous/dist --baseline \
+  --chromium /path/to/chrome-headless-shell
+python web/bench/chat_reload_safety.py web/dist \
+  --chromium /path/to/chrome-headless-shell
+```
+
+The page parity harness excludes immutable built JS fetched by route warming
+from its API-read comparison; actual application reads and visible UI still
+must match. In three paired cold runs against the previous PR head, home
+used 175,338 → 175,335 gzipped JS/CSS bytes (median ready 1,503 → 1,421 ms)
+and empty Chat on the main host used 301,559 → 302,191 bytes (+0.21%; median
+1,959 → 1,950 ms). These are local fixture measurements, not production timing
+claims.

@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from pages import serve
@@ -130,7 +131,8 @@ def exercise(browser, origin, mode):
         page.goto("/gptchat", wait_until="domcontentloaded")
         if mode == "completed":
             page.locator("main textarea").fill("Fixture request")
-            page.get_by_role("button", name="Send message").click()
+            with page.expect_request(lambda req: req.method == "POST" and urlsplit(req.url).path == "/gptchat/api"):
+                page.get_by_role("button", name="Send message").click()
             expect(page.get_by_role("button", name="Send message")).to_be_visible()
             assert record == ["POST"], record
         msg = page.locator('[id$="-assistant"]').last
