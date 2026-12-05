@@ -1,42 +1,71 @@
+import { createLatestValueWriter } from '@/utils/latest-value-writer'
 import { kvGet, kvSet, StorageKeys } from '@/utils/storage'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-/**
- * useDraft manages the global chat input draft.
- */
-export function useDraft() {
-  const [globalDraft, setGlobalDraft] = useState<string>('')
+const noopAcquire = () => () => {}
 
-  // Load global draft on mount
+/** Manage the debounced global input draft without allowing reload to drop its pending write. */
+export function useDraft(acquireReloadBlock = noopAcquire) {
+  const [globalDraft, setDraft] = useState('')
+  const changed = useRef(false)
+  const pending = useRef<{
+    timer: ReturnType<typeof setTimeout>
+    release: () => void
+  } | null>(null)
+  const [writer] = useState(() => createLatestValueWriter<string>(kvSet))
+
   useEffect(() => {
-    const loadDraft = async () => {
-      const draft = await kvGet<unknown>(StorageKeys.SESSION_DRAFTS)
-      if (draft) {
+    let active = true
+    void kvGet<unknown>(StorageKeys.SESSION_DRAFTS)
+      .then((draft) => {
+        if (!active || changed.current) return
         if (typeof draft === 'string') {
-          setGlobalDraft(draft)
-        } else if (typeof draft === 'object' && draft !== null) {
-          // Migrate from old Record<number, string> format
-          const values = Object.values(draft as Record<string, unknown>)
-          const firstVal = values.find((v) => typeof v === 'string')
-          if (firstVal) {
-            setGlobalDraft(firstVal as string)
-          }
+          setDraft(draft)
+        } else if (draft && typeof draft === 'object') {
+          // Preserve the legacy per-session draft fallback.
+          const first = Object.values(draft).find(
+            (value) => typeof value === 'string',
+          )
+          if (typeof first === 'string') setDraft(first)
         }
+      })
+      .catch((error) => {
+        console.error('Failed to read chat draft:', error)
+      })
+    return () => {
+      active = false
+      if (pending.current) {
+        clearTimeout(pending.current.timer)
+        pending.current.release()
+        pending.current = null
       }
     }
-    loadDraft()
   }, [])
 
-  // Persist global draft when it changes (debounced)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      kvSet(StorageKeys.SESSION_DRAFTS, globalDraft)
-    }, 1000)
-    return () => clearTimeout(timer)
-  }, [globalDraft])
+  const setGlobalDraft = useCallback(
+    (text: string) => {
+      changed.current = true
+      setDraft(text)
+      // Acquire the new lease before clearing an obsolete debounce. In-flight
+      // writes keep their own lease and the existing writer serializes them.
+      const release = acquireReloadBlock()
+      if (pending.current) {
+        clearTimeout(pending.current.timer)
+        pending.current.release()
+      }
+      const timer = setTimeout(() => {
+        pending.current = null
+        void writer
+          .write(StorageKeys.SESSION_DRAFTS, text)
+          .catch((error) => {
+            console.error('Failed to save chat draft:', error)
+          })
+          .finally(release)
+      }, 1000)
+      pending.current = { timer, release }
+    },
+    [acquireReloadBlock, writer],
+  )
 
-  return {
-    globalDraft,
-    setGlobalDraft,
-  }
+  return { globalDraft, setGlobalDraft }
 }

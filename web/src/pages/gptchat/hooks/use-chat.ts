@@ -22,6 +22,11 @@ import { runImageModelFlow, runMaskInpainting } from './chat-media'
 import { appendMessageToSession } from './chat-append'
 import { useChatStorage } from './chat-storage'
 import { useChatStreaming } from './chat-streaming'
+import {
+  untrackedReloadWork,
+  useReloadWork,
+  type TrackReloadWork,
+} from './use-reload-safety'
 import { buildApiMessages } from '../utils/build-api-messages'
 
 export { buildApiMessages } from '../utils/build-api-messages'
@@ -33,6 +38,7 @@ export { buildApiMessages } from '../utils/build-api-messages'
 export interface UseChatOptions {
   sessionId: number
   config: SessionConfig
+  trackReloadWork?: TrackReloadWork
 }
 
 /**
@@ -77,6 +83,7 @@ export interface UseChatReturn {
 export function useChat({
   sessionId,
   config: sourceConfig,
+  trackReloadWork = untrackedReloadWork,
 }: UseChatOptions): UseChatReturn {
   const config = useMemo(
     () => nativeInferenceConfig(normalizeRetiredResearchConfig(sourceConfig)),
@@ -717,19 +724,31 @@ export function useChat({
     [markSessionMutation, sessionId],
   )
 
+  // Acquire before any preparation or storage work. Streaming and media promises
+  // include final persistence/cleanup even when Stop clears the loading UI.
+  const trackedVoice = useReloadWork(trackReloadWork, upsertVoiceMessage)
+  const upsertVoice = useCallback(
+    (...args: Parameters<typeof upsertVoiceMessage>) =>
+      args[2] ? trackedVoice(...args) : upsertVoiceMessage(...args),
+    [trackedVoice, upsertVoiceMessage],
+  )
+  const mutations = {
+    sendMessage: useReloadWork(trackReloadWork, sendMessage),
+    insertMessageAt: useReloadWork(trackReloadWork, insertMessageAt),
+    regenerateMessage: useReloadWork(trackReloadWork, regenerateMessage),
+    editAndRetry: useReloadWork(trackReloadWork, editAndRetry),
+    clearMessages: useReloadWork(trackReloadWork, clearMessages),
+    deleteMessage: useReloadWork(trackReloadWork, deleteMessage),
+    upsertVoiceMessage: upsertVoice,
+  }
+
   return {
     messages,
     isLoading,
     loadingChatId,
     error,
-    sendMessage,
-    insertMessageAt,
+    ...mutations,
     stopGeneration,
-    clearMessages,
-    deleteMessage,
     loadMessages,
-    regenerateMessage,
-    editAndRetry,
-    upsertVoiceMessage,
   }
 }

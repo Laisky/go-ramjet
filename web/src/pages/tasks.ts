@@ -7,7 +7,7 @@ export type TaskDefinition = {
 /**
  * Tasks defines the known task pages exposed via the SPA.
  */
-export const Tasks: TaskDefinition[] = [
+export const Tasks = [
   {
     key: 'gptchat',
     title: 'GPT Chat',
@@ -54,4 +54,11 @@ export const Tasks: TaskDefinition[] = [
     title: 'Elasticsearch',
     description: 'Rollover info and password generator endpoints.',
   },
-]
+] as const satisfies readonly TaskDefinition[]
+
+export type TaskKey = (typeof Tasks)[number]['key']
+
+/** taskPath returns the canonical SPA URL for a known task. */
+export function taskPath(key: TaskKey): string {
+  return `/tasks/${key}`
+}

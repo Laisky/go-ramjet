@@ -37,6 +37,7 @@ import { useChatScroll } from './hooks/use-chat-scroll'
 import { useConfig } from './hooks/use-config'
 import { useConfigHandlers } from './hooks/use-config-handlers'
 import { useDraft } from './hooks/use-draft'
+import { useReloadBlocker, useReloadSafety } from './hooks/use-reload-safety'
 import { useFloatingHeader } from './hooks/use-floating-header'
 import { useMcpSync } from './hooks/use-mcp-sync'
 import { useMessageEditActions } from './hooks/use-message-edit-actions'
@@ -75,6 +76,7 @@ const MESSAGE_PAGE_SIZE = 40
  * GPTChatPage provides a full-featured chat interface.
  */
 export function GPTChatPage() {
+  const reloadSafety = useReloadSafety()
   const {
     config,
     sessionId,
@@ -96,7 +98,7 @@ export function GPTChatPage() {
     purgeAllSessions,
     exportAllData,
     importAllData,
-  } = useConfig()
+  } = useConfig(reloadSafety.track)
   const {
     messages,
     isLoading: chatLoading,
@@ -111,7 +113,7 @@ export function GPTChatPage() {
     regenerateMessage,
     editAndRetry,
     upsertVoiceMessage,
-  } = useChat({ sessionId, config })
+  } = useChat({ sessionId, config, trackReloadWork: reloadSafety.track })
 
   // The session a live voice call is recording into, pinned at call start. History
   // rewrites are held for that session only, so other sessions stay fully editable.
@@ -200,7 +202,7 @@ export function GPTChatPage() {
       }
     | undefined
   >(undefined)
-  const { globalDraft, setGlobalDraft } = useDraft()
+  const { globalDraft, setGlobalDraft } = useDraft(reloadSafety.acquire)
 
   // Monitor footer height to adjust main content padding
   useEffect(() => {
@@ -382,6 +384,16 @@ export function GPTChatPage() {
     canInsert: !chatLoading,
     scrollModeRef,
   })
+
+  useReloadBlocker(
+    reloadSafety,
+    configLoading ||
+      configOpen ||
+      chatLoading ||
+      voiceCallSessionId !== null ||
+      Boolean(editingMessage || pendingLinkChange || prefillDraft) ||
+      insertingAt !== null,
+  )
 
   const handleClearChats = useCallback(async () => {
     await clearMessages()
@@ -725,6 +737,7 @@ export function GPTChatPage() {
             onCallSessionChange={setVoiceCallSessionId}
             locked={voiceLocked}
             isSidebarOpen={configOpen}
+            reloadSafety={reloadSafety}
             onConfigChange={handleChatSwitchChange}
             prefillDraft={prefillDraft}
             onPrefillUsed={() => setPrefillDraft(undefined)}
@@ -779,6 +792,7 @@ export function GPTChatPage() {
           <UpgradeNotification
             from={upgradeInfo.from}
             to={upgradeInfo.to}
+            reloadSafety={reloadSafety}
             onClose={() => setUpgradeInfo(null)}
             onIgnore={() => ignoreVersion(upgradeInfo.to)}
           />

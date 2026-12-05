@@ -6,13 +6,14 @@ import {
   privateSentryArtifactPlugin,
   privateSentryOptions,
 } from './private-sentry-maps.mjs'
+import { routeAssetHints } from './route-asset-hints.ts'
 
 export default defineConfig(async ({ command }): Promise<UserConfig> => {
   const privateMaps = isPrivateSourceMapBuild(
     command,
     process.env.CHAT_SENTRY_PRIVATE_SOURCE_MAPS,
   )
-  const plugins: PluginOption[] = [react()]
+  const plugins: PluginOption[] = [react(), routeAssetHints()]
   if (privateMaps) {
     // Import and instantiate the standard plugin only for the approved private build.
     const { sentryVitePlugin } = await import('@sentry/vite-plugin')
@@ -52,41 +53,14 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       rolldownOptions: {
         output: {
           manualChunks(id: string) {
-            // React core - cached long-term, rarely changes
+            // Keep React stable across app releases. Default chunking keeps
+            // optional renderer dependencies in their owning routes/features.
             if (
               /node_modules\/(react|react-dom|react-router|react-router-dom)\//.test(
                 id,
               )
             ) {
               return 'vendor-react'
-            }
-            // Markdown rendering pipeline - heavy, only needed for chat messages
-            if (
-              /node_modules\/(react-markdown|remark-gfm|remark-math|rehype-katex|rehype-raw)\//.test(
-                id,
-              )
-            ) {
-              return 'vendor-markdown'
-            }
-            // Syntax highlighting
-            if (id.includes('node_modules/highlight.js/')) {
-              return 'vendor-hljs'
-            }
-            // KaTeX CSS + fonts
-            if (id.includes('node_modules/katex/')) {
-              return 'vendor-katex'
-            }
-            // Local database layer
-            if (id.includes('node_modules/pouchdb-browser/')) {
-              return 'vendor-pouchdb'
-            }
-            // Radix UI primitives
-            if (id.includes('node_modules/@radix-ui/')) {
-              return 'vendor-radix'
-            }
-            // Payment - rarely used
-            if (id.includes('node_modules/@stripe/')) {
-              return 'vendor-stripe'
             }
           },
         },

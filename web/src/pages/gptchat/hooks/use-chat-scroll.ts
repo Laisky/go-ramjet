@@ -578,15 +578,50 @@ export function useChatScroll({
     const target = contentRef?.current || document.body
     if (!target) return
 
+    let active = true
+    let pendingFrame: number | null = null
     const observer = new ResizeObserver(() => {
-      requestAnimationFrame(() => {
-        clampScrollPosition('content-resize')
+      if (!active || pendingFrame !== null) return
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = null
+        if (!active) return
+
+        // Lazy formatting can move the existing anchor without a messages
+        // update. Where the user is following, use the same target as a
+        // streaming update, even if the resize made it no longer near bottom.
+        // Read the mode in this frame so a wheel gesture or lock wins.
+        if (
+          scrollModeRef.current === 'auto-follow' &&
+          !pendingSessionScrollRef.current &&
+          messages.length > 0
+        ) {
+          const { scrollTop } = getScrollMetrics()
+          const targetScrollTop = getContentMaxScroll()
+          if (Math.abs(scrollTop - targetScrollTop) > 1) {
+            // CSS sets smooth scrolling on the document. Geometry repair
+            // is immediate, not a competing animation on each resize.
+            scrollToPosition(targetScrollTop, 'instant')
+          }
+        } else {
+          clampScrollPosition('content-resize')
+        }
       })
     })
 
     observer.observe(target)
-    return () => observer.disconnect()
-  }, [contentRef, clampScrollPosition])
+    return () => {
+      active = false
+      observer.disconnect()
+      if (pendingFrame !== null) cancelAnimationFrame(pendingFrame)
+    }
+  }, [
+    contentRef,
+    clampScrollPosition,
+    getContentMaxScroll,
+    getScrollMetrics,
+    messages.length,
+    scrollToPosition,
+  ])
 
   const handleLoadOlder = useCallback(() => {
     const { scrollTop, scrollHeight } = getScrollMetrics()
