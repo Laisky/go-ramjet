@@ -15,8 +15,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/Laisky/zap/zaptest/observer"
@@ -117,7 +116,7 @@ func embeddingTestContext(t *testing.T, parent context.Context, logger glog.Logg
 		UserName: "embedding-test-user", Token: "sk-SYNTHETIC-EMBEDDING-AUTH", OpenaiToken: "sk-SYNTHETIC-EMBEDDING-AUTH",
 		APIBase: serverURL, AllowedModels: []string{"gpt-4.1"}, IsFree: free, BYOK: !free,
 	})
-	gmw.SetLogger(ctx, logger)
+	log.SetLogger(ctx, logger)
 	return ctx, recorder
 }
 

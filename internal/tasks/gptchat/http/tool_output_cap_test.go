@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
@@ -23,7 +22,7 @@ func TestCapToolOutput_Summarize(t *testing.T) {
 		return "summary", nil
 	}
 
-	ctx := gmw.SetLogger(context.Background(), log.Logger)
+	ctx := log.SetLogger(context.Background(), log.Logger)
 	user := &config.UserConfig{UserName: "u"}
 	frontendReq := &FrontendReq{Messages: []FrontendReqMessage{{Role: OpenaiMessageRoleUser, Content: FrontendReqMessageContent{StringContent: "hello"}}}}
 	big := strings.Repeat("a", maxToolOutputBytes+123)
@@ -43,7 +42,7 @@ func TestCapToolOutput_FallbackTruncate(t *testing.T) {
 		return "", errors.New("boom")
 	}
 
-	ctx := gmw.SetLogger(context.Background(), log.Logger)
+	ctx := log.SetLogger(context.Background(), log.Logger)
 	user := &config.UserConfig{UserName: "u"}
 	frontendReq := &FrontendReq{Messages: []FrontendReqMessage{{Role: OpenaiMessageRoleUser, Content: FrontendReqMessageContent{StringContent: "hello"}}}}
 	big := strings.Repeat("b", maxToolOutputBytes+999)

@@ -6,8 +6,8 @@ import (
 	"net/http"
 
 	gconfig "github.com/Laisky/go-config/v2"
-	utils "github.com/Laisky/go-utils/v6"
-	"github.com/Laisky/go-utils/v6/json"
+	utils "github.com/Laisky/go-utils/v7"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 

@@ -10,8 +10,7 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
@@ -50,7 +49,7 @@ func RegisterSPA(r *gin.Engine, distDir string) error {
 
 	// indexHandler serves the SPA index for request context c and returns no value.
 	indexHandler := func(c *gin.Context) {
-		logger := gmw.GetLogger(c)
+		logger := log.GetLogger(c)
 
 		c.Header("Cache-Control", "no-store")
 		indexBytes, err := readSPAIndex(distFS)
@@ -72,7 +71,7 @@ func RegisterSPA(r *gin.Engine, distDir string) error {
 	r.GET("/", indexHandler)
 
 	r.NoRoute(func(c *gin.Context) {
-		logger := gmw.GetLogger(c)
+		logger := log.GetLogger(c)
 
 		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
 			c.Status(http.StatusNotFound)

@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/library/ssosession"

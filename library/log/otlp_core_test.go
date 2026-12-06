@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	logSDK "github.com/Laisky/go-utils/v6/log"
+	logSDK "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/stretchr/testify/require"

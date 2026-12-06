@@ -10,11 +10,12 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	"github.com/Laisky/go-utils/v6/json"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // OpenAIResponsesTool defines a tool in the OpenAI Responses API schema.
@@ -434,7 +435,7 @@ func parseStreamingResponses(
 	resp *http.Response,
 ) (*OpenAIResponsesResp, error) {
 	deps := UpstreamDeps{
-		Logger:     gmw.GetLogger(ctx),
+		Logger:     ramjetlog.GetLogger(ctx),
 		StreamSink: GinStreamSink(ctx),
 		OnContentStreamed: func() {
 			markResponseContentStreamed(ctx)
@@ -486,7 +487,7 @@ func callUpstreamResponses(
 ) (*OpenAIResponsesResp, http.Header, error) {
 	deps := UpstreamDeps{
 		User:          user,
-		Logger:        gmw.GetLogger(ctx),
+		Logger:        ramjetlog.GetLogger(ctx),
 		RequestHeader: ctx.Request.Header,
 		RawQuery:      ctx.Request.URL.RawQuery,
 		StreamSink:    GinStreamSink(ctx),

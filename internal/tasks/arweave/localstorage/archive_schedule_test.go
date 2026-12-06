@@ -11,8 +11,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/stretchr/testify/require"
 
@@ -106,37 +105,41 @@ func TestSaveUrlContentLooksUpEachURLOnce(t *testing.T) {
 
 // archiveLookupContext is what the archive lookup observed about its context.
 type archiveLookupContext struct {
-	deadline     time.Duration
-	hasDeadline  bool
-	ginReachable bool
-	traceID      any
-	err          error
+	deadline         time.Duration
+	hasDeadline      bool
+	requestReachable bool
+	traceID          any
+	err              error
 }
 
 // TestCacheHandlerDetachesArchiveScheduling requires the archive lookup to outlive
 // the request without holding on to it: it is bounded by its own deadline, it is not
 // canceled when the request ends, and the recycled gin context is not reachable.
 func TestCacheHandlerDetachesArchiveScheduling(t *testing.T) {
+	type markerKey struct{}
+	tid := gutils.JaegerTracingID("deadbeef:cafe::1")
+	requestCtx := context.WithValue(t.Context(), markerKey{}, "request-local value")
+	requestCtx = context.WithValue(requestCtx, gutils.TracingKey, tid)
 	observed := make(chan archiveLookupContext, 1)
 	bodies := newBodyRecorder(1)
 	useProxySources(t, bodies.loader("live-content"), failingLoader(errors.New("archive miss")), 0)
 	useArchiveSeams(t, func(ctx context.Context, _ string) (bool, error) {
 		deadline, ok := ctx.Deadline()
-		ginReachable := ctx.Value(gmw.CtxKeyGin) != nil
+		requestReachable := ctx.Value(markerKey{}) != nil
 		observed <- archiveLookupContext{
 			deadline: time.Until(deadline), hasDeadline: ok,
-			ginReachable: ginReachable, traceID: ctx.Value(gutils.TracingKey), err: ctx.Err(),
+			requestReachable: requestReachable, traceID: ctx.Value(gutils.TracingKey), err: ctx.Err(),
 		}
 		return true, nil
 	}, nil, nil)
 
-	recorder := serveCacheHandler("http://public.example/page")
+	recorder := serveCacheHandlerWithContext(requestCtx, "http://public.example/page")
 	require.Equal(t, 200, recorder.Code)
 	lookup := <-observed
 	require.True(t, lookup.hasDeadline, "archive scheduling must be bounded in time")
 	require.LessOrEqual(t, lookup.deadline, archiveScheduleTimeout)
-	require.False(t, lookup.ginReachable, "the detached scheduler must not retain the recycled gin context")
-	require.NotNil(t, lookup.traceID, "the request's trace id is kept for correlation")
+	require.False(t, lookup.requestReachable, "the detached scheduler must not retain the recycled gin context")
+	require.Equal(t, tid, lookup.traceID, "the request's trace id is kept for correlation")
 	require.NoError(t, lookup.err)
 	requireNoProxyGoroutines(t)
 	bodies.requireAllClosed(t)

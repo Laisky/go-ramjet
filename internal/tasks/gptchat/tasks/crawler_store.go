@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	"github.com/Laisky/go-utils/v6/json"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/laisky-blog-graphql/library/crawleregress"
 	"github.com/Laisky/zap"
 	"github.com/redis/go-redis/v9"
 
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	rutils "github.com/Laisky/go-ramjet/library/redis"
 )
 
@@ -109,7 +109,7 @@ func SaveCrawlRecord(ctx context.Context, record *CrawlRecord) error {
 		return errors.New("url is empty")
 	}
 
-	logger := gmw.GetLogger(ctx).Named("crawler_store").With(
+	logger := ramjetlog.GetLogger(ctx).Named("crawler_store").With(
 		zap.String("task_id", record.TaskID),
 		zap.String("url", record.URL),
 	)

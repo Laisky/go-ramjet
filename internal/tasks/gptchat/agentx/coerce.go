@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	"github.com/Laisky/go-utils/v6/json"
+	"github.com/Laisky/go-utils/v7/json"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/agentx/model"
 	httppkg "github.com/Laisky/go-ramjet/internal/tasks/gptchat/http"

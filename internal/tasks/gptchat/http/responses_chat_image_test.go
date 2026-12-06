@@ -16,11 +16,11 @@ import (
 	"testing"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // hugeImageCount is a request-controlled image count far beyond any sane limit.
@@ -61,7 +61,7 @@ func imageTestContextWithRecorder(t *testing.T, handler http.HandlerFunc) (*gin.
 	rec := httptest.NewRecorder()
 	gctx, _ := gin.CreateTestContext(rec)
 	gctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", nil)
-	gmw.SetLogger(gctx, logger)
+	ramjetlog.SetLogger(gctx, logger)
 	return gctx, rec
 }
 

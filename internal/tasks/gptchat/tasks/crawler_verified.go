@@ -9,7 +9,6 @@ import (
 
 	md "github.com/JohannesKaufmann/html-to-markdown/v2"
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 
 	"github.com/Laisky/laisky-blog-graphql/library/crawleregress"
 	rlibs "github.com/Laisky/laisky-blog-graphql/library/db/redis"
@@ -175,7 +174,7 @@ func processHTMLCrawlerTask(ctx context.Context, task *rlibs.HTMLCrawlerTask) er
 	}
 	ctx, capture := withCrawlerFailureCapture(ctx, task)
 	logger := log.Logger.Named("run_dynamic_web_crawler.verified_crawler_task")
-	ctx = gmw.SetLogger(ctx, logger)
+	ctx = log.SetLogger(ctx, logger)
 	startedAt := time.Now()
 	// Publication errors belong to this reviewed boundary; the outer loop retains backoff without emitting them again.
 	publishFailure := func(publishErr error, cleanup bool) error {

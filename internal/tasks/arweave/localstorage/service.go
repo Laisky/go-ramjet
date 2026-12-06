@@ -12,8 +12,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/zap"
 	"github.com/minio/minio-go/v7"
 
@@ -79,7 +78,7 @@ type taskItem struct {
 // queue is full (errArchiveQueueFull); a url that is not queued is not left marked.
 // Every outcome is counted in archiveScheduleOutcomes.
 func SaveUrlContent(ctx context.Context, item taskItem) error {
-	logger := gmw.GetLogger(ctx).With(zap.String("url", item.url))
+	logger := log.GetLogger(ctx).With(zap.String("url", item.url))
 
 	if _, pending := runningUrls.LoadOrStore(item.url, struct{}{}); pending {
 		archiveScheduleOutcomes.Add(schedulePending, 1)

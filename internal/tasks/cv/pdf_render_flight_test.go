@@ -15,11 +15,12 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/gin-gonic/gin"
 	"github.com/minio/minio-go/v7"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/semaphore"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // blockingPDFRenderer is a slow PDF renderer that holds every render until release is closed or ctx ends.
@@ -220,7 +221,7 @@ func TestPDFServiceSharedRenderIsBounded(t *testing.T) {
 		service, _, _ := newFlightTestPDFService(t, renderer, &fakeContentStore{payload: ContentPayload{Content: "# Hung CV"}})
 
 		started := time.Now()
-		callerCtx, cancelCaller := context.WithCancel(gmw.SetLogger(context.Background(), logger))
+		callerCtx, cancelCaller := context.WithCancel(ramjetlog.SetLogger(context.Background(), logger))
 		var callerErr error
 		var wg sync.WaitGroup
 		wg.Go(func() {
@@ -432,7 +433,7 @@ func TestDownloadPDFRefreshLoadFailureLoggedOnce(t *testing.T) {
 		for i := range burst {
 			wg.Go(func() {
 				ginCtx, recorder := newCVTestContext(http.MethodGet, "/cv/pdf")
-				gmw.SetLogger(ginCtx, logger)
+				ramjetlog.SetLogger(ginCtx, logger)
 				h.downloadPDF(ginCtx)
 				codes[i] = recorder.Code
 			})
@@ -494,7 +495,7 @@ func TestDownloadPDFHungRefreshLoggedOnce(t *testing.T) {
 		h := &handler{store: content, pdfStore: pdfStore, pdfService: service}
 
 		ginCtx, recorder := newCVTestContext(http.MethodGet, "/cv/pdf")
-		gmw.SetLogger(ginCtx, logger)
+		ramjetlog.SetLogger(ginCtx, logger)
 		h.downloadPDF(ginCtx)
 		require.Equal(t, http.StatusNotFound, recorder.Code)
 		synctest.Wait()

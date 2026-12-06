@@ -9,9 +9,8 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	"github.com/Laisky/go-utils/v6/json"
+	gutils "github.com/Laisky/go-utils/v7"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
 
 	"github.com/Laisky/go-ramjet/library/log"
@@ -68,7 +67,7 @@ func WithMaxTokens(n int) OneshotOption {
 //   - answer: assistant message content.
 func OneshotChat(ctx context.Context, apiBase, apiKey, model, systemPrompt, userPrompt string,
 	opts ...OneshotOption) (answer string, err error) {
-	logger := gmw.GetLogger(ctx).Named("oneshot_chat")
+	logger := log.GetLogger(ctx).Named("oneshot_chat")
 	options := oneshotOptions{maxTokens: 20000}
 	for _, opt := range opts {
 		opt(&options)

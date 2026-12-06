@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/library/egress"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
@@ -54,7 +55,7 @@ const sniffLen = 512
 // requestBackgroundWork. A failure after streaming began aborts the transfer.
 func CacheHandler(ctx *gin.Context) {
 	targetUrl := strings.TrimSpace(ctx.Query("url"))
-	logger := gmw.GetLogger(ctx).With(zap.String("target_url", targetUrl))
+	logger := ramjetlog.GetLogger(ctx).With(zap.String("target_url", targetUrl))
 	if _, err := url.ParseRequestURI(targetUrl); err != nil {
 		abortTargetError(ctx, logger, errors.WithStack(&invalidTargetError{cause: err}))
 		return

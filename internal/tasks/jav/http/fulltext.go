@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 	gset "github.com/deckarep/golang-set/v3"
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"

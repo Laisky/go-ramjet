@@ -1,5 +1,6 @@
 """Pure driver contracts: no Go, browser, GitHub API, dependency install or network."""
 
+import base64
 import contextlib
 import importlib.util
 import io
@@ -538,7 +539,7 @@ class ReviewedSDKTransitionContracts(unittest.TestCase):
             modfile.write_bytes(b'module example.test/module\n')
             checksum = 'h1:synthetic-zip'
             line = probe.hashlib.sha256(modfile.read_bytes()).hexdigest() + '  go.mod\n'
-            modsum = 'h1:' + probe.base64.b64encode(probe.hashlib.sha256(line.encode()).digest()).decode()
+            modsum = 'h1:' + base64.b64encode(probe.hashlib.sha256(line.encode()).digest()).decode()
             modfile.with_suffix('.zip').write_bytes(b'synthetic archive; actual verification is mocked')
             modfile.with_suffix('.ziphash').write_text(checksum)
             entry = {'Path': 'example.test/module', 'Version': 'v1.0.0', 'Sum': checksum,

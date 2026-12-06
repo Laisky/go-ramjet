@@ -3,7 +3,7 @@ package memoryx
 import (
 	"strings"
 
-	"github.com/Laisky/go-utils/v6/agents/memory"
+	"github.com/Laisky/go-utils/v7/agents/memory"
 )
 
 // preserveSystemMessageItems keeps original system messages unchanged while using memory-prepared items.

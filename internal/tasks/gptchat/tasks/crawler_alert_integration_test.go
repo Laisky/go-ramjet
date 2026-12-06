@@ -11,8 +11,7 @@ import (
 	"testing"
 	"time"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/laisky-blog-graphql/library/crawleregress"
 	rlibs "github.com/Laisky/laisky-blog-graphql/library/db/redis"
 	"github.com/Laisky/zap"
@@ -87,7 +86,7 @@ func TestVerifiedWorkerActualAlertAndCuratedJSON(t *testing.T) {
 	}
 	task := verifiedTestTask()
 	task.TaskID = "37b25fb8-4974-4a11-a5f5-b2f6c296025c"
-	require.NoError(t, processHTMLCrawlerTask(gmw.SetLogger(ctx, private), task))
+	require.NoError(t, processHTMLCrawlerTask(appLog.SetLogger(ctx, private), task))
 	require.Equal(t, 2, publications)
 	require.NotEmpty(t, encoded.String())
 	require.Contains(t, encoded.String(), "\"stage\":\"render\"")

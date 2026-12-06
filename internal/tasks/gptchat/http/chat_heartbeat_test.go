@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -44,13 +44,14 @@ func newHeartbeatTestStream(t *testing.T, userAgent string) *heartbeatTestStream
 
 	rec := httptest.NewRecorder()
 	gctx, _ := gin.CreateTestContext(rec)
-	lock := &sync.RWMutex{}
-	gctx.Set(string(gmw.CtxKeyLock), lock)
 
 	reqCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	gctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", nil).WithContext(reqCtx)
 	gctx.Request.Header.Set("User-Agent", userAgent)
+	gmw.LockableMw()(gctx)
+	lock, err := gmw.GetLockFromCtx(gmw.Ctx(gctx))
+	require.NoError(t, err)
 
 	return &heartbeatTestStream{gctx: gctx, rec: rec, lock: lock, cancel: cancel}
 }
@@ -214,7 +215,7 @@ func TestEnableHeartBeatForStreamReqStopSurvivesPanickedWriter(t *testing.T) {
 // writer lock disables heartbeats instead of writing unsynchronized frames.
 func TestEnableHeartBeatForStreamReqWithoutLock(t *testing.T) {
 	s := newHeartbeatTestStream(t, safariUserAgent)
-	s.gctx.Keys = nil
+	s.gctx.Request = s.gctx.Request.WithContext(t.Context())
 
 	stop := enableHeartBeatForStreamReq(s.gctx)
 	time.Sleep(10 * safariStreamHeartbeatInterval)
@@ -277,9 +278,9 @@ func TestHeartbeatNeverInterleavesWithStreamChunks(t *testing.T) {
 
 	rec := &slowFlushRecorder{ResponseRecorder: httptest.NewRecorder(), delay: 100 * time.Microsecond}
 	gctx, _ := gin.CreateTestContext(rec)
-	gctx.Set(string(gmw.CtxKeyLock), &sync.RWMutex{})
 	gctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", nil)
 	gctx.Request.Header.Set("User-Agent", chromeUserAgent)
+	gmw.LockableMw()(gctx)
 
 	stop := enableHeartBeatForStreamReq(gctx)
 	t.Cleanup(stop)

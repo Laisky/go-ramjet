@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/stretchr/testify/require"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // scriptedContentStore is a versioned content store whose reads can fail on demand, and which can hold one read,
@@ -61,7 +62,7 @@ func (s *scriptedContentStore) Load(ctx context.Context) (ContentPayload, error)
 func requestCVPDF(h *handler, logger glog.Logger) int {
 	ginCtx, recorder := newCVTestContext(http.MethodGet, "/cv/pdf")
 	if logger != nil {
-		gmw.SetLogger(ginCtx, logger)
+		ramjetlog.SetLogger(ginCtx, logger)
 	}
 	h.downloadPDF(ginCtx)
 	return recorder.Code
