@@ -3,7 +3,7 @@
 ## Reproducible commands
 
 Use Node.js 24.21.0, the production and CI LTS runtime, and enable Corepack.
-The repository root and `web/package.json` both pin pnpm 12.9.1. The root
+The repository root and `web/package.json` both pin pnpm 12.26.0. The root
 manifest exists because Corepack selects its executable before pnpm processes
 `-C web`; omitting the root pin can select an incompatible major version.
 
