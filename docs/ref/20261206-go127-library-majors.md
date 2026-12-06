@@ -15,6 +15,8 @@ records now use route templates, integer status and byte counts, and a
 duration instead of the old formatted URL and cost fields. Requests keep
 the legacy Jaeger response header for compatibility, and also carry a
 server-generated request ID and standard W3C trace context when present.
+When only a Jaeger header is available, logs record just its decoded trace ID,
+not the complete header with span IDs and flags.
 No change is required to application authentication or request payloads.
 
 FileIO-based memory chooses native atomic commits only when the server

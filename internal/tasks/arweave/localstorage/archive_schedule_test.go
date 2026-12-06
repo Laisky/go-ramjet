@@ -260,3 +260,18 @@ func TestCacheHandlerEndsHungArchiveLookup(t *testing.T) {
 	require.ErrorIs(t, cause, context.DeadlineExceeded, "the failure is attributed to the deadline")
 	bodies.requireAllClosed(t)
 }
+
+// TestArchiveScheduleLogRetainsOnlyLegacyTraceID keeps the archive correlation
+// field consistent with HTTP logs without recording the full tracing header.
+func TestArchiveScheduleLogRetainsOnlyLegacyTraceID(t *testing.T) {
+	entries, _ := installArchiveTestLogger(t)
+	const header = gutils.JaegerTracingID("00DEADBEEF:001234:009abc:01")
+	ctx := context.WithValue(t.Context(), gutils.TracingKey, header)
+
+	logScheduleFailure(ctx, "https://public.example/page", errArchiveQueueFull)
+
+	warnings := entries.FilterMessage("skip url archiving").All()
+	require.Len(t, warnings, 1)
+	require.Equal(t, "deadbeef", warnings[0].ContextMap()["trace_id"])
+	require.NotContains(t, warnings[0].ContextMap(), gutils.TracingKey.String())
+}

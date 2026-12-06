@@ -20,13 +20,15 @@ func requestTraceMiddleware(logger glog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx := propagation.TraceContext{}.Extract(c.Request.Context(), propagation.HeaderCarrier(c.Request.Header))
 		tid := gutils.JaegerTracingID(c.Request.Header.Get(gutils.TracingKey.String()))
-		if _, _, _, _, err := tid.Parse(); err != nil {
+		legacyTraceID := log.LegacyTraceID(tid)
+		if legacyTraceID == "" {
 			generated, genErr := gutils.NewJaegerTracingID(0, 0, 0, 0)
 			if genErr != nil {
 				logger.Warn("generate request correlation id", zap.Error(genErr))
 				tid = ""
 			} else {
 				tid = generated
+				legacyTraceID = log.LegacyTraceID(generated)
 			}
 		}
 		if tid != "" {
@@ -36,8 +38,8 @@ func requestTraceMiddleware(logger glog.Logger) gin.HandlerFunc {
 		c.Request = c.Request.WithContext(ctx)
 		// v8 decorates an existing logger and adds trace_id for W3C spans. Force
 		// neither a global slog default nor a duplicate trace_id for those spans.
-		if tid != "" && gmw.TraceID(ctx) == "" {
-			gmw.SetLogger(c, log.Slog(logger).With(slog.String("trace_id", tid.String())))
+		if legacyTraceID != "" && gmw.TraceID(ctx) == "" {
+			gmw.SetLogger(c, log.Slog(logger).With(slog.String("trace_id", legacyTraceID)))
 		}
 		c.Next()
 	}

@@ -63,3 +63,32 @@ func TestHTTPMiddlewarePreservesRequestLogging(t *testing.T) {
 	}
 	require.Len(t, entries.All(), 2)
 }
+
+// TestLegacyCorrelationUsesOnlyTraceID checks that the full legacy header stays
+// on the HTTP response while access and handler logs retain only the parsed ID.
+func TestLegacyCorrelationUsesOnlyTraceID(t *testing.T) {
+	core, entries := observer.New(zap.DebugLevel)
+	logger, err := glog.NewConsoleWithName("legacy", glog.LevelDebug, zap.WrapCore(func(_ zapcore.Core) zapcore.Core { return core }))
+	require.NoError(t, err)
+	router := gin.New()
+	installHTTPMiddleware(router, logger)
+	const legacy = "00DEADBEEF:001234:009abc:01"
+	router.GET("/legacy", func(c *gin.Context) {
+		ctx := c.Request.Context()
+		require.Equal(t, gutils.JaegerTracingID(legacy), ctx.Value(gutils.TracingKey))
+		log.GetLogger(ctx).Info("legacy handler")
+		c.Status(http.StatusNoContent)
+	})
+	req := httptest.NewRequest(http.MethodGet, "/legacy", nil)
+	req.Header.Set(gutils.TracingKey.String(), legacy)
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+
+	require.Equal(t, http.StatusNoContent, res.Code)
+	require.Equal(t, legacy, res.Header().Get(gutils.TracingKey.String()))
+	require.Len(t, entries.All(), 2)
+	for _, entry := range entries.All() {
+		require.Equal(t, "deadbeef", entry.ContextMap()["trace_id"])
+		require.NotContains(t, entry.ContextMap(), gutils.TracingKey.String())
+	}
+}

@@ -102,8 +102,10 @@ func logScheduleFailure(ctx context.Context, target string, err error) {
 	}
 	if traceID := gmw.TraceID(ctx); traceID != "" {
 		fields = append(fields, zap.String("trace_id", traceID))
-	} else if traceID, ok := ctx.Value(gutils.TracingKey).(gutils.JaegerTracingID); ok {
-		fields = append(fields, zap.String("trace_id", traceID.String()))
+	} else if legacy, ok := ctx.Value(gutils.TracingKey).(gutils.JaegerTracingID); ok {
+		if traceID := log.LegacyTraceID(legacy); traceID != "" {
+			fields = append(fields, zap.String("trace_id", traceID))
+		}
 	}
 	if errors.Is(err, errArchiveQueueFull) {
 		log.ArchiveLogger().Warn("skip url archiving", append(fields, zap.String("category", scheduleQueueFull))...)
