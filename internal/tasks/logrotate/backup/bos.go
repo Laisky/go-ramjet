@@ -15,7 +15,7 @@ import (
 
 	"github.com/Laisky/errors/v2"
 	gconfig "github.com/Laisky/go-config/v2"
-	"github.com/Laisky/go-utils/v6"
+	"github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/zap"
 	"github.com/baidubce/bce-sdk-go/bce"
 	"github.com/baidubce/bce-sdk-go/services/bos"

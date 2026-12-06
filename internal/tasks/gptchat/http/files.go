@@ -8,19 +8,19 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"github.com/minio/minio-go/v7"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/s3"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
 // UploadFiles upload files
 func UploadFiles(ctx *gin.Context) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 
 	user, err := getUserByAuthHeader(ctx)
 	if web.AbortErr(ctx, err) {

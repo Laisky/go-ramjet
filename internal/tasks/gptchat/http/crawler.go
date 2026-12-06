@@ -13,8 +13,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/graphql"
 	"github.com/Laisky/laisky-blog-graphql/library/crawleregress"
 	"github.com/Laisky/zap"
@@ -31,7 +30,7 @@ import (
 // is always fetched through tenantEgressClient, and, like the crawler, at most
 // crawleregress.MaxResponseBytes of its body are read.
 func fetchStaticURLContent(ctx context.Context, url string) (content []byte, err error) {
-	logger := gmw.GetLogger(ctx).With(zap.String("url", url))
+	logger := log.GetLogger(ctx).With(zap.String("url", url))
 	logger.Debug("fetch static url", zap.String("url", url))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -117,8 +116,8 @@ func webSearch(ctx context.Context, query string, user *config.UserConfig) (resu
 	if user == nil || !user.BYOK {
 		return "", errors.New("Legacy Google Search requires a caller-owned credential")
 	}
-	logger := gmw.GetLogger(ctx).Named("web_search").With(zap.String("query", query))
-	ctx = gmw.SetLogger(ctx, logger)
+	logger := log.GetLogger(ctx).Named("web_search").With(zap.String("query", query))
+	ctx = log.SetLogger(ctx, logger)
 
 	// normalize query
 	query = strings.TrimSpace(query)

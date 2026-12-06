@@ -5,8 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/Laisky/zap/zaptest/observer"
@@ -35,7 +34,7 @@ func byokAuthAuditContext(t *testing.T, key string) (*gin.Context, *observer.Obs
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Request = httptest.NewRequest("GET", "/", nil)
 	ctx.Request.Header.Set("Authorization", "Bearer "+key)
-	gmw.SetLogger(ctx, logger)
+	log.SetLogger(ctx, logger)
 	return ctx, entries
 }
 

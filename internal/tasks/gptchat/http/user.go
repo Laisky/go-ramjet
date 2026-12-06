@@ -14,12 +14,12 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	gcompress "github.com/Laisky/go-utils/v6/compress"
-	gcrypto "github.com/Laisky/go-utils/v6/crypto"
-	"github.com/Laisky/go-utils/v6/json"
-	glog "github.com/Laisky/go-utils/v6/log"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
+	gcompress "github.com/Laisky/go-utils/v7/compress"
+	gcrypto "github.com/Laisky/go-utils/v7/crypto"
+	"github.com/Laisky/go-utils/v7/json"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"github.com/minio/minio-go/v7"
@@ -124,7 +124,7 @@ func readAllOrNotFound(r io.Reader) ([]byte, bool, error) {
 }
 
 func UploadUserConfig(ctx *gin.Context) {
-	logger := gmw.GetLogger(ctx)
+	logger := log.GetLogger(ctx)
 	apikey := strings.TrimSpace(ctx.Request.Header.Get("X-LAISKY-SYNC-KEY"))
 	if apikey == "" {
 		web.AbortErr(ctx, errors.New("empty apikey"))
@@ -183,7 +183,7 @@ func UploadUserConfig(ctx *gin.Context) {
 }
 
 func DownloadUserConfig(ctx *gin.Context) {
-	logger := gmw.GetLogger(ctx)
+	logger := log.GetLogger(ctx)
 	apikey := strings.TrimSpace(ctx.Request.Header.Get("X-LAISKY-SYNC-KEY"))
 
 	if apikey == "" {
@@ -272,7 +272,7 @@ type deleteUserConfigResponse struct {
 //     object store failure aborts the request with an error response.
 func DeleteUserConfig(ctx *gin.Context) {
 	setNoStoreHeaders(ctx)
-	logger := gmw.GetLogger(ctx)
+	logger := log.GetLogger(ctx)
 	syncKey := strings.TrimSpace(ctx.Request.Header.Get("X-LAISKY-SYNC-KEY"))
 	if syncKey == "" {
 		web.AbortErr(ctx, errors.New("empty apikey"))
@@ -393,7 +393,7 @@ func applyFreeRequestBounds(req *FrontendReq, promptTokenLimit int) (droppedMess
 func IsModelAllowed(ctx context.Context,
 	user *config.UserConfig,
 	req *FrontendReq) error {
-	logger := gmw.GetLogger(ctx)
+	logger := log.GetLogger(ctx)
 
 	if user != nil && user.BYOK && !user.IsFree {
 		return nil

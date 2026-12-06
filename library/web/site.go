@@ -4,7 +4,7 @@ import (
 	"strings"
 	"sync"
 
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 )
 

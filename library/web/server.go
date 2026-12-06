@@ -4,13 +4,14 @@ package web
 import (
 	"context"
 	stderrors "errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
@@ -23,13 +24,18 @@ var (
 
 func init() {
 	Server = gin.New()
+	installHTTPMiddleware(Server, log.Logger)
+}
 
-	Server.Use(
+// installHTTPMiddleware installs the app-owned logging, tracing, and request policies.
+func installHTTPMiddleware(router *gin.Engine, logger glog.Logger) {
+	router.Use(
 		gin.Recovery(),
+		requestTraceMiddleware(logger),
 		gmw.NewLoggerMiddleware(
 			gmw.WithLoggerMwColored(),
-			gmw.WithLevel(glog.LevelDebug.String()),
-			gmw.WithLogger(log.Logger),
+			gmw.WithLevel(slog.LevelDebug),
+			gmw.WithLogger(log.Slog(logger)),
 		),
 		gmw.LockableMw(),
 		securityMiddleware,

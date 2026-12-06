@@ -27,8 +27,8 @@
 - **Error single-processing rule:** Each error must be processed exactly once—either **returned** or **logged**, but never both.
 - **ORM philosophy:** ORMs can be inefficient; prefer the least DB pressure approach—use ORM mainly for **writes/updates**, and prefer **SQL for reads/conditions** whenever possible.
 - **GORM read guidance:** For reads, prefer `Model/Find/First` and express conditions via SQL joins/where; use `Scan` only when the result shape doesn’t match table structure.
-- **Request-scoped logging:** Any code path invoked by a request must use `gmw.GetLogger(c)` (not the global `logger.Logger`) because it carries request context.
-- **Logger best practices:** Call `gmw.GetLogger(c)` only once per function and store it locally; log errors with `zap.Error(err)`; prefer structured Zap fields over `fmt.Sprintf`; never swallow errors—return or log (but not both).
+- **Request-scoped logging:** Any code path invoked by a request must use `library/log.GetLogger(c)` (not the global `logger.Logger`) because it carries request context.
+- **Logger best practices:** Call `library/log.GetLogger(c)` only once per function and store it locally; log errors with `zap.Error(err)`; prefer structured Zap fields over `fmt.Sprintf`; never swallow errors—return or log (but not both).
 - **CSS rules:** Avoid `!important`; if you think you need it, refactor CSS to remove the need; avoid inline styles in HTML/JSX—use CSS classes.
 - **Web console logging:** When debugging in the web console, avoid logging objects; log **strings only** so output is easy to copy and analyze.
 - **Planning discipline:** Before any action (tool call or response), independently plan: check constraints/prereqs, order operations to avoid blocking later steps, assess risks, explore likely hypotheses, adapt to new observations, and use all available info sources.

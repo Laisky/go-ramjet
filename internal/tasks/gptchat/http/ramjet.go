@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"

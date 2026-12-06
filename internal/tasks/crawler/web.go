@@ -5,11 +5,12 @@ import (
 	"net/http"
 	"strings"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/library/db/mongosearch"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/searchbudget"
 	"github.com/Laisky/go-ramjet/library/web"
 )
@@ -56,7 +57,7 @@ func searchHandler(svc *Service) gin.HandlerFunc {
 			return
 		}
 		if err != nil {
-			gmw.GetLogger(ctx).Error("crawler search failed", zap.Error(err))
+			ramjetlog.GetLogger(ctx).Error("crawler search failed", zap.Error(err))
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "search failed"})
 			return
 		}

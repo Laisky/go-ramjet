@@ -3,7 +3,7 @@ package password
 import (
 	"testing"
 
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/stretchr/testify/require"
 )
 

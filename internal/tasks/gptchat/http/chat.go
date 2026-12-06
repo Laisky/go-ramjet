@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 )
 
 var (

@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	"github.com/Laisky/go-utils/v6/json"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/sync/errgroup"
@@ -107,7 +107,7 @@ var functionCallsRegexp = regexp.MustCompile(
 	`search_web\(\\?['"](?P<searchQuery>[^'"\)]*?)\\?['"]\)`)
 
 func (r *FrontendReq) embeddingGoogleSearch(gctx *gin.Context, user *config.UserConfig) {
-	logger := gmw.GetLogger(gctx)
+	logger := log.GetLogger(gctx)
 	logger.Debug("embedding google search")
 
 	if user == nil || !user.BYOK || len(r.Messages) == 0 {
@@ -296,7 +296,7 @@ func (r *FrontendReq) embeddingUrlContent(gctx *gin.Context, user *config.UserCo
 		return errors.Wrap(parentErr, "embed URL content")
 	}
 	if err != nil {
-		logger := gmw.GetLogger(gctx)
+		logger := log.GetLogger(gctx)
 		logger.Error("query mentioned urls", zap.Error(redactURLEmbeddingError(err)))
 		lastUserPrompt.Append("\n\n(some url content is not available)")
 	}

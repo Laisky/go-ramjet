@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	"github.com/Laisky/go-utils/v6/agents/files"
-	"github.com/Laisky/go-utils/v6/agents/memory"
+	"github.com/Laisky/go-utils/v7/agents/files"
+	"github.com/Laisky/go-utils/v7/agents/memory"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 )

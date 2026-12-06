@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	gutils "github.com/Laisky/go-utils/v6"
-	"github.com/Laisky/go-utils/v6/json"
+	gutils "github.com/Laisky/go-utils/v7"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/testify/require"
 	"github.com/gin-gonic/gin"
 

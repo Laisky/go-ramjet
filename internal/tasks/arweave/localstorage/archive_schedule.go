@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	glog "github.com/Laisky/go-utils/v6/log"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Laisky/go-ramjet/library/log"
 )
@@ -77,7 +78,10 @@ func scheduleArchive(requestCtx context.Context, logger glog.Logger, target stri
 // cancellation, and it holds no reference to the request or to its gin context,
 // which gin recycles for another request once the handler returns.
 func detachedArchiveContext(requestCtx context.Context, logger glog.Logger) context.Context {
-	ctx := gmw.SetLogger(context.Background(), logger)
+	ctx := log.SetLogger(context.Background(), logger)
+	if span := trace.SpanContextFromContext(requestCtx); span.IsValid() {
+		ctx = trace.ContextWithSpanContext(ctx, span)
+	}
 	if traceID := requestCtx.Value(gutils.TracingKey); traceID != nil {
 		ctx = context.WithValue(ctx, gutils.TracingKey, traceID)
 	}
@@ -96,8 +100,12 @@ func logScheduleFailure(ctx context.Context, target string, err error) {
 		zap.String("target_ref", log.ArchiveTargetRef(target)),
 		zap.Error(err),
 	}
-	if traceID, ok := ctx.Value(gutils.TracingKey).(gutils.JaegerTracingID); ok {
-		fields = append(fields, zap.String("trace_id", traceID.String()))
+	if traceID := gmw.TraceID(ctx); traceID != "" {
+		fields = append(fields, zap.String("trace_id", traceID))
+	} else if legacy, ok := ctx.Value(gutils.TracingKey).(gutils.JaegerTracingID); ok {
+		if traceID := log.LegacyTraceID(legacy); traceID != "" {
+			fields = append(fields, zap.String("trace_id", traceID))
+		}
 	}
 	if errors.Is(err, errArchiveQueueFull) {
 		log.ArchiveLogger().Warn("skip url archiving", append(fields, zap.String("category", scheduleQueueFull))...)

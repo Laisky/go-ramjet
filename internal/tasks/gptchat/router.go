@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/Laisky/errors/v2"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"github.com/stripe/stripe-go/v87"

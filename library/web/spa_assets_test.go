@@ -8,12 +8,13 @@ import (
 	"sync"
 	"testing"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // TestRegisterSPAAssetsNoDirectoryListing verifies the /assets route serves
@@ -148,7 +149,7 @@ func TestRegisterSPAMissingDistIsQuiet(t *testing.T) {
 
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
-		gmw.SetLogger(c, logger)
+		ramjetlog.SetLogger(c, logger)
 		c.Next()
 	})
 	require.NoError(t, RegisterSPA(r, distDir))

@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
@@ -189,7 +189,7 @@ func GatewayHandler(ctx *gin.Context) {
 		return
 	}
 
-	logger := gmw.GetLogger(ctx).With(
+	logger := log.GetLogger(ctx).With(
 		zap.String("method", ctx.Request.Method),
 		zap.String("fileKey", fileKey),
 	)

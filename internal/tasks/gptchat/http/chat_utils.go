@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	"github.com/Laisky/go-utils/v6/json"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
@@ -59,7 +60,7 @@ var safariStreamHeartbeatInterval = 5 * time.Second
 // returns. Calling stop more than once is safe.
 func enableHeartBeatForStreamReq(gctx *gin.Context) (stop func()) {
 	ctx := gmw.Ctx(gctx)
-	logger := gmw.GetLogger(gctx)
+	logger := ramjetlog.GetLogger(gctx)
 
 	if _, err := gmw.GetLockFromCtx(ctx); err != nil {
 		logger.Debug("stream heartbeat disabled: no writer lock in context", zap.Error(err))

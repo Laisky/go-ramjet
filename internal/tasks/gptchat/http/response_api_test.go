@@ -5,11 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	"github.com/Laisky/go-utils/v6/json"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -217,7 +216,8 @@ func TestParseStreamingResponses_ChatCompletionFallback(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Set(string(gmw.CtxKeyLock), &sync.RWMutex{})
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", nil)
+	gmw.LockableMw()(ctx)
 
 	chunk1 := OpenaiCompletionStreamResp{
 		ID:      "chatcmpl-1",
@@ -299,7 +299,8 @@ func TestParseStreamingResponses_ForwardsReasoningSummaryEvents(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Set(string(gmw.CtxKeyLock), &sync.RWMutex{})
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", nil)
+	gmw.LockableMw()(ctx)
 
 	data1, err := json.Marshal(map[string]any{
 		"type":        "response.reasoning_summary_part.added",

@@ -5,10 +5,12 @@ import (
 	"net/http"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	"github.com/Laisky/go-utils/v6/json"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // writeFinalToUI writes the final assistant answer to the client, either as SSE
@@ -33,7 +35,7 @@ func writeFinalToUI(
 	reasoningText string,
 	thinkingSteps []string,
 ) error {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	if frontendReq == nil {
 		return errors.New("empty frontend request")
 	}

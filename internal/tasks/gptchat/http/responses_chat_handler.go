@@ -8,14 +8,15 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	"github.com/Laisky/go-utils/v6/json"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/memoryx"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
@@ -77,7 +78,7 @@ func ChatHandler(ctx *gin.Context) {
 }
 
 func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	frontendReq, user, responsesReq, err := convert2UpstreamResponsesRequest(ctx)
 	if errors.Is(err, errFreeTextOnly) {
 		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{"err": err.Error()})
@@ -308,7 +309,7 @@ func executeToolCall(
 		User:         user,
 		FrontendReq:  frontendReq,
 		RawUserToken: GetRawUserToken(ctx),
-		Logger:       gmw.GetLogger(ctx),
+		Logger:       ramjetlog.GetLogger(ctx),
 	}
 	return ExecuteToolCallCtx(gmw.Ctx(ctx), deps, fc)
 }
@@ -375,7 +376,7 @@ func flattenResponsesInput(in any) ([]any, error) {
 // convert2UpstreamResponsesRequest parses the frontend request, applies feature switches,
 // enforces per-request bounds, and converts the request into the OpenAI Responses API schema.
 func convert2UpstreamResponsesRequest(ctx *gin.Context) (*FrontendReq, *config.UserConfig, *OpenAIResponsesReq, error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	var err error
 
 	user, err := getUserByAuthHeader(ctx)

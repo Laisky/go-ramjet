@@ -2,7 +2,7 @@
 package log
 
 import (
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 )
 
 // rootLoggerName is the application root logger name; reviewed alert scopes are named below it.

@@ -11,8 +11,8 @@ import (
 	"io"
 	"testing"
 
-	gcompress "github.com/Laisky/go-utils/v6/compress"
-	gcrypto "github.com/Laisky/go-utils/v6/crypto"
+	gcompress "github.com/Laisky/go-utils/v7/compress"
+	gcrypto "github.com/Laisky/go-utils/v7/crypto"
 	"github.com/stretchr/testify/require"
 )
 

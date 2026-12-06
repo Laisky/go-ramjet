@@ -101,3 +101,14 @@ commit. Optional issue-94 paired-service qualification is available there.
 The separate `Bolt verification` workflow is manually dispatched with a base
 commit for full head verification and the renderer benchmark. Select the
 candidate branch and record its exact commit before release qualification.
+
+## Current browser graph with decoupled middleware
+
+The two inherited baselines still use the exact SDK, crawler, and middleware
+profiles above. The current role now imports gin-middlewares/v8 and the
+application-owned Zap adapter, so the reviewed current-only dependency profile
+binds the complete sorted graph, including each module and `go.mod` checksum.
+It cannot be substituted for either historical role. The browser runner
+continues to reject missing cache data, changed dependencies, or module
+replacements before running the same six cells. The PR's current-browser smoke
+check remains unchanged.

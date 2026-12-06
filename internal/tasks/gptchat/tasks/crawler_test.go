@@ -6,9 +6,8 @@ import (
 	"os"
 	"testing"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	gconfig "github.com/Laisky/go-config/v2"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Laisky/go-ramjet/library/log"
@@ -33,7 +32,7 @@ func Test_dynamicFetchWorker(t *testing.T) {
 	log.Logger.ChangeLevel(glog.LevelDebug)
 
 	logger := log.Logger.Named("Test_dynamicFetchWorker")
-	ctx = gmw.SetLogger(ctx, logger)
+	ctx = log.SetLogger(ctx, logger)
 
 	content, _, err := dynamicFetchWorker(ctx, url, "xxx", true)
 	if err != nil {
@@ -69,7 +68,7 @@ func Test_dynamicFetchWorkerFallsBackToProxyOnDirectFetchError(t *testing.T) {
 		webFetchProxies = originalProxies
 	})
 
-	ctx := gmw.SetLogger(context.Background(), log.Logger.Named("Test_dynamicFetchWorkerFallsBackToProxyOnDirectFetchError"))
+	ctx := log.SetLogger(context.Background(), log.Logger.Named("Test_dynamicFetchWorkerFallsBackToProxyOnDirectFetchError"))
 
 	content, markdown, err := dynamicFetchWorker(ctx, "https://example.com", "", false)
 	require.NoError(t, err)
@@ -91,7 +90,7 @@ func Test_dynamicFetchWorkerFallsBackToProxyOnCloudflareChallenge(t *testing.T) 
 		webFetchProxies = originalProxies
 	})
 
-	ctx := gmw.SetLogger(context.Background(), log.Logger.Named("Test_dynamicFetchWorkerFallsBackToProxyOnCloudflareChallenge"))
+	ctx := log.SetLogger(context.Background(), log.Logger.Named("Test_dynamicFetchWorkerFallsBackToProxyOnCloudflareChallenge"))
 
 	content, markdown, err := dynamicFetchWorker(ctx, "https://example.com", "", true)
 	require.NoError(t, err)
@@ -113,7 +112,7 @@ func Test_dynamicFetchWorkerReturnsWrappedErrorWhenFallbackFails(t *testing.T) {
 		webFetchProxies = originalProxies
 	})
 
-	ctx := gmw.SetLogger(context.Background(), log.Logger.Named("Test_dynamicFetchWorkerReturnsWrappedErrorWhenFallbackFails"))
+	ctx := log.SetLogger(context.Background(), log.Logger.Named("Test_dynamicFetchWorkerReturnsWrappedErrorWhenFallbackFails"))
 
 	content, markdown, err := dynamicFetchWorker(ctx, "https://example.com", "", false)
 	require.Error(t, err)
@@ -125,7 +124,7 @@ func Test_dynamicFetchWorkerReturnsWrappedErrorWhenFallbackFails(t *testing.T) {
 
 func TestExtractHTMLBodyConvertsToMarkdownWithoutAPIKey(t *testing.T) {
 	body, markdown, err := ExtractHTMLBody(
-		gmw.SetLogger(context.Background(), log.Logger.Named("TestExtractHTMLBodyConvertsToMarkdownWithoutAPIKey")),
+		log.SetLogger(context.Background(), log.Logger.Named("TestExtractHTMLBodyConvertsToMarkdownWithoutAPIKey")),
 		"",
 		[]byte(`<html><body><h1>Title</h1><p>Hello world</p></body></html>`),
 		"",

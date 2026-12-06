@@ -21,7 +21,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
@@ -36,6 +36,7 @@ import (
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/agentx/tools"
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 	httppkg "github.com/Laisky/go-ramjet/internal/tasks/gptchat/http"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // ErrAgentLoopDisabled is returned when the server config has the agent
@@ -151,7 +152,7 @@ func handleAgentWithDeps(
 	inputs agentRunInputs,
 	override busOverride,
 ) error {
-	logger := gmw.GetLogger(gctx)
+	logger := ramjetlog.GetLogger(gctx)
 	if inputs.AgentCfg == nil {
 		return ErrAgentLoopDisabled
 	}

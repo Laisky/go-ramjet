@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
@@ -156,17 +156,12 @@ func newTestGinCtx(t *testing.T, body string) (*gin.Context, *httptest.ResponseR
 	// Stash the resolved user so getUserByAuthHeader skips the lookup.
 	ctx.Set("ctx_user", user)
 	ctx.Set("ctx_user_auth", user.Token)
-	// Install the gin-middlewares lock so GinStreamSink's CtxLock works
-	// without LockableMw running first.
-	ctx.Set("@laisky-gmw:lock", &sync.RWMutex{})
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/gptchat/api", strings.NewReader(body))
 	ctx.Request.Header.Set("content-type", "application/json")
 	ctx.Request.Header.Set("authorization", "Bearer "+user.Token)
+	gmw.LockableMw()(ctx)
 	return ctx, rec, user
 }
-
-// silence the gmw "unused" lint by referencing it once.
-var _ = gmw.GetGinCtxFromStdCtx
 
 // buildRegistry creates a tool.Registry with send_to_user + the
 // supplied fakes. Used by I2/I6 to bypass MCP discovery.
