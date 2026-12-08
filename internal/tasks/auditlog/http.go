@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	glog "github.com/Laisky/go-utils/v6/log"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 

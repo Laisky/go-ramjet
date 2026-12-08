@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	"github.com/Laisky/go-utils/v6/agents/memory"
+	"github.com/Laisky/go-utils/v7/agents/memory"
 )
 
 // ResponsesInputToMemoryItems converts Responses API input items into memory SDK items.

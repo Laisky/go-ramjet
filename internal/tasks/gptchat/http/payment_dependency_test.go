@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/stripe/stripe-go/v87"
@@ -63,7 +62,7 @@ func TestStableStripePaymentContract(t *testing.T) {
 			ctx := context.WithValue(t.Context(), paymentTraceKey{}, "request-scope")
 			c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, "/payment", strings.NewReader(`{"items":[{},{}]}`))
 			c.Request.Header.Set("Content-Type", "application/json")
-			gmw.SetLogger(c, log.Logger)
+			log.SetLogger(c, log.Logger)
 			PaymentHandler(c)
 			require.NotNil(t, received)
 			require.Equal(t, "request-scope", received.Context().Value(paymentTraceKey{}))

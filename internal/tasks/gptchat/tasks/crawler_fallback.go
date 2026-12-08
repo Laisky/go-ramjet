@@ -7,13 +7,14 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/laisky-blog-graphql/library/crawleregress"
 	rlibs "github.com/Laisky/laisky-blog-graphql/library/db/redis"
 	"github.com/Laisky/zap"
 	"github.com/yuin/goldmark/v2/extension"
 	"github.com/yuin/goldmark/v2/parser"
 	htmlrenderer "github.com/yuin/goldmark/v2/renderer/html"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // crawlerContent holds accepted content and its actual acquisition provenance.
@@ -110,7 +111,7 @@ func crawlerProviderURLPermitted(rawURL string) bool {
 // accepting only usable content with explicit provider provenance.
 func acquireCrawlerProviderContent(ctx context.Context, task *rlibs.HTMLCrawlerTask, directErr error) (*crawlerContent, error) {
 	if !crawlerProviderURLPermitted(task.Url) {
-		gmw.GetLogger(ctx).Named("crawler_provider_fallback").Debug("crawler provider fallback skipped by URL disclosure policy",
+		ramjetlog.GetLogger(ctx).Named("crawler_provider_fallback").Debug("crawler provider fallback skipped by URL disclosure policy",
 			zap.String("task_id", crawlerLogTaskID(task.TaskID)), zap.String("reason", "target_url_not_authorized"))
 		// Keep the original direct failure and diagnostics. In particular, do
 		// not transmit a sanitized but semantically different URL to a provider.
@@ -125,7 +126,7 @@ func acquireCrawlerProviderContent(ctx context.Context, task *rlibs.HTMLCrawlerT
 		return nil, directErr
 	}
 	orderWebFetchProxiesByPriority(proxies)
-	logger := gmw.GetLogger(ctx).Named("crawler_provider_fallback")
+	logger := ramjetlog.GetLogger(ctx).Named("crawler_provider_fallback")
 	code, stage := crawlerDiagnostic(directErr)
 	logger.Debug("crawler provider fallback started", zap.String("task_id", crawlerLogTaskID(task.TaskID)),
 		zap.String("direct_error_code", code), zap.String("direct_stage", stage))

@@ -11,8 +11,7 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/zap"
 
 	iconfig "github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
@@ -288,7 +287,7 @@ func fetchByWebFetchProxyPriority(ctx context.Context, targetURL string) (string
 
 	orderWebFetchProxiesByPriority(proxies)
 
-	logger := gmw.GetLogger(ctx).Named("fetch_by_web_fetch_proxy_priority").With(
+	logger := log.GetLogger(ctx).Named("fetch_by_web_fetch_proxy_priority").With(
 		zap.String("url", targetURL),
 		zap.Int("n_proxy", len(proxies)),
 	)

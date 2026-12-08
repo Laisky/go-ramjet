@@ -9,10 +9,10 @@ import (
 	"net/http"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // TranscriptRequest is the request struct for speech to text
@@ -50,7 +50,7 @@ type TranscriptionResponse struct {
 
 // Transcript transcribe audio to text
 func Transcript(ctx context.Context, user *config.UserConfig, req *TranscriptRequest) (respData *TranscriptionResponse, err error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	base, err := mediaInferenceBase(user)
 	if err != nil {
 		return nil, errors.Wrap(err, "select transcription upstream")

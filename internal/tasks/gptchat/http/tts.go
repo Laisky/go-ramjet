@@ -11,11 +11,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
@@ -65,7 +66,7 @@ func TTSHanler(gctx *gin.Context) {
 	if web.AbortErr(gctx, err) {
 		return
 	}
-	defer gutils.LogErr(resp.Body.Close, gmw.GetLogger(gctx))
+	defer gutils.LogErr(resp.Body.Close, ramjetlog.GetLogger(gctx))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		status := resp.StatusCode
 		if status < 400 || status > 599 {

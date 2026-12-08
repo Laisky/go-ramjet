@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
@@ -114,7 +114,7 @@ func registerCVRoutes(router gin.IRouter, h *handler, protect gin.HandlerFunc) {
 
 // getPageMeta returns resolved CV page metadata for the current request host/path.
 func (h *handler) getPageMeta(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := log.GetLogger(c)
 	meta := web.ResolveSiteMetadata(c.Request.Host, c.Request.URL.Path)
 	resp := pageMetaResponse{
 		Favicon: meta.Favicon,
@@ -131,7 +131,7 @@ func (h *handler) getPageMeta(c *gin.Context) {
 
 // getContent returns the stored CV markdown content.
 func (h *handler) getContent(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := log.GetLogger(c)
 	setCVAPIDiscoveryHeaders(c)
 
 	payload, err := h.store.Load(gmw.Ctx(c))
@@ -147,7 +147,7 @@ func (h *handler) getContent(c *gin.Context) {
 
 // listContentHistory returns the latest persisted CV content revisions for the editor.
 func (h *handler) listContentHistory(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := log.GetLogger(c)
 
 	items, err := h.store.ListHistory(gmw.Ctx(c), cvContentHistoryLimit)
 	if web.AbortErr(c, err) {
@@ -160,7 +160,7 @@ func (h *handler) listContentHistory(c *gin.Context) {
 
 // getContentVersion returns one persisted CV content revision selected from the history list.
 func (h *handler) getContentVersion(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := log.GetLogger(c)
 	versionID := strings.TrimSpace(c.Query("version_id"))
 
 	payload, err := h.store.LoadVersion(gmw.Ctx(c), versionID)
@@ -187,7 +187,7 @@ func (h *handler) getContentVersion(c *gin.Context) {
 
 // saveContent updates the stored CV markdown content.
 func (h *handler) saveContent(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := log.GetLogger(c)
 
 	var req contentRequest
 	if err := c.ShouldBindJSON(&req); web.AbortErr(c, err) {
@@ -240,7 +240,7 @@ func (h *handler) saveLatestContent(ctx context.Context, content string) (Conten
 // renderPDFPreview renders ad-hoc markdown into a PDF without persisting it,
 // allowing authenticated users to preview tailored CV variants.
 func (h *handler) renderPDFPreview(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := log.GetLogger(c)
 
 	if h.pdfService == nil {
 		c.AbortWithStatus(http.StatusServiceUnavailable)
@@ -275,7 +275,7 @@ func (h *handler) renderPDFPreview(c *gin.Context) {
 
 // downloadPDF streams the CV PDF file if configured.
 func (h *handler) downloadPDF(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := log.GetLogger(c)
 
 	cacheBuster := strings.TrimSpace(c.Query("ts"))
 	if h.pdfStore == nil {

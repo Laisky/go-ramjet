@@ -12,7 +12,7 @@ import (
 	"time"
 
 	gconfig "github.com/Laisky/go-config/v2"
-	logSDK "github.com/Laisky/go-utils/v6/log"
+	logSDK "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/stretchr/testify/require"

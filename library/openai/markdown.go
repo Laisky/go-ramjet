@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Laisky/errors/v2"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 )
 
 var rewriteToMarkdownPrompt = gutils.Dedent(`

@@ -7,9 +7,10 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 const httpStatusClientClosedRequest = 499
@@ -39,7 +40,7 @@ func AbortErr(ctx *gin.Context, err error) bool {
 		return false
 	}
 
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	if isContextCanceledErr(err) {
 		logger.Debug("request canceled", zap.Error(err))
 		ctx.AbortWithStatus(httpStatusClientClosedRequest)
@@ -87,7 +88,7 @@ var relayedRepresentationHeaders = []string{
 // clients parse an appended error, such as chat SSE, keep using AbortErr.
 func AbortStreamErr(ctx *gin.Context, err error) bool {
 	if err != nil && ctx.Writer.Written() {
-		logger := gmw.GetLogger(ctx)
+		logger := ramjetlog.GetLogger(ctx)
 		switch {
 		case isContextCanceledErr(err):
 			logger.Debug("stream canceled after the response was committed", zap.Error(err))

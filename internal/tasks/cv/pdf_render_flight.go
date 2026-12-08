@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"golang.org/x/sync/semaphore"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 const (
@@ -90,7 +91,7 @@ func (g *pdfFlights) join(ctx context.Context, key string, mode pdfFlightMode, w
 	defer g.mu.Unlock()
 	flight, ok := g.flights[key]
 	if !ok {
-		flightCtx, cancel := context.WithTimeout(gmw.SetLogger(context.Background(), gmw.GetLogger(ctx)), g.timeout)
+		flightCtx, cancel := context.WithTimeout(ramjetlog.SetLogger(context.Background(), ramjetlog.GetLogger(ctx)), g.timeout)
 		flight = &pdfFlight{done: make(chan struct{}), cancel: cancel, mode: mode}
 		g.flights[key] = flight
 		go g.run(flightCtx, key, flight, work)
@@ -135,7 +136,7 @@ func (g *pdfFlights) finish(ctx context.Context, key string, flight *pdfFlight, 
 	expectedStop := flight.mode == pdfReadOnlyFlight &&
 		(errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded))
 	if err != nil && abandoned && !expectedStop {
-		gmw.GetLogger(ctx).Error("shared cv pdf work failed after every caller left",
+		ramjetlog.GetLogger(ctx).Error("shared cv pdf work failed after every caller left",
 			zap.String("flight", key), zap.Error(err))
 	}
 }

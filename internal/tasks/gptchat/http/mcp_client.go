@@ -7,9 +7,10 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	"github.com/Laisky/go-utils/v6/json"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // MCPCallOption contains optional parameters for callMCPTool.
@@ -22,7 +23,7 @@ type MCPCallOption struct {
 // callMCPTool executes a tool against a remote MCP server.
 // When server.APIKey is empty, it falls back to opts.FallbackAPIKey if provided.
 func callMCPTool(ctx context.Context, server *MCPServerConfig, toolName string, args string, opts *MCPCallOption) (string, error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 
 	if server == nil {
 		return "", errors.New("nil mcp server")
@@ -154,7 +155,7 @@ func callMCPTool(ctx context.Context, server *MCPServerConfig, toolName string, 
 // "transport-level failure that should invalidate the cache". When hit is
 // false the cache has been dropped and the caller must re-probe.
 func tryCachedREST(ctx context.Context, server *MCPServerConfig, endpoint string, headers http.Header, auths []string, bodyBytes []byte) (string, error, bool) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	resp, callErr := doMCPPost(ctx, mcpHTTPClient(server), endpoint, headers, auths, bodyBytes)
 	if callErr != nil {
 		invalidateMCPTransport(server.URL)
@@ -190,7 +191,7 @@ func callMCPToolJSONRPC(ctx context.Context, server *MCPServerConfig, baseHeader
 			return result, nil
 		}
 		invalidateMCPTransport(server.URL)
-		gmw.GetLogger(ctx).Debug("cached json-rpc endpoint failed; falling back to full discovery",
+		ramjetlog.GetLogger(ctx).Debug("cached json-rpc endpoint failed; falling back to full discovery",
 			zap.String("endpoint", cached.Endpoint),
 			zap.Error(err))
 	}
@@ -202,7 +203,7 @@ func callMCPToolJSONRPC(ctx context.Context, server *MCPServerConfig, baseHeader
 // when non-nil it walks only the supplied candidates (used by the
 // transport cache fast path).
 func callMCPToolJSONRPCAt(ctx context.Context, server *MCPServerConfig, baseHeaders http.Header, auths []string, params map[string]any, endpoints []string) (string, error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	endpointCandidates := endpoints
 	if endpointCandidates == nil {
 		endpointCandidates = guessJSONRPCEndpoints(server)
@@ -318,7 +319,7 @@ type MCPToolDescriptor struct {
 // Consumed by the agent loop's curated-belt builder (agentx/tools); see
 // proposal §3.2 and §5.1. The proxy path does not call this.
 func DiscoverMCPTools(ctx context.Context, server *MCPServerConfig, opts *MCPCallOption) ([]MCPToolDescriptor, error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	if server == nil {
 		return nil, errors.New("nil mcp server")
 	}

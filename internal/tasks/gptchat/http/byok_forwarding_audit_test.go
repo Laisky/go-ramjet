@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
@@ -102,7 +101,7 @@ func TestBYOKAuditKeyExcludedFromLogs(t *testing.T) {
 	key := "sk-SYNTHETIC-ONLY-PRIVATE-KEY-0123456789"
 	logger, entries := embeddingTestLogger(t)
 	ctx := newAuthContext(key)
-	gmw.SetLogger(ctx, logger)
+	log.SetLogger(ctx, logger)
 	_, err := getUserByAuthHeader(ctx)
 	require.NoError(t, err)
 	logged := fmt.Sprint(entries.All())

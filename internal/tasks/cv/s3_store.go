@@ -11,9 +11,10 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"github.com/minio/minio-go/v7"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // S3Client defines the minimal S3 client behavior used by CV storage.
@@ -169,7 +170,7 @@ func (s *S3ContentStore) Save(ctx context.Context, content string) (ContentPaylo
 	}
 
 	payload := []byte(content)
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 
 	// removed, err := s.deleteContentNonCurrentVersions(ctx)
 	// if err != nil {
@@ -306,7 +307,7 @@ func (s *S3ContentStore) LoadVersion(ctx context.Context, versionID string) (Con
 	}
 	defer func() {
 		if cerr := reader.Close(); cerr != nil {
-			gmw.GetLogger(ctx).Warn("close cv content version reader", zap.Error(cerr))
+			ramjetlog.GetLogger(ctx).Warn("close cv content version reader", zap.Error(cerr))
 		}
 	}()
 
@@ -413,7 +414,7 @@ func (s *S3PDFStore) Open(ctx context.Context) (io.ReadCloser, int64, error) {
 		return nil, 0, errors.Wrap(err, "context done")
 	}
 
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	info, statErr := s.client.StatObject(ctx, s.bucket, s.key, minio.StatObjectOptions{})
 	if statErr != nil {
 		if isS3NoSuchKey(statErr) {
@@ -467,7 +468,7 @@ func (s *S3PDFStore) Save(ctx context.Context, payload []byte) error {
 		return errors.WithStack(errors.New("pdf payload is empty"))
 	}
 
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 
 	removed, err := s.deletePDFNonCurrentVersions(ctx)
 	if err != nil {

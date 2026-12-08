@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/agentx/model"
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/agentx/session"

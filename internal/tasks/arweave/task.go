@@ -3,7 +3,6 @@ package arweave
 import (
 	"context"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/arweave/config"
@@ -14,7 +13,7 @@ import (
 
 // bindTask bind heartbeat task
 func bindTask() {
-	ctx := gmw.SetLogger(context.Background(), log.Logger.Named("arweave"))
+	ctx := log.SetLogger(context.Background(), log.Logger.Named("arweave"))
 	log.Logger.Info("bind arweave task...")
 
 	if err := config.SetupConfig(); err != nil {

@@ -3,7 +3,7 @@ package model
 import (
 	"context"
 
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 
 	httppkg "github.com/Laisky/go-ramjet/internal/tasks/gptchat/http"
 )

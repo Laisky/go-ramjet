@@ -4,12 +4,12 @@ import (
 	"net/http"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"github.com/stripe/stripe-go/v87"
 	"github.com/stripe/stripe-go/v87/paymentintent"
 
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
@@ -23,7 +23,7 @@ type paymentRequest struct {
 
 // PaymentHandler creates a Stripe PaymentIntent.
 func PaymentHandler(c *gin.Context) {
-	logger := gmw.GetLogger(c)
+	logger := ramjetlog.GetLogger(c)
 	if c.Request.Method != http.MethodPost {
 		web.AbortErr(c, errors.New("only support POST method"))
 		return

@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	"github.com/Laisky/go-utils/v6/json"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
+	"github.com/Laisky/go-utils/v7/json"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"github.com/minio/minio-go/v7"
@@ -21,6 +21,7 @@ import (
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/s3"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	s3lib "github.com/Laisky/go-ramjet/library/s3"
 	"github.com/Laisky/go-ramjet/library/web"
 )
@@ -47,11 +48,11 @@ func DrawByDalleHandler(ctx *gin.Context) {
 		req.N = 1
 	}
 
-	logger := gmw.GetLogger(ctx).Named("image").With(
+	logger := ramjetlog.GetLogger(ctx).Named("image").With(
 		zap.String("task_id", taskID),
 		zap.String("model", req.Model),
 	)
-	gmw.SetLogger(ctx, logger)
+	ramjetlog.SetLogger(ctx, logger)
 
 	if n := normalizeImageCount(req.N); n != req.N {
 		logger.Debug("image count limited",
@@ -117,7 +118,7 @@ func DrawByDalleHandler(ctx *gin.Context) {
 // images, an image cannot be decoded or downloaded, or no entry carries an image.
 func fetchImageFromOpenaiDalle(ctx context.Context,
 	user *config.UserConfig, model, prompt string, n int, size string) (imgs [][]byte, err error) {
-	logger := gmw.GetLogger(ctx).Named("openai")
+	logger := ramjetlog.GetLogger(ctx).Named("openai")
 	base, err := mediaInferenceBase(user)
 	if err != nil {
 		return nil, errors.Wrap(err, "select image generation upstream")
@@ -232,7 +233,7 @@ const maxDownloadedImageBytes = 32 << 20
 //
 // Returns the body, at most maxDownloadedImageBytes long, or a wrapped error.
 func downloadImage(ctx context.Context, cli *http.Client, url string) ([]byte, error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, errors.Wrap(err, "new request")
@@ -271,7 +272,7 @@ func EditImageHandler(ctx *gin.Context) {
 	}
 
 	taskID := gutils.RandomStringWithLength(36)
-	logger := gmw.GetLogger(ctx).Named("image_edit").With(zap.String("task_id", taskID))
+	logger := ramjetlog.GetLogger(ctx).Named("image_edit").With(zap.String("task_id", taskID))
 
 	// The frontend sends JSON with base64-encoded images or URLs
 	var req struct {
@@ -374,7 +375,7 @@ func getDataFromUrlOrBase64(ctx context.Context, input string) ([]byte, error) {
 // be decoded or downloaded, or no entry carries an image.
 func fetchImageEditFromOpenai(ctx context.Context,
 	user *config.UserConfig, model, prompt string, image, mask []byte) (imgs [][]byte, err error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	base, err := mediaInferenceBase(user)
 	if err != nil {
 		return nil, errors.Wrap(err, "select image editing upstream")

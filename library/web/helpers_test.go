@@ -10,10 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	glog "github.com/Laisky/go-utils/v6/log"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // newTestGinContext creates a gin context with a file-backed logger.
@@ -37,7 +38,7 @@ func newTestGinContext(t *testing.T) (*gin.Context, *httptest.ResponseRecorder, 
 	w := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(w)
 	ctx.Request = httptest.NewRequest(http.MethodGet, "/test", nil)
-	gmw.SetLogger(ctx, logger)
+	ramjetlog.SetLogger(ctx, logger)
 
 	return ctx, w, logFile, logger
 }

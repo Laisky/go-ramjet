@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/dto"
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/model"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/searchbudget"
 )
 
@@ -24,7 +24,7 @@ var getMovieInfoCache = searchbudget.NewCache[*dto.MovieResponse]("jav_movie", 2
 
 // GetMovieInfo is a service to get movie info
 func GetMovieInfo(ctx context.Context, movieID primitive.ObjectID) (*dto.MovieResponse, error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 
 	// search cache
 	if res, ok := getMovieInfoCache.Load(movieID.Hex()); ok {

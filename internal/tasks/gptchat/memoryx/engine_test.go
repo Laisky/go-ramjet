@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/Laisky/go-utils/v6/agents/files"
-	memorystorage "github.com/Laisky/go-utils/v6/agents/memory/storage"
+	"github.com/Laisky/go-utils/v7/agents/files"
+	memorystorage "github.com/Laisky/go-utils/v7/agents/memory/storage"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 )
@@ -73,6 +73,10 @@ func (m *mockToolCaller) CallTool(_ context.Context, toolName string, args any, 
 		resp := map[string]any{"chunks": []any{}}
 		buf, _ := stdjson.Marshal(resp)
 		return stdjson.Unmarshal(buf, out)
+	case "file_snapshot_atomic":
+		// The released MCP server reports an unknown direct tools/call as
+		// a JSON-RPC error with this message and no FileIO error code.
+		return &files.ToolError{Message: "tool 'file_snapshot_atomic' not found: tool not found"}
 	case "file_delete":
 		delete(m.files, key)
 		return nil

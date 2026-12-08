@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 	gconfig "github.com/Laisky/go-config/v2"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
@@ -142,7 +142,7 @@ func abortCV(c *gin.Context, status int, code string, message string) {
 // JWT, SSO must accept it through WhoAmI, its claimed subject must match the
 // identity SSO resolved, and that identity must be a configured owner.
 func (a *cvOwnerAuth) Middleware(c *gin.Context) {
-	logger := gmw.GetLogger(c).Named("cv_owner_auth")
+	logger := log.GetLogger(c).Named("cv_owner_auth")
 
 	token, ok := bearerTokenFromHeader(c.GetHeader("Authorization"))
 	if !ok {

@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 	"github.com/minio/minio-go/v7"
@@ -58,11 +58,11 @@ func CreateRecord(ctx *gin.Context) {
 		return
 	}
 
-	logger := gmw.GetLogger(ctx).With(
+	logger := log.GetLogger(ctx).With(
 		zap.String("name", req.Name),
 		zap.String("file_id", req.FileID),
 	)
-	gmw.SetLogger(ctx, logger)
+	log.SetLogger(ctx, logger)
 
 	objpath := dnsNameToS3Path(req.Name)
 	logger.Debug("get record",
@@ -216,10 +216,10 @@ func CreateRecord(ctx *gin.Context) {
 func GetRecord(ctx *gin.Context) {
 	name := ctx.Param("name")
 
-	logger := gmw.GetLogger(ctx).With(
+	logger := log.GetLogger(ctx).With(
 		zap.String("name", name),
 	)
-	gmw.SetLogger(ctx, logger)
+	log.SetLogger(ctx, logger)
 
 	record, err := getRecord(gmw.Ctx(ctx), name)
 	if web.AbortErr(ctx, err) {
@@ -231,7 +231,7 @@ func GetRecord(ctx *gin.Context) {
 }
 
 func getRecord(ctx context.Context, name string) (recordItem recordItem, err error) {
-	logger := gmw.GetLogger(ctx)
+	logger := log.GetLogger(ctx)
 	logger.Debug("get record", zap.String("name", name))
 
 	opt := minio.GetObjectOptions{}
@@ -275,10 +275,10 @@ func getRecord(ctx context.Context, name string) (recordItem recordItem, err err
 func Query(ctx *gin.Context) {
 	name := ctx.Param("name")
 
-	logger := gmw.GetLogger(ctx).With(
+	logger := log.GetLogger(ctx).With(
 		zap.String("name", name),
 	)
-	gmw.SetLogger(ctx, logger)
+	log.SetLogger(ctx, logger)
 
 	record, err := getRecord(gmw.Ctx(ctx), name)
 	if web.AbortErr(ctx, err) {
@@ -315,7 +315,7 @@ var listRecordsCache = gutils.NewSingleItemExpCache[[]recordItem](10 * time.Minu
 
 // ListReocrds list all records
 func ListReocrds(ctx *gin.Context) {
-	logger := gmw.GetLogger(ctx)
+	logger := log.GetLogger(ctx)
 	logger.Debug("list records")
 
 	if records, ok := listRecordsCache.Get(); ok {

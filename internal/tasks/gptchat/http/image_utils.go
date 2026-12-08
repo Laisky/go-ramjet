@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"github.com/minio/minio-go/v7"
 	"golang.org/x/image/webp"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/s3"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // ConvertImageToPNG convert image to png
@@ -110,7 +110,7 @@ func uploadImage2Minio(ctx context.Context,
 	imgContent []byte,
 	imgExt string,
 ) (err error) {
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	s3cli, err := s3.GetCli()
 	if err != nil {
 		return errors.Wrap(err, "get s3 client")

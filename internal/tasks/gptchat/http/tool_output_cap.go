@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 const (
@@ -81,7 +81,7 @@ func capToolOutput(
 	}
 
 	// Fallback: hard truncate (never fail the tool call just because summarization failed).
-	logger := gmw.GetLogger(ctx)
+	logger := ramjetlog.GetLogger(ctx)
 	logger.Debug("tool output too large; fallback to truncation") // Avoid logging toolOutput content.
 	// We only log lengths.
 	// zap not imported here; keep this file lean.

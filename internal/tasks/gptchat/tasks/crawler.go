@@ -13,7 +13,6 @@ import (
 
 	md "github.com/JohannesKaufmann/html-to-markdown/v2"
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	rlibs "github.com/Laisky/laisky-blog-graphql/library/db/redis"
 	"github.com/Laisky/zap"
 	"github.com/chromedp/cdproto/network"
@@ -253,7 +252,7 @@ func runDynamicWebCrawler() error {
 	logger := log.Logger.Named("run_dynamic_web_crawler").With(
 		zap.Bool("output_markdown", task.OutputMarkdown),
 		zap.String("task_id", crawlerLogTaskID(task.TaskID)))
-	ctxCrawler = gmw.SetLogger(ctxCrawler, logger)
+	ctxCrawler = log.SetLogger(ctxCrawler, logger)
 	return processHTMLCrawlerTask(ctxCrawler, task)
 }
 
@@ -342,7 +341,7 @@ func WithDuration(duration time.Duration) FetchURLOption {
 
 // fetchDynamicHTMLByChromedp renders targetURL through chromedp and returns the full HTML document.
 func fetchDynamicHTMLByChromedp(ctx context.Context, targetURL string) (htmlContent string, err error) {
-	logger := gmw.GetLogger(ctx).Named("fetch_dynamic_html_by_chromedp").With(
+	logger := log.GetLogger(ctx).Named("fetch_dynamic_html_by_chromedp").With(
 		zap.String("url", targetURL),
 	)
 
@@ -417,7 +416,7 @@ func fallbackDynamicFetchWithProxy(
 	trigger string,
 	primaryErr error,
 ) (rawBody []byte, markdown string, err error) {
-	logger := gmw.GetLogger(ctx).Named("fallback_dynamic_fetch_with_proxy").With(
+	logger := log.GetLogger(ctx).Named("fallback_dynamic_fetch_with_proxy").With(
 		zap.String("url", targetURL),
 		zap.String("trigger", trigger),
 		zap.Bool("output_markdown", outputMarkdown),
@@ -464,7 +463,7 @@ func fallbackDynamicFetchWithProxy(
 // dynamicFetchWorker fetch dynamic url content, will render js by chromedp
 func dynamicFetchWorker(ctx context.Context, url, apiKey string, outputMarkdown bool, opts ...FetchURLOption) (rawBody []byte, markdown string, err error) {
 	startAt := time.Now()
-	logger := gmw.GetLogger(ctx).Named("fetch_dynamic_url_content").
+	logger := log.GetLogger(ctx).Named("fetch_dynamic_url_content").
 		With(zap.String("url", url))
 
 	// opt, err := new(fetchURLOption).apply(opts...)
@@ -563,7 +562,7 @@ func ExtractHTMLBody(ctx context.Context, targetURL string, content []byte, _ st
 		return bodyContent, "", nil
 	}
 
-	logger := gmw.GetLogger(ctx).Named("extract_html_body")
+	logger := log.GetLogger(ctx).Named("extract_html_body")
 
 	// 1) local conversion first
 	innerHTML := inner.Bytes()

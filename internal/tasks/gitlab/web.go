@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
+	gmw "github.com/Laisky/gin-middlewares/v8"
 
 	"github.com/Laisky/go-ramjet/library/web"
 )

@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Laisky/go-ramjet/library/log"
@@ -37,7 +36,7 @@ document.getElementById('rendered').textContent = 'Rendered by JavaScript';
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	ctx = gmw.SetLogger(ctx, log.Logger.Named("browser_dependency_integration"))
+	ctx = log.SetLogger(ctx, log.Logger.Named("browser_dependency_integration"))
 	body, err := fetchDynamicHTMLByChromedp(ctx, server.URL)
 	require.NoError(t, err)
 	require.Contains(t, body, `<div id="rendered">Rendered by JavaScript</div>`)

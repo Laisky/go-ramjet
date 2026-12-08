@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/Laisky/go-chaining"
-	utils "github.com/Laisky/go-utils/v6"
+	utils "github.com/Laisky/go-utils/v7"
 
 	"github.com/yanyiwu/gojieba"
 )

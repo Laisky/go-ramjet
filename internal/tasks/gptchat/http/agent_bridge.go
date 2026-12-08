@@ -20,10 +20,10 @@ import (
 	"strings"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
-	gutils "github.com/Laisky/go-utils/v6"
-	"github.com/Laisky/go-utils/v6/json"
-	glog "github.com/Laisky/go-utils/v6/log"
+	gmw "github.com/Laisky/gin-middlewares/v8"
+	gutils "github.com/Laisky/go-utils/v7"
+	"github.com/Laisky/go-utils/v7/json"
+	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
 
@@ -42,7 +42,7 @@ import (
 //   - RawUserToken: the original Authorization-header token, used both for
 //     freetier rate-limit gating and as the MCP fallback API key.
 //   - Logger: per-request structured logger (required); the wrapper uses
-//     gmw.GetLogger(ctx); the agent path threads its own.
+//     ramjetlog.GetLogger(ctx); the agent path threads its own.
 type LegacyDeps struct {
 	User         *config.UserConfig
 	FrontendReq  *FrontendReq

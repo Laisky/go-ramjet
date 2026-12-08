@@ -3,7 +3,7 @@ package memoryx
 import (
 	"testing"
 
-	"github.com/Laisky/go-utils/v6/agents/memory"
+	"github.com/Laisky/go-utils/v7/agents/memory"
 	"github.com/stretchr/testify/require"
 )
 

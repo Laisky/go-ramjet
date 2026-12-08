@@ -6,7 +6,6 @@ browsers. Raw Go test output stays in memory for hashes and finite projections.
 """
 
 import argparse
-import base64
 import contextlib
 import datetime
 import hashlib
@@ -20,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+import browser_dependency_profiles as dependency_profiles
 
 REPORT_PATH = pathlib.Path('/tmp/task02-cv-print-probe-report.json')
 PREPARATION_REPORT_PATH = pathlib.Path('/tmp/task02-cv-print-cache-preparation.json')
@@ -500,13 +501,13 @@ def dependency_graph(output, checksums):
     return tuple(graph)
 
 
-def dependency_snapshot(root):
+def dependency_snapshot(root, imports=CONTROL_IMPORTS):
     """dependency_snapshot resolves browser dependencies offline without changing module metadata."""
     environment = os.environ.copy()
     environment.update(GOPROXY='off', GOSUMDB='off', GOTOOLCHAIN='local', GONOPROXY='none', GOWORK='off')
-    template = '{{if .Module}}{{.Module.Path}} {{.Module.Version}}{{if .Module.Replace}} replaced{{end}}{{end}}'
+    template = '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}} {{.Module.Version}}{{if .Module.Replace}} replaced{{end}}{{end}}{{end}}'
     try:
-        process = subprocess.run(['go', 'list', '-mod=readonly', '-deps', '-f', template, *CONTROL_IMPORTS],
+        process = subprocess.run(['go', 'list', '-mod=readonly', '-deps', '-f', template, *imports],
                                  cwd=root, env=environment, capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ProbeError('browser_dependency_graph_unavailable') from error
@@ -564,24 +565,34 @@ def reviewed_transition(path=None):
     return policy
 
 
-def require_dependency_match(snapshots, policy=None):
-    """require_dependency_match permits only exact reviewed transitions; every other tuple stays identical."""
+def require_dependency_match(snapshots, policy=None, major_graph=None):
+    """require_dependency_match binds both historical baselines and the exact reviewed candidate graph."""
     require(set(snapshots) == {'accepted', 'exact', 'current'}, 'browser_dependency_roles_incomplete')
     if policy is None:
         require(snapshots['accepted'] == snapshots['exact'] == snapshots['current'],
                 'browser_dependency_graph_differs')
         return
     inherited = {}
+    roles = ('accepted', 'exact') if major_graph is not None else ('accepted', 'exact', 'current')
     for profile in reviewed_profiles(policy):
         module = profile['module']
         marker = 'browser_sdk_profile_differs' if profile is policy else ('browser_crawler_profile_differs' if profile is policy.get('sharedCrawler') else 'browser_reviewed_profile_differs')
-        for role in ('accepted', 'exact', 'current'):
+        for role in roles:
             actual = tuple(row for row in snapshots[role] if row[0] == module)
             require(actual == ((module, *profile[role]),), marker)
         inherited[module] = (module, *profile['accepted'])
     require(snapshots['accepted'] == snapshots['exact'], 'browser_dependency_graph_differs')
+    if major_graph is not None:
+        require(snapshots['current'] == major_graph, 'browser_current_major_graph_differs')
+        return
     normalized = tuple(inherited.get(row[0], row) for row in snapshots['current'])
     require(snapshots['accepted'] == normalized, 'browser_dependency_graph_differs')
+
+
+def current_major_graph(root):
+    """current_major_graph loads the independently reviewed current graph under root."""
+    return dependency_profiles.current_major_graph(root, dependency_profiles.current_major_imports(CONTROL_IMPORTS), require=require,
+                                                   probe_error=ProbeError, unique_fields=unique_policy_fields)
 
 
 def prepare_dependency_cache(root, role, policy):
@@ -630,69 +641,13 @@ def prepare_dependency_cache(root, role, policy):
 
 
 def prepare_manifest_graph(root):
-    """Hydrate a bound manifest graph before offline verification without changing source."""
-    modbytes, sumbytes = (root / 'go.mod').read_bytes(), (root / 'go.sum').read_bytes()
-    environment = os.environ.copy()
-    environment.update(GOPROXY='https://proxy.golang.org', GOSUMDB='sum.golang.org', GOPRIVATE='',
-                       GONOPROXY='none', GONOSUMDB='none', GOAUTH='off', GOTOOLCHAIN='local',
-                       GOWORK='off', GOFLAGS='-mod=readonly')
-    try:
-        with tempfile.TemporaryDirectory(prefix='cv-browser-module-graph-') as temporary:
-            owner = pathlib.Path(temporary)
-            (owner / 'go.mod').write_bytes(modbytes)
-            (owner / 'go.sum').write_bytes(sumbytes)
-            process = subprocess.run(['go', 'mod', 'download'], cwd=owner, env=environment,
-                                     capture_output=True, timeout=300)
-            require((owner / 'go.mod').read_bytes() == modbytes and (owner / 'go.sum').read_bytes() == sumbytes,
-                    'browser_dependency_preparation_changed_manifest')
-            require(process.returncode == 0, 'browser_dependency_graph_preparation_failed')
-    except ProbeError:
-        raise
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise ProbeError('browser_dependency_preparation_unavailable') from error
-    require((root / 'go.mod').read_bytes() == modbytes and (root / 'go.sum').read_bytes() == sumbytes,
-            'browser_dependency_preparation_changed_manifest')
+    """prepare_manifest_graph hydrates the bound module manifest without editing it."""
+    dependency_profiles.prepare_manifest_graph(root, require=require, probe_error=ProbeError)
 
 
 def verify_dependency_cache(root, graph):
-    """verify_dependency_cache requires selected cached artifacts and verifies cached bytes without fetching."""
-    environment = os.environ.copy()
-    environment.update(GOPROXY='off', GOSUMDB='off', GOTOOLCHAIN='local', GONOPROXY='none', GOFLAGS='-mod=readonly', GOWORK='off')
-    modules = [row[0] for row in graph]
-    try:
-        metadata = subprocess.run(['go', 'list', '-mod=readonly', '-m', '-json', *modules],
-                                  cwd=root, env=environment, capture_output=True, timeout=60)
-        require(metadata.returncode == 0, 'browser_dependency_cache_unavailable')
-        decoder, pending, found = json.JSONDecoder(), metadata.stdout.decode(), {}
-        while pending.strip():
-            entry, consumed = decoder.raw_decode(pending.lstrip())
-            pending = pending.lstrip()[consumed:]
-            require(isinstance(entry, dict) and entry.get('Path') not in found,
-                    'browser_dependency_cache_invalid')
-            found[entry.get('Path')] = entry
-        require(set(found) == set(modules), 'browser_dependency_cache_incomplete')
-        for module, version, checksum, mod_checksum in graph:
-            entry = found[module]
-            require(not entry.get('Replace') and not entry.get('Error'), 'browser_dependency_cache_invalid')
-            require((entry.get('Version'), entry.get('Sum'), entry.get('GoModSum')) ==
-                    (version, checksum, mod_checksum), 'browser_dependency_cache_identity_differs')
-            directory, modfile = pathlib.Path(entry.get('Dir', '')), pathlib.Path(entry.get('GoMod', ''))
-            require(bool(entry.get('Dir')) and bool(entry.get('GoMod')) and directory.is_dir() and modfile.is_file(),
-                    'browser_dependency_cache_incomplete')
-            archive, ziphash = modfile.with_suffix('.zip'), modfile.with_suffix('.ziphash')
-            require(archive.is_file() and ziphash.is_file(), 'browser_dependency_cache_incomplete')
-            require(ziphash.read_text().strip() == checksum, 'browser_dependency_cache_identity_differs')
-            # Go's module-file checksum is dirhash.Hash1 over the single name go.mod.
-            line = hashlib.sha256(modfile.read_bytes()).hexdigest() + '  go.mod\n'
-            actual = 'h1:' + base64.b64encode(hashlib.sha256(line.encode()).digest()).decode()
-            require(actual == mod_checksum, 'browser_dependency_cache_identity_differs')
-        verified = subprocess.run(['go', 'mod', 'verify'], cwd=root, env=environment,
-                                  capture_output=True, timeout=120)
-        require(verified.returncode == 0, 'browser_dependency_cache_verify_failed')
-    except ProbeError:
-        raise
-    except (OSError, ValueError, UnicodeError, subprocess.TimeoutExpired) as error:
-        raise ProbeError('browser_dependency_cache_unavailable') from error
+    """verify_dependency_cache delegates to the shared exact offline cache verifier."""
+    dependency_profiles.verify_dependency_cache(root, graph, require=require, probe_error=ProbeError)
 
 
 @contextlib.contextmanager
@@ -700,6 +655,7 @@ def checkouts_for_ci(root, expected_head=None, prepare_cache=False):
     """checkouts_for_ci yields exact owned baseline/current bindings after validating source and module identities."""
     require_clean(root, 'current_checkout_not_clean')
     policy = reviewed_transition()
+    major_graph = current_major_graph(root)
     created = []
     with tempfile.TemporaryDirectory(prefix='task02-cv-probe-') as temporary:
         owner = pathlib.Path(temporary).resolve()
@@ -726,17 +682,32 @@ def checkouts_for_ci(root, expected_head=None, prepare_cache=False):
             if prepare_cache:
                 paths['preparation'] = []
                 for role in ('accepted', 'exact', 'current'):
-                    prepared = prepare_dependency_cache(paths[role]['path'], role, policy)
-                    prepare_manifest_graph(paths[role]['path'])
+                    checkout = paths[role]['path']
+                    if role == 'current' and major_graph is not None:
+                        require(not re.search(r'(?m)^\s*replace\b', (checkout / 'go.mod').read_text()),
+                                'browser_preparation_replacement_rejected')
+                        prepare_manifest_graph(checkout)
+                        require(dependency_snapshot(checkout, dependency_profiles.current_major_imports(CONTROL_IMPORTS)) == major_graph,
+                                'browser_current_major_graph_differs')
+                        verify_dependency_cache(checkout, major_graph)
+                        prepared = {'role': role, 'status': 'cache_prepared_not_qualified',
+                                    'moduleCount': len(major_graph), 'currentMajorGraphVerified': True,
+                                    'goModSHA256': digest((checkout / 'go.mod').read_bytes()),
+                                    'goSumSHA256': digest((checkout / 'go.sum').read_bytes())}
+                    else:
+                        prepared = prepare_dependency_cache(checkout, role, policy)
+                        prepare_manifest_graph(checkout)
                     require_clean(paths[role]['path'], 'module_metadata_changed_during_preparation')
                     paths['preparation'].append(prepared)
             else:
                 snapshots = {}
                 for role in ('accepted', 'exact', 'current'):
-                    snapshots[role] = dependency_snapshot(paths[role]['path'])
+                    snapshots[role] = (dependency_snapshot(paths[role]['path'], dependency_profiles.current_major_imports(CONTROL_IMPORTS))
+                                       if role == 'current' and major_graph is not None
+                                       else dependency_snapshot(paths[role]['path']))
                     verify_dependency_cache(paths[role]['path'], snapshots[role])
                     require_clean(paths[role]['path'], 'module_metadata_changed_during_graph')
-                require_dependency_match(snapshots, policy)
+                require_dependency_match(snapshots, policy, major_graph)
                 paths['dependencyBinding'] = {'status': 'reviewed_sdk_transition_verified',
                                               'moduleCount': len(snapshots['current']),
                                               'sdkModule': policy['module'], 'acceptedSDK': policy['accepted'],
@@ -749,6 +720,16 @@ def checkouts_for_ci(root, expected_head=None, prepare_cache=False):
                         currentSharedCrawler=companion['current'])
                 if policy['schemaVersion'] == 3:
                     paths['dependencyBinding']['additionalTransitions'] = policy['additionalTransitions']
+                if major_graph is not None:
+                    by_path = {row[0]: row[1:] for row in major_graph}
+                    paths['dependencyBinding'].update(
+                        currentSDKModule='github.com/Laisky/go-utils/v7',
+                        currentSDK=by_path['github.com/Laisky/go-utils/v7'],
+                        currentMiddlewareModule='github.com/Laisky/gin-middlewares/v8',
+                        currentMiddleware=by_path['github.com/Laisky/gin-middlewares/v8'],
+                        currentMajorGraphVerified=True)
+                    paths['dependencyBinding'].pop('currentSharedCrawler', None)
+                    paths['dependencyBinding']['historicalTransitions'] = paths['dependencyBinding'].pop('additionalTransitions', [])
             yield paths
             for role in ('accepted', 'exact', 'current'):
                 entry = paths[role]

@@ -7,9 +7,10 @@ import (
 	"time"
 
 	"github.com/Laisky/errors/v2"
-	gmw "github.com/Laisky/gin-middlewares/v7"
 	"github.com/Laisky/zap"
 	"golang.org/x/sync/semaphore"
+
+	ramjetlog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // PDFStoreOutcome reports what RenderAndStore did with the rendered PDF.
@@ -193,7 +194,7 @@ func (s *PDFService) refreshLatest(ctx context.Context) {
 		return
 	}
 	s.flights.join(ctx, pdfRefreshKey, pdfWriteFlight, false, func(flightCtx context.Context) (pdfFlightValue, error) {
-		logger := gmw.GetLogger(flightCtx)
+		logger := ramjetlog.GetLogger(flightCtx)
 		payload, err := s.content.Load(flightCtx)
 		if err != nil {
 			s.backOffRefresh()
@@ -333,7 +334,7 @@ func (c *pdfCurrencyCheck) current(ctx context.Context) bool {
 		isLatest := c.latestSave(c.want)
 		if !c.logged {
 			c.logged = true
-			gmw.GetLogger(ctx).Warn("cannot confirm the cv content is current; deciding from the latest save in this process",
+			ramjetlog.GetLogger(ctx).Warn("cannot confirm the cv content is current; deciding from the latest save in this process",
 				zap.Bool("latest_save", isLatest), zap.Error(err))
 		}
 		return isLatest

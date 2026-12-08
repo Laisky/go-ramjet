@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/Laisky/errors/v2"
-	"github.com/Laisky/go-utils/v6/agents/files"
-	memorystorage "github.com/Laisky/go-utils/v6/agents/memory/storage"
+	"github.com/Laisky/go-utils/v7/agents/files"
+	memorystorage "github.com/Laisky/go-utils/v7/agents/memory/storage"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/config"
