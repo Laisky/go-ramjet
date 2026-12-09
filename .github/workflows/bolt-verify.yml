@@ -20,7 +20,7 @@ concurrency:
 env:
   BASE_SHA: ${{ inputs.base_sha }}
   HEAD_SHA: ${{ github.sha }}
-  GO_VERSION: 1.27.4
+  GO_VERSION: 1.27.5
   RUN_GPT_HTTP_IT: ''
   RUN_GPT_S3_IT: ''
   DISABLE_LLM_CONSERVATION_AUDIT: 'true'
