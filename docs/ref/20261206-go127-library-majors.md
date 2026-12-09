@@ -1,6 +1,6 @@
 # Go 1.27 library upgrade and runtime compatibility
 
-The application uses [Go 1.27.4](https://go.dev/doc/devel/release#go1.27.4)
+The application uses [Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5)
 in development, CI, and the Docker build. The direct imports move to
 [go-utils v7](https://github.com/Laisky/go-utils/releases/tag/v7.1.0) and
 [gin-middlewares v8](https://github.com/Laisky/gin-middlewares/releases/tag/v8.1.0).
