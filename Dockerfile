@@ -1,5 +1,5 @@
 # db . -t ppcelery/go-ramjet:latest
-FROM node:24.21.0-bookworm AS nodebuild
+FROM node:24.24.0-bookworm AS nodebuild
 
 WORKDIR /app
 ADD . .
