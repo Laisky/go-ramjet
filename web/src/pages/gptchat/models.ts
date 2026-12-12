@@ -47,6 +47,7 @@ export const ChatModelClaude55Haiku = 'claude-haiku-5-5'
 export const ChatModelClaude45Haiku = 'claude-haiku-4-5'
 // export const ChatModelGemini25Pro = 'gemini-2.5-pro'
 export const ChatModelGemini4Hydrogen = 'gemini-4-hydrogen'
+export const ChatModelGemini4Neon = 'gemini-4-neon'
 export const ChatModelGemini4Argon = 'gemini-4-argon'
 export const ChatModelGemini35FlashLite = 'gemini-3.5-flash-lite'
 export const ChatModelGemini38Flash = 'gemini-3.8-flash'
@@ -150,11 +151,13 @@ export const ChatModels = [
   // Append so existing allowlist fallback order does not change.
   ChatModelGPT63Astra,
   ChatModelGemini4Hydrogen,
+  ChatModelGemini4Neon,
 ]
 
 export const VisionModels = [
   ChatModelGPT63Astra,
   ChatModelGemini4Hydrogen,
+  ChatModelGemini4Neon,
   // ChatModelGPT4Turbo,
   // ChatModelGPT41,
   // ChatModelGPT41Mini,
@@ -251,7 +254,8 @@ export const AllModels = [
   ...CompletionModels,
 ]
 
-// Model categories for UI grouping
+// Model categories list new picker choices. The collections above also
+// recognize historical IDs for saved chats, URLs, and existing fallback order.
 export const ModelCategories: Record<string, string[]> = {
   OpenAI: [
     ChatModelGPT4OMini,
@@ -260,20 +264,13 @@ export const ModelCategories: Record<string, string[]> = {
     // ChatModelGPT41,
     // ChatModelGPT41Mini,
     // ChatModelGPT41Nano,
-    // ChatModelGPT5Dot1,
     ChatModelGPT63Astra,
     ChatModelGPT62Astra,
     ChatModelGPT6Astra,
-    ChatModelGPT5Dot6,
     ChatModelGPT62Sol,
     ChatModelGPT6Sol,
     ChatModelGPT6Dot1Terra,
     ChatModelGPT6Luna,
-    // ChatModelGPT5Dot1Codex,
-    ChatModelGPT5Dot3Codex,
-    // ChatModelGPT5Dot4Mini,
-    // ChatModelGPT5Dot4Nano,
-    // ChatModelGPT5Pro,
     // ChatModelGPT4Turbo,
     // ChatModelGPTO1,
     // ChatModelGPTO3,
@@ -285,31 +282,19 @@ export const ModelCategories: Record<string, string[]> = {
   ],
   Anthropic: [
     ChatModelClaude55Haiku,
-    ChatModelClaude45Haiku,
     // ChatModelClaude47Opus,
     // ChatModelClaude48Opus,
     ChatModelClaudeOpus5Dot5,
     ChatModelClaudeFable52,
-    ChatModelClaudeFable51,
     ChatModelClaudeMythos52,
-    ChatModelClaudeMythos51,
     ChatModelClaudeSonnet5,
   ],
   Google: [
-    // ChatModelGemini25Pro,
     ChatModelGemini4Argon,
     ChatModelGemini4Hydrogen,
-    ChatModelGemini35FlashLite,
-    ChatModelGemini38Flash,
-    ChatModelGemini31FlashImageStable,
-    ChatModelGemini31FlashImage,
-    ChatModelGemini3ProImage,
+    ChatModelGemini4Neon,
   ],
-  Deepseek: [
-    ChatModelDeepSeekV4Flash,
-    ChatModelDeepFlash,
-    ChatModelDeepSeekV4Pro,
-  ],
+  Deepseek: [ChatModelDeepFlash, ChatModelDeepSeekV4Pro],
   Others: [
     ChatModelLlama33With70B,
     ChatModelLlamaPromptGuard2,
