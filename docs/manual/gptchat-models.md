@@ -35,6 +35,18 @@ not supported; obsolete saved provider URLs do not route credentials.
 Remove any endpoint override from an older client. For native features that
 require a key, paste a One API key, not a Laisky account, session, or sync key.
 
+GPTChat offers `gpt-6.3-astra` and the three Gemini 4 choices
+`gemini-4-argon`, `gemini-4-hydrogen`, and `gemini-4-neon` for text and
+image input with text output. The [One API model catalog](https://oneapi.laisky.com/models)
+describes provider support, not permission for a particular key. Neon requires
+a serving channel with provider eligibility. The picker no longer offers
+Gemini 3, GPT-5, or the duplicate `deepseek-v4-flash` choice. It still offers
+`deepseek-flash`, DeepSeek V4 Pro, and GPT-OSS. Saved chats keep their original
+model IDs and can use them while One API still serves them. No default,
+fallback order, or server free-tier allowlist changes. The Claude picker
+offers one version per family: Haiku 5.5, Opus 5.5, Fable 5.2, Mythos 5.2,
+and Sonnet 5.5. Existing selections using older versions are not rewritten.
+
 - `POST /gptchat/chat/oneshot` stays public and BYOK-only. Its request and
   response formats are unchanged.
 - `/gptchat/oneapi/*` is a BYOK-only proxy. Send exactly one
