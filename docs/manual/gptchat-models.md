@@ -35,6 +35,12 @@ not supported; obsolete saved provider URLs do not route credentials.
 Remove any endpoint override from an older client. For native features that
 require a key, paste a One API key, not a Laisky account, session, or sync key.
 
+GPTChat offers `gpt-6.3-astra` (OpenAI) and `gemini-4-hydrogen` (Google)
+for text and image input with text output. The [One API model catalog](https://oneapi.laisky.com/models)
+describes provider support, not permission for a particular key. This
+catalog update does not change saved selections, the fallback order,
+the default model, or the server's free-tier allowlist.
+
 - `POST /gptchat/chat/oneshot` stays public and BYOK-only. Its request and
   response formats are unchanged.
 - `/gptchat/oneapi/*` is a BYOK-only proxy. Send exactly one

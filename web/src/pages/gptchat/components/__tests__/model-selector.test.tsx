@@ -96,6 +96,56 @@ describe('ModelSelector retired research', () => {
 })
 
 describe('ModelSelector current One API models', () => {
+  it.each([
+    ['OpenAI', 'gpt-6.2-astra', 'gpt-6.3-astra'],
+    ['Google', 'gemini-4-argon', 'gemini-4-hydrogen'],
+  ])(
+    'offers %s model upgrades without changing the saved selection',
+    async (category, previous, latest) => {
+      const user = userEvent.setup()
+      const onModelChange = vi.fn()
+      render(
+        <ModelSelector
+          label="Chat"
+          categories={[category]}
+          selectedModel={previous}
+          onModelChange={onModelChange}
+          allowedModels={['*']}
+        />,
+      )
+
+      expect(screen.getByRole('button', { name: /chat/i })).toHaveTextContent(
+        previous,
+      )
+      expect(onModelChange).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: /chat/i }))
+      await user.click(screen.getByRole('menuitem', { name: latest }))
+      expect(onModelChange).toHaveBeenCalledExactlyOnceWith(latest)
+    },
+  )
+
+  it('keeps the new models unavailable to an account restricted to the free default', async () => {
+    const user = userEvent.setup()
+    const onModelChange = vi.fn()
+    render(
+      <ModelSelector
+        label="Chat"
+        categories={['OpenAI', 'Google']}
+        selectedModel="gpt-4o-mini"
+        onModelChange={onModelChange}
+        allowedModels={['gpt-4o-mini']}
+        showModel={isFreeTextModel}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /chat/i }))
+    for (const model of ['gpt-6.3-astra', 'gemini-4-hydrogen']) {
+      const item = screen.getByRole('menuitem', { name: new RegExp(model) })
+      expect(item).toHaveAttribute('data-disabled')
+      await user.click(item)
+    }
+    expect(onModelChange).not.toHaveBeenCalled()
+  })
   it('selects the current Sol ID and preserves the previous selection', async () => {
     const user = userEvent.setup()
     const onModelChange = vi.fn()

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ChatModels,
   DefaultModel,
+  getFirstAllowedModel,
   isChatModel,
   isFreeModel,
   isImageModel,
@@ -11,11 +13,14 @@ import {
 
 describe('GPTChat catalog routing', () => {
   it.each([
+    ['OpenAI', 'gpt-6.3-astra'],
     ['OpenAI', 'gpt-6.2-astra'],
     ['OpenAI', 'gpt-6.2-sol'],
     ['Anthropic', 'claude-haiku-5-5'],
     ['Anthropic', 'claude-fable-5-2'],
     ['Anthropic', 'claude-mythos-5-2'],
+    ['Google', 'gemini-4-hydrogen'],
+    ['Google', 'gemini-4-argon'],
     ['Google', 'gemini-3.1-flash-image'],
   ])('lists %s model %s for chat and vision', (category, model) => {
     expect(ModelCategories[category]).toContain(model)
@@ -37,6 +42,20 @@ describe('GPTChat catalog routing', () => {
   it('does not offer historical Flux aliases as new model choices', () => {
     expect(ModelCategories.Image).not.toContain('black-forest-labs/flux-dev')
     expect(ModelCategories.Image).not.toContain('black-forest-labs/flux-2-dev')
+  })
+
+  it.each(['gpt-6.3-astra', 'gemini-4-hydrogen'])(
+    'does not mark %s as a low-cost free model',
+    (model) => {
+      expect(isFreeModel(model)).toBe(false)
+    },
+  )
+
+  it.each([
+    ['gpt-6.2-astra', 'gpt-6.3-astra'],
+    ['gemini-4-argon', 'gemini-4-hydrogen'],
+  ])('preserves %s as the first fallback ahead of %s', (existing, added) => {
+    expect(getFirstAllowedModel(ChatModels, [added, existing])).toBe(existing)
   })
 
   it('keeps the free default and both DeepSeek Flash IDs available', () => {

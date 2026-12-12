@@ -8,6 +8,7 @@
 // export const ChatModelGPT41 = 'gpt-4.1'
 // export const ChatModelGPT41Mini = 'gpt-4.1-mini'
 // export const ChatModelGPT41Nano = 'gpt-4.1-nano'
+export const ChatModelGPT63Astra = 'gpt-6.3-astra'
 export const ChatModelGPT62Astra = 'gpt-6.2-astra'
 export const ChatModelGPT6Astra = 'gpt-6-astra'
 export const ChatModelGPT5Dot6 = 'gpt-5.6'
@@ -45,6 +46,7 @@ export const ChatModelClaudeSonnet5 = 'claude-sonnet-5-5'
 export const ChatModelClaude55Haiku = 'claude-haiku-5-5'
 export const ChatModelClaude45Haiku = 'claude-haiku-4-5'
 // export const ChatModelGemini25Pro = 'gemini-2.5-pro'
+export const ChatModelGemini4Hydrogen = 'gemini-4-hydrogen'
 export const ChatModelGemini4Argon = 'gemini-4-argon'
 export const ChatModelGemini35FlashLite = 'gemini-3.5-flash-lite'
 export const ChatModelGemini38Flash = 'gemini-3.8-flash'
@@ -145,9 +147,14 @@ export const ChatModels = [
   ChatModelGemini31FlashImageStable,
   ChatModelGemini31FlashImage,
   ChatModelGemini3ProImage,
+  // Append so existing allowlist fallback order does not change.
+  ChatModelGPT63Astra,
+  ChatModelGemini4Hydrogen,
 ]
 
 export const VisionModels = [
+  ChatModelGPT63Astra,
+  ChatModelGemini4Hydrogen,
   // ChatModelGPT4Turbo,
   // ChatModelGPT41,
   // ChatModelGPT41Mini,
@@ -254,6 +261,7 @@ export const ModelCategories: Record<string, string[]> = {
     // ChatModelGPT41Mini,
     // ChatModelGPT41Nano,
     // ChatModelGPT5Dot1,
+    ChatModelGPT63Astra,
     ChatModelGPT62Astra,
     ChatModelGPT6Astra,
     ChatModelGPT5Dot6,
@@ -290,6 +298,7 @@ export const ModelCategories: Record<string, string[]> = {
   Google: [
     // ChatModelGemini25Pro,
     ChatModelGemini4Argon,
+    ChatModelGemini4Hydrogen,
     ChatModelGemini35FlashLite,
     ChatModelGemini38Flash,
     ChatModelGemini31FlashImageStable,
