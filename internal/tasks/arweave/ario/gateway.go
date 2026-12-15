@@ -150,12 +150,14 @@ func GatewayHandler(ctx *gin.Context) {
 	fileKey := strings.Trim(ctx.Param("fileKey"), "/")
 	domain := ctx.Query("domain")
 
-	if fileKey == "" {
+	// A name-only read does not need a placeholder transaction ID. Keep the
+	// landing-page redirect for requests that specify neither and for writes.
+	if fileKey == "" && (domain == "" || (ctx.Request.Method != http.MethodGet && ctx.Request.Method != http.MethodHead)) {
 		ctx.Redirect(http.StatusFound, "https://ario.laisky.com/alias/doc")
 		return
 	}
 
-	if !RegexpArweaveFileID.MatchString(fileKey) {
+	if fileKey != "" && !RegexpArweaveFileID.MatchString(fileKey) {
 		web.AbortErr(ctx, errors.Errorf("invalid file key %q", fileKey))
 		return
 	}

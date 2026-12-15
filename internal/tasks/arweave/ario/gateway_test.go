@@ -158,6 +158,38 @@ func TestGatewayHandlerDomainSelectsGatewaySubdomain(t *testing.T) {
 	}
 }
 
+// TestGatewayHandlerResolvesNameWithoutFileID exercises the gateway through
+// its actual wildcard route without requiring a placeholder transaction ID.
+func TestGatewayHandlerResolvesNameWithoutFileID(t *testing.T) {
+	for _, name := range []string{"permaweb", "docs_ardrive"} {
+		t.Run(name, func(t *testing.T) {
+			useGateways(t, &http.Client{Transport: gatewayRoundTripper(func(*http.Request) (*http.Response, error) {
+				return nil, errors.New("name lookup must use the subdomain transport")
+			})}, "https://gateway.example/")
+			var resolved atomic.Pointer[url.URL]
+			useGatewayEgress(t, gatewayRoundTripper(func(request *http.Request) (*http.Response, error) {
+				resolved.Store(request.URL)
+				return gatewayOK(request), nil
+			}))
+			target := "/gateway/?domain=" + url.QueryEscape(name)
+			recorder := serveGateway(httptest.NewRequest(http.MethodGet, target, nil))
+			require.Equal(t, http.StatusOK, recorder.Code)
+			require.Equal(t, "content", recorder.Body.String())
+			got := resolved.Load()
+			require.NotNil(t, got)
+			require.Equal(t, "https://"+name+".gateway.example/", got.String())
+		})
+	}
+}
+
+// TestGatewayHandlerRootStillRedirects covers the existing landing page when
+// no file or name was requested.
+func TestGatewayHandlerRootStillRedirects(t *testing.T) {
+	recorder := serveGateway(httptest.NewRequest(http.MethodGet, "/gateway/", nil))
+	require.Equal(t, http.StatusFound, recorder.Code)
+	require.Equal(t, "https://ario.laisky.com/alias/doc", recorder.Header().Get("Location"))
+}
+
 // gatewayMiss returns a gateway failure, so the handler waits for every gateway.
 func gatewayMiss(request *http.Request) *http.Response {
 	return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{}, Body: http.NoBody, Request: request}
