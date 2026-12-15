@@ -182,6 +182,35 @@ func TestGatewayHandlerResolvesNameWithoutFileID(t *testing.T) {
 	}
 }
 
+// TestGatewayHandlerArNSPath verifies that the public path resolves the
+// requested name and uses that name rather than a legacy query parameter.
+func TestGatewayHandlerArNSPath(t *testing.T) {
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		t.Run(method, func(t *testing.T) {
+			useGateways(t, &http.Client{Transport: gatewayRoundTripper(func(*http.Request) (*http.Response, error) {
+				return nil, errors.New("ArNS path must use the subdomain transport")
+			})}, "https://gateway.example/")
+			var resolved atomic.Pointer[url.URL]
+			useGatewayEgress(t, gatewayRoundTripper(func(request *http.Request) (*http.Response, error) {
+				resolved.Store(request.URL)
+				return gatewayOK(request), nil
+			}))
+			recorder := serveGateway(httptest.NewRequest(method, "/gateway/arns/permaweb?domain=ardrive", nil))
+			require.Equal(t, http.StatusOK, recorder.Code)
+			u := resolved.Load()
+			require.NotNil(t, u)
+			require.Equal(t, "https://permaweb.gateway.example/", u.String())
+		})
+	}
+}
+
+// TestGatewayHandlerArNSUsage keeps a bare ArNS path useful without a lookup.
+func TestGatewayHandlerArNSUsage(t *testing.T) {
+	recorder := serveGateway(httptest.NewRequest(http.MethodGet, "/gateway/arns/", nil))
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.Contains(t, recorder.Body.String(), "/arns/<name>")
+}
+
 // TestGatewayHandlerRootStillRedirects covers the existing landing page when
 // no file or name was requested.
 func TestGatewayHandlerRootStillRedirects(t *testing.T) {

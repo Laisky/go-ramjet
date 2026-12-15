@@ -149,10 +149,24 @@ func GatewayRequestHeader(source http.Header) http.Header {
 func GatewayHandler(ctx *gin.Context) {
 	fileKey := strings.Trim(ctx.Param("fileKey"), "/")
 	domain := ctx.Query("domain")
+	read := ctx.Request.Method == http.MethodGet || ctx.Request.Method == http.MethodHead
 
-	// A name-only read does not need a placeholder transaction ID. Keep the
-	// landing-page redirect for requests that specify neither and for writes.
-	if fileKey == "" && (domain == "" || (ctx.Request.Method != http.MethodGet && ctx.Request.Method != http.MethodHead)) {
+	// The public proxy forwards /arns/<name> through this same wildcard route.
+	if name, ok := strings.CutPrefix(fileKey, "arns/"); ok || fileKey == "arns" {
+		if !read {
+			ctx.Header("Allow", "GET, HEAD")
+			ctx.Status(http.StatusMethodNotAllowed)
+			return
+		}
+		if !ok {
+			ctx.String(http.StatusOK, "Fetch an ArNS name with GET /arns/<name> (example: /arns/permaweb).\n")
+			return
+		}
+		fileKey, domain = "", name
+	}
+
+	// Retain the legacy query form and the landing-page redirect.
+	if fileKey == "" && (domain == "" || !read) {
 		ctx.Redirect(http.StatusFound, "https://ario.laisky.com/alias/doc")
 		return
 	}
