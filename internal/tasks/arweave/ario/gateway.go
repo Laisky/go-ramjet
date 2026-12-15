@@ -18,53 +18,16 @@ import (
 	"github.com/Laisky/go-ramjet/library/web"
 )
 
+// ArweaveGateways lists the public gateways raced for each request, along with
+// the operator's upload cache. Keep this list small: every entry gets a request.
+// Public entries are selected for sustained ar.io registry performance and
+// validated with transaction IDs, byte ranges and ArNS.
 var ArweaveGateways = []string{
-	"https://permagate.io/",
-	"https://ar-io.dev/",
-	"https://g8way.io/",
-	"https://arweave.net/",
-	// cache
-	"https://s3.laisky.com/public/arweave/uploadcache/",
-	// non official domains
-	"https://vevivoofficial.xyz/",
-	"https://arweave.developerdao.com/",
-	"https://snafyr.xyz/",
-	"https://exnihilio.dnshome.de/",
-	"https://gateway.ao/",
-	"https://rikimaru111.site/",
-	"https://0xsav.xyz/",
-	"https://ar.satoshispalace.casino/",
-	"https://mssnodes.xyz/",
-	"https://kt10vip.online/",
-	"https://skindetect.online/",
-	"https://sulapan.com/",
+	"https://turbo-gateway.com/",
+	"https://ar.anyone.tech/",
+	"https://ario.ionode.top/",
 	"https://frostor.xyz/",
-	"https://ariogateway.online/",
-	"https://alicans.online/",
-	"https://zionalc.online/",
-	"https://nodechecker.xyz/",
-	"https://ainodes.xyz/",
-	"https://ar.ionode.online/",
-	"https://flechemano.com/",
-	"https://yusufaytn.xyz/",
-	"https://mrciga.com/",
-	"https://aralper.xyz/",
-	"https://2save.xyz/",
-	"https://ariospeedwagon.com/",
-	"https://siyantest.xyz/",
-	"https://mygeto.online/",
-	"https://love4src.com/",
-	"https://adaconna.top/",
-	"https://sooneraydin.xyz/",
-	"https://cmdexe1.xyz/",
-	"https://kabaoglu.store/",
-	"https://adora0x0.xyz/",
-	"https://khacasablanca.top/",
-	"https://fennari.xyz/",
-	"https://yukovskinode.online/",
-	"https://ioar.xyz/",
-	"https://kyotoorbust.site/",
-	"https://canduesed.me/",
+	"https://s3.laisky.com/public/arweave/uploadcache/",
 }
 
 var (
