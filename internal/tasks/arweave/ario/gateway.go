@@ -20,13 +20,19 @@ import (
 
 // ArweaveGateways lists the public gateways raced for each request, along with
 // the operator's upload cache. Keep this list small: every entry gets a request.
-// Public entries are selected for sustained ar.io registry performance and
-// validated with transaction IDs, byte ranges and ArNS.
+// Retain the working legacy gateways alongside registry-ranked alternatives
+// checked with transaction IDs, byte ranges and ArNS.
 var ArweaveGateways = []string{
+	"https://ar-io.dev/",
+	"https://arweave.net/",
 	"https://turbo-gateway.com/",
 	"https://ar.anyone.tech/",
 	"https://ario.ionode.top/",
 	"https://frostor.xyz/",
+	"https://ark.oohgroup.vn/",
+	"https://arl.innostack.xyz/",
+	"https://ario4.thd.io.vn/",
+	"https://01.aoar.io.vn/",
 	"https://s3.laisky.com/public/arweave/uploadcache/",
 }
 
