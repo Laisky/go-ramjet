@@ -149,13 +149,29 @@ func GatewayRequestHeader(source http.Header) http.Header {
 func GatewayHandler(ctx *gin.Context) {
 	fileKey := strings.Trim(ctx.Param("fileKey"), "/")
 	domain := ctx.Query("domain")
+	read := ctx.Request.Method == http.MethodGet || ctx.Request.Method == http.MethodHead
 
-	if fileKey == "" {
+	// The public proxy forwards /arns/<name> through this same wildcard route.
+	if name, ok := strings.CutPrefix(fileKey, "arns/"); ok || fileKey == "arns" {
+		if !read {
+			ctx.Header("Allow", "GET, HEAD")
+			ctx.Status(http.StatusMethodNotAllowed)
+			return
+		}
+		if !ok {
+			ctx.String(http.StatusOK, "Fetch an ArNS name with GET /arns/<name> (example: /arns/permaweb).\n")
+			return
+		}
+		fileKey, domain = "", name
+	}
+
+	// Retain the legacy query form and the landing-page redirect.
+	if fileKey == "" && (domain == "" || !read) {
 		ctx.Redirect(http.StatusFound, "https://ario.laisky.com/alias/doc")
 		return
 	}
 
-	if !RegexpArweaveFileID.MatchString(fileKey) {
+	if fileKey != "" && !RegexpArweaveFileID.MatchString(fileKey) {
 		web.AbortErr(ctx, errors.Errorf("invalid file key %q", fileKey))
 		return
 	}
