@@ -36,6 +36,13 @@ with log.open("a") as output:
 failure = os.environ.get("FAILURE", "")
 if binary == "docker-compose":
     sys.exit(42)
+if binary == "vps-compose":
+    assert args and args[0] == "b1", args
+    if failure == "wrapper" and args[1:] == ["config", "--quiet"]:
+        sys.exit(47)
+    args = ["compose", "-f", "b1-docker-compose.yml"] + args[1:]
+elif binary == "docker" and args[:1] == ["compose"] and args[1:2] != ["version"]:
+    sys.exit(43)
 if binary == "curl":
     if failure == "health":
         sys.exit(22)
@@ -154,6 +161,10 @@ class ReleaseDeploymentContract(unittest.TestCase):
             executable.write_text(FAKE_COMMAND)
             executable.chmod(0o755)
         (self.directory / "b1-docker-compose.yml").write_text("services: {}\n")
+        wrapper = self.directory / "scripts" / "vps-compose"
+        wrapper.parent.mkdir()
+        wrapper.write_text(FAKE_COMMAND)
+        wrapper.chmod(0o755)
 
     def run_deployment(self, failure="", version="2.39.4"):
         """run_deployment executes the real script with failure/version doubles and returns its result."""
@@ -175,9 +186,22 @@ class ReleaseDeploymentContract(unittest.TestCase):
         result = self.run_deployment()
         self.assertEqual(result.returncode, 0, result.stderr)
         events = self.events()
-        self.assertTrue(all(event["binary"] in ("docker", "curl") for event in events))
+        self.assertTrue(all(event["binary"] in ("docker", "curl", "vps-compose") for event in events))
         self.assertEqual(events[0]["args"], ["compose", "version", "--short"])
-        self.assertEqual(events[1]["args"], ["compose", "-f", "b1-docker-compose.yml", "config", "--quiet"])
+        self.assertEqual(events[1]["binary"], "vps-compose")
+        self.assertEqual(events[1]["args"], ["b1", "config", "--quiet"])
+
+    def test_uses_host_wrapper_when_raw_compose_lacks_credentials(self):
+        """The migrated B1 model fails raw Compose before even selecting a service."""
+        result = self.run_deployment(failure="wrapper-required")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.events()
+        self.assertTrue(any(e["binary"] == "vps-compose" and e["args"] == ["b1", "config", "--quiet"] for e in calls))
+
+    def test_wrapper_failure_stops_before_image_or_container_changes(self):
+        result = self.run_deployment(failure="wrapper")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any("pull" in e["args"] or "up" in e["args"] for e in self.events()))
 
     def test_pulls_latest(self):
         """test_pulls_latest checks the user's existing mutable release tag and returns no value."""
@@ -193,8 +217,8 @@ class ReleaseDeploymentContract(unittest.TestCase):
         events = self.events()
         up = [event for event in events if "up" in event["args"]]
         self.assertEqual(len(up), 1)
-        self.assertEqual(up[0]["binary"], "docker")
-        self.assertEqual(up[0]["args"], ["compose", "-f", "b1-docker-compose.yml", "up", "-d",
+        self.assertEqual(up[0]["binary"], "vps-compose")
+        self.assertEqual(up[0]["args"], ["b1", "up", "-d",
                                        "--no-deps", "--force-recreate", "go-ramjet"])
         self.assertFalse(any("--remove-orphans" in event["args"] or "down" in event["args"]
                              or "prune" in event["args"] for event in events))
@@ -205,9 +229,11 @@ class ReleaseDeploymentContract(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         for event in self.events():
             args = event["args"]
-            if args[0] == "compose" and args[1] != "version":
-                files = [args[index + 1] for index, value in enumerate(args) if value == "-f"]
-                self.assertEqual(files, ["b1-docker-compose.yml"])
+            if event["binary"] == "vps-compose":
+                self.assertEqual(args[0], "b1")
+                self.assertNotIn("-f", args)
+            if event["binary"] == "docker" and args[0] == "compose":
+                self.assertEqual(args, ["compose", "version", "--short"])
             self.assertNotIn("old-container", args)
             self.assertFalse(any("@sha256:" in arg for arg in args))
 

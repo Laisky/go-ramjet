@@ -143,7 +143,7 @@ jobs:
             bash -se <<'RAMJET_DEPLOY'
             set -Eeuo pipefail
             cd /home/laisky/repo/VPS
-            compose_file=b1-docker-compose.yml
+            compose=(./scripts/vps-compose b1)
             image=ppcelery/go-ramjet:latest
 
             # Validate the modern Compose CLI and existing configuration before changes.
@@ -154,7 +154,7 @@ jobs:
               printf 'Modern Docker Compose is required; found %s\n' "$compose_version" >&2
               exit 1
             fi
-            docker compose -f "$compose_file" config --quiet
+            "${compose[@]}" config --quiet
             docker pull "$image"
             expected_image="$(docker image inspect --format '{{.Id}}' "$image")"
             if [[ -z "$expected_image" ]]; then
@@ -162,9 +162,9 @@ jobs:
               exit 1
             fi
 
-            # Preserve the existing environment and configuration, and recreate only this service.
-            docker compose -f "$compose_file" up -d --no-deps --force-recreate go-ramjet
-            container="$(docker compose -f "$compose_file" ps --quiet go-ramjet)"
+            # Resolve the host-owned credentials and recreate only this service.
+            "${compose[@]}" up -d --no-deps --force-recreate go-ramjet
+            container="$("${compose[@]}" ps --quiet go-ramjet)"
             if [[ -z "$container" || "$container" == *$'\n'* ]]; then
               printf 'Expected exactly one deployed go-ramjet container\n' >&2
               exit 1
