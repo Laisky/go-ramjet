@@ -1,12 +1,15 @@
 package log
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -24,6 +27,11 @@ import (
 )
 
 const otlpQueueSize = 512
+
+const privateOTLPEndpoint = "http://observability-edge:4319"
+
+type privateOTLPLookup func(context.Context, string, string) ([]netip.Addr, error)
+type privateOTLPDial func(context.Context, string, string) (net.Conn, error)
 
 var otlpState struct {
 	sync.Mutex
@@ -71,6 +79,13 @@ func LogOTLPStats() OTLPStats {
 // ConfigureOTLP enables the optional private provider once from APP_LOG_OTLP_*.
 // Missing endpoint preserves stdout-only behavior without reading credential files.
 func ConfigureOTLP(ctx context.Context) (func(context.Context) error, error) {
+	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
+	return configureOTLP(ctx, net.DefaultResolver.LookupNetIP, dialer.DialContext)
+}
+
+// configureOTLP accepts private dial dependencies for native HTTP behavior
+// tests; production always uses the standard resolver and direct dialer.
+func configureOTLP(ctx context.Context, lookup privateOTLPLookup, dial privateOTLPDial) (func(context.Context) error, error) {
 	otlpState.Lock()
 	defer otlpState.Unlock()
 	if otlpState.retained != nil {
@@ -84,24 +99,44 @@ func ConfigureOTLP(ctx context.Context) (func(context.Context) error, error) {
 	if err != nil {
 		return nil, errors.New("invalid OTLP log endpoint")
 	}
-	if parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/") {
-		return nil, errors.New("OTLP log endpoint must be an HTTPS base URL without credentials, query or path")
+	privateHTTP := endpoint == privateOTLPEndpoint && os.Getenv("APP_LOG_OTLP_ALLOW_PRIVATE_HTTP") == "true"
+	if !privateHTTP && (parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/")) {
+		return nil, errors.New("OTLP log endpoint must be an HTTPS base URL without credentials, query or path; private HTTP requires exact observability-edge:4319 and explicit opt-in")
 	}
-	token, err := readOTLPFile(os.Getenv("APP_LOG_OTLP_TOKEN_FILE"), 64*1024)
+	token, inlineToken, err := readOTLPCredential("APP_LOG_OTLP_TOKEN", "APP_LOG_OTLP_TOKEN_FILE", 64*1024)
 	if err != nil {
-		return nil, errors.Wrap(err, "read OTLP bearer file")
+		return nil, errors.Wrap(err, "read OTLP bearer credential")
 	}
 	bearer := strings.TrimSpace(string(token))
+	if inlineToken && (len(bearer) < 16 || strings.IndexFunc(bearer, func(r rune) bool { return r < 33 || r > 126 }) >= 0) {
+		return nil, errors.New("invalid OTLP bearer inline credential")
+	}
 	if bearer == "" || strings.ContainsAny(bearer, " \r\n\t") {
 		return nil, errors.New("invalid OTLP bearer file")
 	}
-	ca, err := readOTLPFile(os.Getenv("APP_LOG_OTLP_CA_FILE"), 1024*1024)
-	if err != nil {
-		return nil, errors.Wrap(err, "read OTLP CA file")
-	}
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(ca) {
-		return nil, errors.New("invalid OTLP CA file")
+
+	var client *http.Client
+	if privateHTTP {
+		// No trust material is needed for this explicitly selected cleartext
+		// service on the same-host isolated Docker network.
+		if _, inlineCA := os.LookupEnv("APP_LOG_OTLP_CA_PEM"); inlineCA || os.Getenv("APP_LOG_OTLP_CA_FILE") != "" {
+			return nil, errors.New("OTLP CA must not be configured for opted-in private HTTP")
+		}
+		client = newPrivateOTLPHTTPClient(lookup, dial)
+	} else {
+		ca, inlineCA, err := readOTLPCredential("APP_LOG_OTLP_CA_PEM", "APP_LOG_OTLP_CA_FILE", 1024*1024)
+		if err != nil {
+			return nil, errors.Wrap(err, "read OTLP CA credential")
+		}
+		roots := x509.NewCertPool()
+		if inlineCA {
+			if !appendExactOTLPCA(roots, ca) {
+				return nil, errors.New("invalid OTLP inline CA PEM")
+			}
+		} else if !roots.AppendCertsFromPEM(ca) {
+			return nil, errors.New("invalid OTLP CA file")
+		}
+		client = newOTLPHTTPClient(roots)
 	}
 	host, env := os.Getenv("APP_LOG_OTLP_HOST"), os.Getenv("APP_LOG_OTLP_ENV")
 	for _, label := range []string{host, env} {
@@ -112,12 +147,16 @@ func ConfigureOTLP(ctx context.Context) (func(context.Context) error, error) {
 	if err := validateOTLPResource(host, env); err != nil {
 		return nil, err
 	}
-	exporter, err := otlploghttp.New(ctx,
+	options := []otlploghttp.Option{
 		otlploghttp.WithEndpointURL(endpoint), otlploghttp.WithURLPath("/v1/logs"),
 		otlploghttp.WithHeaders(map[string]string{"Authorization": "Bearer " + bearer}),
-		otlploghttp.WithHTTPClient(newOTLPHTTPClient(roots)),
-		otlploghttp.WithTimeout(5*time.Second),
-	)
+		otlploghttp.WithHTTPClient(client),
+		otlploghttp.WithTimeout(5 * time.Second),
+	}
+	if privateHTTP {
+		options = append(options, otlploghttp.WithInsecure())
+	}
+	exporter, err := otlploghttp.New(ctx, options...)
 	if err != nil {
 		return nil, errors.New("create OTLP log exporter")
 	}
@@ -125,6 +164,59 @@ func ConfigureOTLP(ctx context.Context) (func(context.Context) error, error) {
 	otlpState.retained = p
 	otlpState.current.Store(p)
 	return ShutdownOTLP, nil
+}
+
+// readOTLPCredential chooses either one inline env value or the existing
+// file input. Explicit empty inline values are invalid, not a fallback.
+func readOTLPCredential(inlineEnv, fileEnv string, limit int64) ([]byte, bool, error) {
+	path := os.Getenv(fileEnv)
+	if value, ok := os.LookupEnv(inlineEnv); ok {
+		if path != "" {
+			return nil, true, errors.Errorf("%s and %s must not both be configured", inlineEnv, fileEnv)
+		}
+		if len(value) == 0 || int64(len(value)) > limit {
+			return nil, true, errors.Errorf("invalid OTLP inline %s size", inlineEnv)
+		}
+		return []byte(value), true, nil
+	}
+	value, err := readOTLPFile(path, limit)
+	return value, false, errors.Wrap(err, "read OTLP file credential")
+}
+
+// appendExactOTLPCA requires only complete CERTIFICATE PEM blocks separated
+// by whitespace. Unlike CertPool.AppendCertsFromPEM, it rejects a bundle
+// with malformed or unrelated trailing data rather than accepting part of it.
+func appendExactOTLPCA(roots *x509.CertPool, data []byte) bool {
+	begin, end := []byte("-----BEGIN CERTIFICATE-----"), []byte("-----END CERTIFICATE-----")
+	count := 0
+	for rest := bytes.TrimSpace(data); len(rest) > 0; {
+		if !bytes.HasPrefix(rest, begin) {
+			return false
+		}
+		endIndex := bytes.Index(rest, end)
+		if endIndex < 0 {
+			return false
+		}
+		blockEnd := endIndex + len(end)
+		encoded := rest[:blockEnd]
+		// pem.Decode may skip a malformed block and return a later valid
+		// block. Isolate exactly one block before calling it.
+		if bytes.Count(encoded, begin) != 1 {
+			return false
+		}
+		block, tail := pem.Decode(encoded)
+		if block == nil || block.Type != "CERTIFICATE" || len(block.Headers) != 0 || len(bytes.TrimSpace(tail)) != 0 {
+			return false
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return false
+		}
+		roots.AddCert(cert)
+		count++
+		rest = bytes.TrimSpace(rest[blockEnd:])
+	}
+	return count > 0
 }
 
 // readOTLPFile reads a bounded explicitly configured file without exposing its contents.
@@ -214,6 +306,34 @@ func newOTLPHTTPClient(roots *x509.CertPool) *http.Client {
 	return &http.Client{Transport: transport, Timeout: 5 * time.Second,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return errors.New("OTLP redirects are disabled") },
 	}
+}
+
+// newPrivateOTLPHTTPClient uses the same no-proxy/no-redirect policy as
+// HTTPS, but dials only the exact Docker alias after resolving exactly one
+// RFC1918 IPv4 address. Literal dialing prevents a second DNS resolution
+// between validation and connection. Public/loopback/mixed results fail
+// before a bearer header can be sent.
+func newPrivateOTLPHTTPClient(lookup privateOTLPLookup, dial privateOTLPDial) *http.Client {
+	client := newOTLPHTTPClient(nil)
+	transport := client.Transport.(*http.Transport)
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if address != "observability-edge:4319" {
+			return nil, errors.New("unexpected private OTLP dial address")
+		}
+		addrs, err := lookup(ctx, "ip", "observability-edge")
+		if err != nil {
+			return nil, errors.New("cannot resolve private OTLP service")
+		}
+		if len(addrs) != 1 || !addrs[0].Is4() || !addrs[0].IsPrivate() {
+			return nil, errors.New("private OTLP service must resolve to exactly one RFC1918 IPv4 address")
+		}
+		conn, err := dial(ctx, network, net.JoinHostPort(addrs[0].String(), "4319"))
+		if err != nil {
+			return nil, errors.New("cannot connect to private OTLP service")
+		}
+		return conn, nil
+	}
+	return client
 }
 
 // explicitOTLPResource returns only application-owned immutable identity labels.

@@ -4,6 +4,8 @@ Stdout remains the local log source. No Docker log ingestion should be enabled f
 these same records alongside OTLP. Existing alert delivery is independent.
 
 Set APP_LOG_OTLP_ENDPOINT to an HTTPS base URL (no path/query/userinfo) to opt in.
+Alternatively, set `APP_LOG_OTLP_TOKEN` and `APP_LOG_OTLP_CA_PEM` directly (raw bearer and PEM certificate bundle, no files needed). Each inline setting is mutually exclusive with its corresponding file setting, and invalid inline values fail closed without revealing contents.
+
 APP_LOG_OTLP_TOKEN_FILE names a mounted plaintext bearer-token file; APP_LOG_OTLP_CA_FILE
 names the trusted PEM CA file. The bearer-token file is private runtime material and must never enter the repository.
 The CA file is public trust material; its authenticity must still be preserved. APP_LOG_OTLP_HOST and APP_LOG_OTLP_ENV must explicitly label the controlled host
@@ -108,3 +110,16 @@ Deployment must give Docker at least a 30-second stop_grace_period, covering the
 10-second HTTP drain plus 10-second SDK shutdown and scheduling margin. The coordinated
 VPS deployment change (PR #5) supplies this setting for both applications; Docker's
 10-second default can terminate the process before the final log flush finishes.
+
+
+### Same-host private Docker HTTP
+
+HTTPS is the default. On a deployment where the application and receiver
+share the isolated same-host Docker network, operators may explicitly set
+`APP_LOG_OTLP_ENDPOINT=http://observability-edge:4319` and
+`APP_LOG_OTLP_ALLOW_PRIVATE_HTTP=true`. This mode still requires the bearer
+token, but no CA setting. The fixed alias must resolve to exactly one
+RFC1918 IPv4 address before the direct connection; no arbitrary HTTP
+destinations, proxies or redirects are accepted. The deployment must verify
+the alias belongs to the intended collector and keep port 4319 unexposed
+outside the private Docker network. This is not TLS over an untrusted network.
