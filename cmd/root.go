@@ -102,7 +102,7 @@ func setupSettings(_ context.Context) bool {
 	//配置加载
 	cfgFile := gconfig.Shared.GetString("config")
 	log.Logger.Info("load config", zap.String("file", cfgFile))
-	if err = gconfig.Shared.LoadFromFile(cfgFile); err != nil {
+	if err = loadStartupConfig(gconfig.Shared); err != nil {
 		log.Logger.Panic("setup settings", zap.Error(err))
 	}
 
@@ -175,7 +175,7 @@ func init() {
 	rootCMD.PersistentFlags().Bool("dry", false, "run in dry mode")
 	rootCMD.PersistentFlags().Bool("pprof", false, "run with pprof")
 	// rootCMD.PersistentFlags().String("addr", "127.0.0.1:24087", "like `127.0.0.1:24087`")
-	rootCMD.PersistentFlags().StringP("config", "c", "/etc/go-ramjet/settings.yml", "config file path")
+	rootCMD.PersistentFlags().StringP("config", "c", "/etc/go-ramjet/settings.yml", "config file path (empty for RAMJET_ environment only)")
 	// rootCMD.PersistentFlags().String("host", "127.0.0.1", "hostname")
 	rootCMD.PersistentFlags().BoolP("version", "v", false, "show version")
 	rootCMD.PersistentFlags().String("log-level", "info", "logger level")
