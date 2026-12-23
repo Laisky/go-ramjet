@@ -100,14 +100,21 @@ func TestStartupConfigMalformedEnvironment(t *testing.T) {
 // overlay startup; the canonical configuration must contain one mapping.
 func TestStartupConfigRejectsDuplicateEncryptedDBs(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.yml")
-	require.NoError(t, os.WriteFile(file, []byte("tasks:\n  example:\n    encrypted_dbs: [first]\n    encrypted_dbs: [second]\n"), 0o600))
+	first := "tasks:\n  postgres:\n    encrypted_dbs:\n      - host: test.invalid\n        port: 5432\n        database: synthetic\n        password: first-fixture\n"
+	duplicate := "    encrypted_dbs:\n      - host: test.invalid\n        port: 5432\n        database: synthetic\n        password: second-fixture\n"
+	require.NoError(t, os.WriteFile(file, []byte(first+duplicate), 0o600))
 	cfg := startupTestConfig(t, "--config", file)
 	require.Error(t, loadStartupConfig(cfg))
 	t.Setenv("RAMJET_SERVER__ADDR", "127.0.0.1:54321")
 	cfg = startupTestConfig(t, "--config", file)
 	require.Error(t, loadStartupConfig(cfg))
-	require.NoError(t, os.WriteFile(file, []byte("tasks:\n  example:\n    encrypted_dbs: [first]\n"), 0o600))
+	require.NoError(t, os.WriteFile(file, []byte(first), 0o600))
 	cfg = startupTestConfig(t, "--config", file)
 	require.NoError(t, loadStartupConfig(cfg))
-	require.Equal(t, []string{"first"}, cfg.GetStringSlice("tasks.example.encrypted_dbs"))
+	var dbs []map[string]interface{}
+	require.NoError(t, cfg.UnmarshalKey("tasks.postgres.encrypted_dbs", &dbs))
+	require.Len(t, dbs, 1)
+	require.Equal(t, "test.invalid", dbs[0]["host"])
+	require.Equal(t, "synthetic", dbs[0]["database"])
+	require.Equal(t, "first-fixture", dbs[0]["password"])
 }
