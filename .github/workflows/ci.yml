@@ -195,9 +195,25 @@ jobs:
                            "read_only": True, "bind": {"create_host_path": False}}]
             elif mounts:
                 sys.exit(1)
-            env = {key: value for key, value in (service.get("environment") or {}).items()
-                   if key.startswith("RAMJET_")}
-            if any(value is None for value in env.values()):
+            raw_env = service.get("environment")
+            if raw_env is None:
+                raw_env = {}
+            # Uninterpolated Compose emits list syntax as a JSON array and
+            # mapping syntax as an object. Preserve values with embedded equals.
+            if isinstance(raw_env, list):
+                parsed_env = {}
+                for entry in raw_env:
+                    if not isinstance(entry, str):
+                        sys.exit(1)
+                    key, separator, value = entry.partition("=")
+                    if not key or key in parsed_env:
+                        sys.exit(1)
+                    parsed_env[key] = value if separator else None
+                raw_env = parsed_env
+            if not isinstance(raw_env, dict):
+                sys.exit(1)
+            env = {key: value for key, value in raw_env.items() if key.startswith("RAMJET_")}
+            if any(not isinstance(value, str) for value in env.values()):
                 sys.exit(1)
             if options.config == "" and not env:
                 sys.exit(1)

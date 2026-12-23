@@ -8,6 +8,7 @@ from pathlib import Path
 import shlex
 import subprocess
 import tempfile
+import textwrap
 import unittest
 
 from browser_sentry_build_args import (
@@ -442,6 +443,68 @@ class ReleaseDeploymentContract(unittest.TestCase):
         for message, expected in cases:
             with self.subTest(message=message):
                 self.assertEqual(release_job_decisions(ROOT / ".github/workflows/ci.yml", message), expected)
+
+
+class RawComposeSettingsContract(unittest.TestCase):
+    """Run the exact production preflight model generator, not a copy."""
+
+    def generate(self, environment, file_mode=False):
+        script = extract_release_script(ROOT / ".github/workflows/ci.yml")
+        prefix = "config --no-interpolate --no-env-resolution --format json | python3 -c '"
+        body = textwrap.dedent(script.split(prefix, 1)[1].split("' \"$preflight_override\"", 1)[0])
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td)
+            source = path / "settings.yml"
+            source.write_text("fixture: true\\n")
+            service = {
+                "image": IMAGE,
+                "command": ["-c", "/etc/go-ramjet/settings.yml"] if file_mode else "--config=",
+                "environment": environment,
+                "volumes": [{"type": "bind", "source": str(source),
+                             "target": "/etc/go-ramjet/settings.yml", "read_only": True}]
+                if file_mode else [],
+            }
+            target = path / "override.yml"
+            result = subprocess.run(
+                ["python3", "-c", body, str(target), "sha256:" + "1" * 64, IMAGE],
+                input=json.dumps({"services": {"go-ramjet": service}}),
+                text=True, capture_output=True, timeout=10,
+            )
+            if not target.exists():
+                return result, None
+            line = next(line for line in target.read_text().splitlines()
+                        if line.strip().startswith("environment: !override "))
+            return result, json.loads(line.split("!override ", 1)[1])
+
+    def test_raw_legacy_list_without_app_settings(self):
+        result, values = self.generate(["APP_LOG_OTLP_ENDPOINT=http://fixture:4319",
+                                        "CHROMEDP_SEMA_LIMIT=2", "UNRELATED_INHERITED"], file_mode=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(values, {})
+
+    def test_raw_env_only_list_and_map_preserve_equals_in_reference_expression(self):
+        value = chr(36) + "{VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__OPENAI:?fixture=value}"
+        expected = {"RAMJET__OPENAI": value, "RAMJET__SERVER": '{"addr":"fixture=local"}'}
+        for raw in (expected | {"UNRELATED": "not forwarded"},
+                    [key + "=" + v for key, v in expected.items()] + ["UNRELATED=not forwarded"]):
+            with self.subTest(raw_type=type(raw).__name__):
+                result, actual = self.generate(raw)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(actual, expected)
+
+    def test_raw_list_refuses_invalid_or_ambiguous_app_settings(self):
+        cases = [
+            ["RAMJET__OPENAI=fixture", "RAMJET__OPENAI=other"],
+            ["RAMJET__OPENAI"],
+            ["RAMJET__OPENAI=fixture", None],
+            ["RAMJET__OPENAI=fixture", "=malformed"],
+            {"RAMJET__OPENAI": None},
+        ]
+        for raw in cases:
+            with self.subTest(raw_type=type(raw).__name__):
+                result, actual = self.generate(raw)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIsNone(actual)
 
 
 class BrowserSentryBuildArgsContract(unittest.TestCase):
