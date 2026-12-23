@@ -94,3 +94,20 @@ func TestStartupConfigMalformedEnvironment(t *testing.T) {
 	require.ErrorContains(t, err, "RAMJET__WEB__SITES")
 	require.NotContains(t, err.Error(), "synthetic-secret")
 }
+
+// A deployed settings file once accumulated conflicting encrypted_dbs keys
+// after its previous process started. Reject both ambiguous file-only and
+// overlay startup; the canonical configuration must contain one mapping.
+func TestStartupConfigRejectsDuplicateEncryptedDBs(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "settings.yml")
+	require.NoError(t, os.WriteFile(file, []byte("tasks:\n  example:\n    encrypted_dbs: [first]\n    encrypted_dbs: [second]\n"), 0o600))
+	cfg := startupTestConfig(t, "--config", file)
+	require.Error(t, loadStartupConfig(cfg))
+	t.Setenv("RAMJET_SERVER__ADDR", "127.0.0.1:54321")
+	cfg = startupTestConfig(t, "--config", file)
+	require.Error(t, loadStartupConfig(cfg))
+	require.NoError(t, os.WriteFile(file, []byte("tasks:\n  example:\n    encrypted_dbs: [first]\n"), 0o600))
+	cfg = startupTestConfig(t, "--config", file)
+	require.NoError(t, loadStartupConfig(cfg))
+	require.Equal(t, []string{"first"}, cfg.GetStringSlice("tasks.example.encrypted_dbs"))
+}
