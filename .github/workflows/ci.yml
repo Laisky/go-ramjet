@@ -169,11 +169,16 @@ jobs:
               printf 'Expected exactly one deployed go-ramjet container\n' >&2
               exit 1
             fi
-            running="$(docker inspect --format '{{.State.Running}}' "$container")"
-            if [[ "$running" != true ]]; then
-              printf 'The deployed go-ramjet container is not running\n' >&2
-              exit 1
-            fi
+            verify_startup() {
+              local state status restarts exit_code
+              state="$(docker inspect --format '{{.State.Status}} {{.RestartCount}} {{.State.ExitCode}}' "$container")" || return
+              read -r status restarts exit_code <<< "$state"
+              if [[ "$status" != running || "$restarts" != 0 || "$exit_code" != 0 ]]; then
+                printf 'Go Ramjet failed startup (status=%s, restarts=%s, exit=%s)\n' "$status" "$restarts" "$exit_code" >&2
+                return 1
+              fi
+            }
+            verify_startup
             actual_image="$(docker inspect --format '{{.Image}}' "$container")"
             if [[ "$actual_image" != "$expected_image" ]]; then
               printf 'The running go-ramjet image does not match the pulled latest image\n' >&2
@@ -183,6 +188,7 @@ jobs:
             container_ips="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{if .IPAddress}}{{.IPAddress}}{{"\n"}}{{end}}{{end}}' "$container")"
             container_ip="${container_ips%%$'\n'*}"
             if [[ ! "$container_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              verify_startup
               printf 'Cannot identify the go-ramjet container IPv4 address\n' >&2
               exit 1
             fi
@@ -193,5 +199,6 @@ jobs:
               printf 'The go-ramjet version health probe did not return HTTP 200\n' >&2
               exit 1
             fi
+            verify_startup
             printf 'go-ramjet is running with the pulled latest image; version health probe returned HTTP 200\n'
             RAMJET_DEPLOY

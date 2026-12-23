@@ -70,8 +70,15 @@ elif args[:2] == ["image", "inspect"]:
     print("sha256:" + "2" * 64)
 elif args[0] == "inspect":
     if any(".IPAddress" in arg for arg in args):
-        if failure != "missing-ip":
+        if failure not in ("missing-ip", "restart-loop"):
             print("172.20.0.4")
+    elif any(".RestartCount" in arg for arg in args):
+        if failure == "restart-loop":
+            print("restarting 2 2")
+        elif failure == "stopped":
+            print("exited 0 1")
+        else:
+            print("running 0 0")
     elif "{{.State.Running}}" in args:
         print("false" if failure == "stopped" else "true")
     else:
@@ -249,7 +256,7 @@ class ReleaseDeploymentContract(unittest.TestCase):
         result = self.run_deployment()
         self.assertEqual(result.returncode, 0, result.stderr)
         args = [event["args"] for event in self.events()]
-        self.assertIn(["inspect", "--format", "{{.State.Running}}", "new-container"], args)
+        self.assertIn(["inspect", "--format", "{{.State.Status}} {{.RestartCount}} {{.State.ExitCode}}", "new-container"], args)
         self.assertIn(["image", "inspect", "--format", "{{.Id}}", IMAGE], args)
         self.assertIn(["inspect", "--format", "{{.Image}}", "new-container"], args)
         health = [event for event in self.events() if event["binary"] == "curl"]
@@ -299,6 +306,14 @@ class ReleaseDeploymentContract(unittest.TestCase):
                 self.assertEqual(len([event for event in self.events() if "up" in event["args"]]), 1)
                 if failure in ("missing-container", "stopped", "mismatch", "missing-ip"):
                     self.assertFalse(any(event["binary"] == "curl" for event in self.events()))
+
+    def test_restart_loop_is_reported_before_address_probe(self):
+        """A restarting container is a startup failure, not a networking failure."""
+        result = self.run_deployment(failure="restart-loop")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("status=restarting, restarts=2, exit=2", result.stderr)
+        self.assertNotIn("Cannot identify", result.stderr)
+        self.assertFalse(any(".IPAddress" in " ".join(event["args"]) for event in self.events()))
 
     def test_pr_validation_runs_contract_before_go_unit_tests(self):
         """test_pr_validation_runs_contract_before_go_unit_tests checks execution order."""
