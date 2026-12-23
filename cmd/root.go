@@ -38,12 +38,17 @@ var rootCMD = &cobra.Command{
 			return errors.Wrap(err, "read check-config flag")
 		}
 		if checkConfig {
-			path, err := cmd.Flags().GetString("config")
-			if err != nil {
-				return errors.Wrap(err, "read config flag")
+			if err := gconfig.Shared.BindPFlags(cmd.Flags()); err != nil {
+				return errors.New("settings flags could not be bound")
 			}
-			if err := gconfig.Shared.LoadFromFile(path); err != nil {
+			configFile := gconfig.Shared.GetString("config")
+			if err := loadStartupConfig(gconfig.Shared); err != nil {
 				return errors.New("settings file could not be loaded")
+			}
+			if configFile == "" {
+				if gconfig.Shared.GetString("server.addr") == "" || len(gconfig.Shared.GetString("server.jwt_secret")) < 32 {
+					return errors.New("environment configuration requires server.addr and a valid server.jwt_secret")
+				}
 			}
 			return nil
 		}
@@ -187,7 +192,7 @@ func setupLogger(ctx context.Context) {
 
 func init() {
 	rootCMD.PersistentFlags().Bool("debug", false, "run in debug mode")
-	rootCMD.PersistentFlags().Bool("check-config", false, "validate the settings file and exit without starting services")
+	rootCMD.PersistentFlags().Bool("check-config", false, "validate effective settings and exit without starting services")
 	rootCMD.PersistentFlags().Bool("dry", false, "run in dry mode")
 	rootCMD.PersistentFlags().Bool("pprof", false, "run with pprof")
 	// rootCMD.PersistentFlags().String("addr", "127.0.0.1:24087", "like `127.0.0.1:24087`")
