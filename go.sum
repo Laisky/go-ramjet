@@ -63,8 +63,6 @@ github.com/Laisky/gin-middlewares/v8 v8.1.0 h1:QFdLOljziwzKpLbjAOKJ9/N2c6TpX1y3a
 github.com/Laisky/gin-middlewares/v8 v8.1.0/go.mod h1:SQxOsMs0r2scKKhHcHXbq5ONnucf+fT1o819/nYE0W8=
 github.com/Laisky/go-chaining v0.0.0-20180507092046-43dcdc5a21be h1:7Rxhm6IjOtDAyj8eScOFntevwzkWhx94zi48lxo4m4w=
 github.com/Laisky/go-chaining v0.0.0-20180507092046-43dcdc5a21be/go.mod h1:1mdzaETo0kjvCQICPSePsoaatJN4l7JvEA1200lyevo=
-github.com/Laisky/go-config/v2 v2.0.1-0.20221228035026-c6f14ec82d99 h1:lNg+H6nn2uGmdKWIYDRy+uP20MKPJzGkyr8rRgDlM2k=
-github.com/Laisky/go-config/v2 v2.0.1-0.20221228035026-c6f14ec82d99/go.mod h1:gzWBKMl34uxq6fEN53JX4eRzu+Au/cl7HB+Xs5RYCfY=
 github.com/Laisky/go-config/v2 v2.1.0 h1:boZhFAnpg2Rvq8N/i/dCIR4pyAJ+IzMvp9lDmGjpKt4=
 github.com/Laisky/go-config/v2 v2.1.0/go.mod h1:o2t3903lC3Xd1dYreQ5Jlh9kmxCva/wRrv31QYEBkJc=
 github.com/Laisky/go-gin-prometheus v1.0.1 h1:0xxZ0SeuycO65sQyZpwVCr19blGtkbwv39pQrw+hrWo=
