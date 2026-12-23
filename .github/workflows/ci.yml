@@ -162,8 +162,47 @@ jobs:
               exit 1
             fi
 
+            # Check the resolved read-only settings bind with the exact pulled image, off-network.
+            settings_target=/etc/go-ramjet/settings.yml
+            settings_source="$("${compose[@]}" config --format json | python3 -c '
+            import argparse, json, shlex, sys
+            target = sys.argv[1]
+            service = json.load(sys.stdin)["services"]["go-ramjet"]
+            command = service.get("command") or []
+            if isinstance(command, str):
+                command = shlex.split(command)
+            parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+            parser.add_argument("-c", "--config", default=target)
+            options, _ = parser.parse_known_args(command)
+            if options.config != target or service.get("entrypoint"):
+                sys.exit(1)
+            sources = [mount["source"] for mount in service.get("volumes", [])
+                       if mount.get("type") == "bind" and mount.get("target") == target
+                       and mount.get("read_only") is True]
+            if len(sources) != 1:
+                sys.exit(1)
+            print(sources[0])
+            ' "$settings_target" 2>/dev/null)" || {
+              printf 'Cannot resolve the read-only Go Ramjet settings bind\n' >&2
+              exit 1
+            }
+            if [[ ! -r "$settings_source" || ! -f "$settings_source" || "$settings_source" == *,* || "$settings_source" == *\"* || "$settings_source" == *$'\n'* ]]; then
+              printf 'Go Ramjet settings bind is not a readable file\n' >&2
+              exit 1
+            fi
+            if ! docker run --rm --network=none --read-only --pull=never \
+              --mount "type=bind,src=$settings_source,dst=$settings_target,readonly" \
+              "$expected_image" --check-config >/dev/null 2>&1; then
+              printf 'Go Ramjet settings failed preflight; service was not recreated\n' >&2
+              exit 1
+            fi
+            if [[ "$(docker image inspect --format '{{.Id}}' "$image")" != "$expected_image" ]]; then
+              printf 'Go Ramjet image changed during preflight; service was not recreated\n' >&2
+              exit 1
+            fi
+
             # Resolve the host-owned credentials and recreate only this service.
-            "${compose[@]}" up -d --no-deps --force-recreate go-ramjet
+            "${compose[@]}" up -d --no-deps --force-recreate --pull never go-ramjet
             container="$("${compose[@]}" ps --quiet go-ramjet)"
             if [[ -z "$container" || "$container" == *$'\n'* ]]; then
               printf 'Expected exactly one deployed go-ramjet container\n' >&2

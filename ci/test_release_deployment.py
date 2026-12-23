@@ -54,6 +54,11 @@ elif args == ["compose", "version", "--short"]:
 elif args[0] == "compose" and "config" in args:
     if failure == "config":
         sys.exit(43)
+    if "--format" in args:
+        print(json.dumps({"services": {"go-ramjet": {"command": ["-t", "heartbeat", "-c", "/elsewhere.yml" if failure == "wrong-settings-path" else "/etc/go-ramjet/settings.yml"], "volumes": [{
+            "type": "bind", "source": str(log.parent / "settings.yml"),
+            "target": "/etc/go-ramjet/settings.yml", "read_only": True,
+        }]}}}))
 elif args[0] == "compose" and "ps" in args:
     if failure != "missing-container":
         changed = any("up" in previous["args"] for previous in history)
@@ -61,6 +66,10 @@ elif args[0] == "compose" and "ps" in args:
 elif args[0] == "compose" and "up" in args:
     if failure == "up":
         sys.exit(45)
+elif args[0] == "run":
+    if failure == "invalid-config":
+        print("synthetic-deployment-test-marker", file=sys.stderr)
+        sys.exit(2)
 elif args[0] == "pull":
     if failure == "pull":
         sys.exit(44)
@@ -163,6 +172,7 @@ class ReleaseDeploymentContract(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.directory = Path(self.temporary.name)
         self.log = self.directory / "commands.jsonl"
+        (self.directory / "settings.yml").write_text("tasks: {}\n")
         for binary in ("docker", "docker-compose", "curl"):
             executable = self.directory / binary
             executable.write_text(FAKE_COMMAND)
@@ -210,6 +220,35 @@ class ReleaseDeploymentContract(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(any("pull" in e["args"] or "up" in e["args"] for e in self.events()))
 
+    def test_invalid_config_blocks_recreation_without_leaking_parser_output(self):
+        """The isolated native parser gate rejects invalid settings before any service changes."""
+        result = self.run_deployment(failure="invalid-config")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Go Ramjet settings failed preflight", result.stderr)
+        self.assertNotIn(SECRET_MARKER, result.stdout + result.stderr)
+        self.assertFalse(any("up" in event["args"] for event in self.events()))
+
+    def test_different_config_path_stops_before_native_probe_or_recreate(self):
+        """The preflight never validates a file other than the one configured for startup."""
+        result = self.run_deployment(failure="wrong-settings-path")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot resolve the read-only Go Ramjet settings bind", result.stderr)
+        self.assertFalse(any(event["args"][0] == "run" or "up" in event["args"] for event in self.events()))
+
+    def test_valid_legacy_config_checks_exact_candidate_before_recreate(self):
+        """The native parser checks the resolved legacy mount on the pulled image ID, offline."""
+        result = self.run_deployment()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = [event["args"] for event in self.events()]
+        probe = next(args for args in commands if args[0] == "run")
+        self.assertIn("--network=none", probe)
+        self.assertIn("--read-only", probe)
+        self.assertIn("type=bind,src=" + str(self.directory / "settings.yml") +
+                      ",dst=/etc/go-ramjet/settings.yml,readonly", probe)
+        self.assertEqual(probe[-2:], ["sha256:" + "2" * 64, "--check-config"])
+        up = next(args for args in commands if "up" in args)
+        self.assertLess(commands.index(probe), commands.index(up))
+
     def test_pulls_latest(self):
         """test_pulls_latest checks the user's existing mutable release tag and returns no value."""
         result = self.run_deployment()
@@ -226,7 +265,7 @@ class ReleaseDeploymentContract(unittest.TestCase):
         self.assertEqual(len(up), 1)
         self.assertEqual(up[0]["binary"], "vps-compose")
         self.assertEqual(up[0]["args"], ["b1", "up", "-d",
-                                       "--no-deps", "--force-recreate", "go-ramjet"])
+                                       "--no-deps", "--force-recreate", "--pull", "never", "go-ramjet"])
         self.assertFalse(any("--remove-orphans" in event["args"] or "down" in event["args"]
                              or "prune" in event["args"] for event in events))
 
@@ -719,7 +758,7 @@ class ReleaseWorkflowWiringContract(unittest.TestCase):
         from unittest import mock
         original = read_workflow(ROOT / ".github/workflows/ci.yml")
         fixtures = (
-            ("--no-deps --force-recreate go-ramjet", "--force-recreate",
+            ("--no-deps --force-recreate --pull never go-ramjet", "--force-recreate",
              "test_recreates_only_ramjet_without_dependencies_or_orphan_removal"),
             ("set -Eeuo pipefail", "set +e", "test_up_failure_cannot_be_masked_by_later_commands"),
         )
