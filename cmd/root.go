@@ -38,12 +38,17 @@ var rootCMD = &cobra.Command{
 			return errors.Wrap(err, "read check-config flag")
 		}
 		if checkConfig {
-			path, err := cmd.Flags().GetString("config")
-			if err != nil {
-				return errors.Wrap(err, "read config flag")
+			if err := gconfig.Shared.BindPFlags(cmd.Flags()); err != nil {
+				return errors.New("settings flags could not be bound")
 			}
-			if err := gconfig.Shared.LoadFromFile(path); err != nil {
+			configFile := gconfig.Shared.GetString("config")
+			if err := loadStartupConfig(gconfig.Shared); err != nil {
 				return errors.New("settings file could not be loaded")
+			}
+			if configFile == "" {
+				if gconfig.Shared.GetString("server.addr") == "" || len(gconfig.Shared.GetString("server.jwt_secret")) < 32 {
+					return errors.New("environment configuration requires server.addr and a valid server.jwt_secret")
+				}
 			}
 			return nil
 		}
@@ -117,7 +122,7 @@ func setupSettings(_ context.Context) bool {
 	//配置加载
 	cfgFile := gconfig.Shared.GetString("config")
 	log.Logger.Info("load config", zap.String("file", cfgFile))
-	if err = gconfig.Shared.LoadFromFile(cfgFile); err != nil {
+	if err = loadStartupConfig(gconfig.Shared); err != nil {
 		log.Logger.Panic("setup settings", zap.Error(err))
 	}
 
@@ -187,11 +192,11 @@ func setupLogger(ctx context.Context) {
 
 func init() {
 	rootCMD.PersistentFlags().Bool("debug", false, "run in debug mode")
-	rootCMD.PersistentFlags().Bool("check-config", false, "validate the settings file and exit without starting services")
+	rootCMD.PersistentFlags().Bool("check-config", false, "validate effective settings and exit without starting services")
 	rootCMD.PersistentFlags().Bool("dry", false, "run in dry mode")
 	rootCMD.PersistentFlags().Bool("pprof", false, "run with pprof")
 	// rootCMD.PersistentFlags().String("addr", "127.0.0.1:24087", "like `127.0.0.1:24087`")
-	rootCMD.PersistentFlags().StringP("config", "c", "/etc/go-ramjet/settings.yml", "config file path")
+	rootCMD.PersistentFlags().StringP("config", "c", "/etc/go-ramjet/settings.yml", "config file path (empty for RAMJET_ environment only)")
 	// rootCMD.PersistentFlags().String("host", "127.0.0.1", "hostname")
 	rootCMD.PersistentFlags().BoolP("version", "v", false, "show version")
 	rootCMD.PersistentFlags().String("log-level", "info", "logger level")

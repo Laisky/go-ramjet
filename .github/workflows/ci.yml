@@ -162,11 +162,17 @@ jobs:
               exit 1
             fi
 
-            # Check the resolved read-only settings bind with the exact pulled image, off-network.
-            settings_target=/etc/go-ramjet/settings.yml
-            settings_source="$("${compose[@]}" config --format json | python3 -c '
-            import argparse, json, shlex, sys
-            target = sys.argv[1]
+            # Qualify only the app's effective configuration using the same
+            # credential-aware wrapper, without service networks or writable mounts.
+            preflight_dir="$(mktemp -d)"
+            preflight_override="$preflight_dir/preflight.yml"
+            trap 'rm -f "$preflight_override"; rmdir "$preflight_dir"' EXIT
+            preflight_project="ramjet-preflight-$(basename "$preflight_dir" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
+            # Read uninterpolated reference expressions, not resolved credential values.
+            # The normal wrapper will resolve only the selected app environment on run.
+            if ! docker compose -f b1-docker-compose.yml config --no-interpolate --no-env-resolution --format json | python3 -c '
+            import argparse, json, os, shlex, sys
+            target = "/etc/go-ramjet/settings.yml"
             service = json.load(sys.stdin)["services"]["go-ramjet"]
             command = service.get("command") or []
             if isinstance(command, str):
@@ -174,25 +180,60 @@ jobs:
             parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
             parser.add_argument("-c", "--config", default=target)
             options, _ = parser.parse_known_args(command)
-            if options.config != target or service.get("entrypoint"):
+            unsupported = ("entrypoint", "env_file", "container_name", "privileged",
+                           "devices", "volumes_from", "pid", "ipc", "secrets", "configs", "cap_add")
+            if service.get("image") != sys.argv[3] or options.config not in (target, "") or any(service.get(k) for k in unsupported):
                 sys.exit(1)
-            sources = [mount["source"] for mount in service.get("volumes", [])
-                       if mount.get("type") == "bind" and mount.get("target") == target
-                       and mount.get("read_only") is True]
-            if len(sources) != 1:
+            mounts = [mount for mount in service.get("volumes", []) if mount.get("target") == target]
+            if options.config == target:
+                if len(mounts) != 1 or mounts[0].get("type") != "bind" or mounts[0].get("read_only") is not True:
+                    sys.exit(1)
+                source = mounts[0]["source"]
+                if not os.path.isfile(source) or not os.access(source, os.R_OK):
+                    sys.exit(1)
+                mounts = [{"type": "bind", "source": source, "target": target,
+                           "read_only": True, "bind": {"create_host_path": False}}]
+            elif mounts:
                 sys.exit(1)
-            print(sources[0])
-            ' "$settings_target" 2>/dev/null)" || {
-              printf 'Cannot resolve the read-only Go Ramjet settings bind\n' >&2
-              exit 1
-            }
-            if [[ ! -r "$settings_source" || ! -f "$settings_source" || "$settings_source" == *,* || "$settings_source" == *\"* || "$settings_source" == *$'\n'* ]]; then
-              printf 'Go Ramjet settings bind is not a readable file\n' >&2
+            raw_env = service.get("environment")
+            if raw_env is None:
+                raw_env = {}
+            # Uninterpolated Compose emits list syntax as a JSON array and
+            # mapping syntax as an object. Preserve values with embedded equals.
+            if isinstance(raw_env, list):
+                parsed_env = {}
+                for entry in raw_env:
+                    if not isinstance(entry, str):
+                        sys.exit(1)
+                    key, separator, value = entry.partition("=")
+                    if not key or key in parsed_env:
+                        sys.exit(1)
+                    parsed_env[key] = value if separator else None
+                raw_env = parsed_env
+            if not isinstance(raw_env, dict):
+                sys.exit(1)
+            env = {key: value for key, value in raw_env.items() if key.startswith("RAMJET_")}
+            if any(not isinstance(value, str) for value in env.values()):
+                sys.exit(1)
+            if options.config == "" and not env:
+                sys.exit(1)
+            with open(sys.argv[1], "w") as out:
+                out.write("services:\n  go-ramjet:\n")
+                out.write("    image: " + json.dumps(sys.argv[2]) + "\n")
+                out.write("    command: !override " + json.dumps(command + ["--check-config"]) + "\n")
+                out.write("    environment: !override " + json.dumps(env) + "\n")
+                out.write("    volumes: !override " + json.dumps(mounts) + "\n")
+                out.write("    network_mode: none\n    networks: !reset []\n    ports: !reset []\n")
+                out.write("    sysctls: !reset {}\n    dns: !reset []\n    extra_hosts: !reset []\n")
+                out.write("    env_file: !reset []\n    read_only: true\n    cap_drop: [ALL]\n")
+                out.write("    restart: \"no\"\n    healthcheck: {disable: true}\n")
+                out.write("    logging: !override {driver: none}\n")
+            ' "$preflight_override" "$expected_image" "$image" >/dev/null 2>&1; then
+              printf 'Cannot resolve the Go Ramjet settings source for preflight\n' >&2
               exit 1
             fi
-            if ! docker run --rm --network=none --read-only --pull=never \
-              --mount "type=bind,src=$settings_source,dst=$settings_target,readonly" \
-              "$expected_image" --check-config >/dev/null 2>&1; then
+            if ! "${compose[@]}" -p "$preflight_project" -f "$preflight_override" \
+              run --rm --no-deps --pull never --no-TTY go-ramjet </dev/null >/dev/null 2>&1; then
               printf 'Go Ramjet settings failed preflight; service was not recreated\n' >&2
               exit 1
             fi

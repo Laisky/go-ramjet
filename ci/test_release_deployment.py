@@ -8,6 +8,7 @@ from pathlib import Path
 import shlex
 import subprocess
 import tempfile
+import textwrap
 import unittest
 
 from browser_sentry_build_args import (
@@ -29,6 +30,20 @@ args = sys.argv[1:]
 binary = Path(sys.argv[0]).name
 event = {"binary": binary, "args": args,
          "secret_inherited": os.environ.get("RAMJET_TEST_SECRET") == "synthetic-deployment-test-marker"}
+if binary == "vps-compose" and "run" in args:
+    override = Path(args[args.index("-f") + 1]).read_text()
+    fields = {}
+    for line in override.splitlines():
+        if not line.startswith("    "):
+            continue
+        key, value = line.strip().split(": ", 1)
+        if value.startswith("!override "):
+            value = value.removeprefix("!override ")
+            fields[key] = json.loads(value) if key != "logging" else value
+        else:
+            fields[key] = value
+    fields["environment"] = sorted(fields["environment"])
+    event["preflight"] = fields
 log = Path(os.environ["COMMAND_LOG"])
 history = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 with log.open("a") as output:
@@ -42,7 +57,8 @@ if binary == "vps-compose":
         sys.exit(47)
     args = ["compose", "-f", "b1-docker-compose.yml"] + args[1:]
 elif binary == "docker" and args[:1] == ["compose"] and args[1:2] != ["version"]:
-    sys.exit(43)
+    if args != ["compose", "-f", "b1-docker-compose.yml", "config", "--no-interpolate", "--no-env-resolution", "--format", "json"]:
+        sys.exit(43)
 if binary == "curl":
     if failure == "health":
         sys.exit(22)
@@ -55,10 +71,20 @@ elif args[0] == "compose" and "config" in args:
     if failure == "config":
         sys.exit(43)
     if "--format" in args:
-        print(json.dumps({"services": {"go-ramjet": {"command": ["-t", "heartbeat", "-c", "/elsewhere.yml" if failure == "wrong-settings-path" else "/etc/go-ramjet/settings.yml"], "volumes": [{
-            "type": "bind", "source": str(log.parent / "settings.yml"),
-            "target": "/etc/go-ramjet/settings.yml", "read_only": True,
-        }]}}}))
+        env_mode = failure in ("env-only", "invalid-env-config", "missing-env", "env-mount")
+        command = ["-t", "heartbeat", "-c", ("" if env_mode else
+                   "/elsewhere.yml" if failure == "wrong-settings-path" else "/etc/go-ramjet/settings.yml")]
+        service = {"image": "ppcelery/go-ramjet:latest", "command": command,
+                   "environment": {"APP_LOG_OTLP_TOKEN": "synthetic-unrelated"},
+                   "volumes": [] if env_mode and failure != "env-mount" else [{
+                       "type": "bind", "source": str(log.parent / "settings.yml"),
+                       "target": "/etc/go-ramjet/settings.yml", "read_only": True}]}
+        if env_mode and failure != "missing-env":
+            service["environment"]["RAMJET_SERVER__ADDR"] = "127.0.0.1:24456"
+            service["environment"]["RAMJET_SERVER__JWT_SECRET"] = "synthetic-only"
+        if failure == "wrong-image":
+            service["image"] = "wrong:latest"
+        print(json.dumps({"services": {"go-ramjet": service}}))
 elif args[0] == "compose" and "ps" in args:
     if failure != "missing-container":
         changed = any("up" in previous["args"] for previous in history)
@@ -66,8 +92,8 @@ elif args[0] == "compose" and "ps" in args:
 elif args[0] == "compose" and "up" in args:
     if failure == "up":
         sys.exit(45)
-elif args[0] == "run":
-    if failure == "invalid-config":
+elif args[0] == "compose" and "run" in args:
+    if failure in ("invalid-config", "invalid-env-config"):
         print("synthetic-deployment-test-marker", file=sys.stderr)
         sys.exit(2)
 elif args[0] == "pull":
@@ -232,22 +258,47 @@ class ReleaseDeploymentContract(unittest.TestCase):
         """The preflight never validates a file other than the one configured for startup."""
         result = self.run_deployment(failure="wrong-settings-path")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Cannot resolve the read-only Go Ramjet settings bind", result.stderr)
-        self.assertFalse(any(event["args"][0] == "run" or "up" in event["args"] for event in self.events()))
+        self.assertIn("Cannot resolve the Go Ramjet settings source", result.stderr)
+        self.assertFalse(any("run" in event["args"] or "up" in event["args"] for event in self.events()))
 
     def test_valid_legacy_config_checks_exact_candidate_before_recreate(self):
         """The native parser checks the resolved legacy mount on the pulled image ID, offline."""
         result = self.run_deployment()
         self.assertEqual(result.returncode, 0, result.stderr)
-        commands = [event["args"] for event in self.events()]
-        probe = next(args for args in commands if args[0] == "run")
-        self.assertIn("--network=none", probe)
-        self.assertIn("--read-only", probe)
-        self.assertIn("type=bind,src=" + str(self.directory / "settings.yml") +
-                      ",dst=/etc/go-ramjet/settings.yml,readonly", probe)
-        self.assertEqual(probe[-2:], ["sha256:" + "2" * 64, "--check-config"])
-        up = next(args for args in commands if "up" in args)
-        self.assertLess(commands.index(probe), commands.index(up))
+        events = self.events()
+        probe = next(event for event in events if "run" in event["args"])
+        self.assertEqual(probe["binary"], "vps-compose")
+        self.assertIn("--no-deps", probe["args"])
+        self.assertIn("--rm", probe["args"])
+        self.assertEqual(probe["preflight"]["image"], '"' + "sha256:" + "2" * 64 + '"')
+        self.assertEqual(probe["preflight"]["network_mode"], "none")
+        self.assertEqual(probe["preflight"]["read_only"], "true")
+        self.assertEqual(probe["preflight"]["environment"], [])
+        self.assertEqual(probe["preflight"]["volumes"], [{
+            "type": "bind", "source": str(self.directory / "settings.yml"),
+            "target": "/etc/go-ramjet/settings.yml", "read_only": True,
+            "bind": {"create_host_path": False}}])
+        self.assertEqual(probe["preflight"]["command"][-1], "--check-config")
+        up = next(event for event in events if "up" in event["args"])
+        self.assertLess(events.index(probe), events.index(up))
+
+    def test_valid_environment_only_preflight_minimizes_secrets_and_mounts(self):
+        result = self.run_deployment(failure="env-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        probe = next(event for event in self.events() if "run" in event["args"])
+        self.assertEqual(probe["preflight"]["volumes"], [])
+        self.assertEqual(probe["preflight"]["environment"],
+                         ["RAMJET_SERVER__ADDR", "RAMJET_SERVER__JWT_SECRET"])
+        self.assertEqual(probe["preflight"]["command"][-2:], ["", "--check-config"])
+        self.assertNotIn("synthetic-only", result.stdout + result.stderr + self.log.read_text())
+
+    def test_invalid_env_only_blocks_recreation_or_wrong_model(self):
+        for failure in ("invalid-env-config", "missing-env", "env-mount", "wrong-image"):
+            with self.subTest(failure=failure):
+                result = self.run_deployment(failure=failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(any("up" in event["args"] for event in self.events()))
+                self.assertNotIn(SECRET_MARKER, result.stdout + result.stderr)
 
     def test_pulls_latest(self):
         """test_pulls_latest checks the user's existing mutable release tag and returns no value."""
@@ -277,9 +328,10 @@ class ReleaseDeploymentContract(unittest.TestCase):
             args = event["args"]
             if event["binary"] == "vps-compose":
                 self.assertEqual(args[0], "b1")
-                self.assertNotIn("-f", args)
+                if "run" not in args:
+                    self.assertNotIn("-f", args)
             if event["binary"] == "docker" and args[0] == "compose":
-                self.assertEqual(args, ["compose", "version", "--short"])
+                self.assertIn(args, [["compose", "version", "--short"], ["compose", "-f", "b1-docker-compose.yml", "config", "--no-interpolate", "--no-env-resolution", "--format", "json"]])
             self.assertNotIn("old-container", args)
             self.assertFalse(any("@sha256:" in arg for arg in args))
 
@@ -391,6 +443,68 @@ class ReleaseDeploymentContract(unittest.TestCase):
         for message, expected in cases:
             with self.subTest(message=message):
                 self.assertEqual(release_job_decisions(ROOT / ".github/workflows/ci.yml", message), expected)
+
+
+class RawComposeSettingsContract(unittest.TestCase):
+    """Run the exact production preflight model generator, not a copy."""
+
+    def generate(self, environment, file_mode=False):
+        script = extract_release_script(ROOT / ".github/workflows/ci.yml")
+        prefix = "config --no-interpolate --no-env-resolution --format json | python3 -c '"
+        body = textwrap.dedent(script.split(prefix, 1)[1].split("' \"$preflight_override\"", 1)[0])
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td)
+            source = path / "settings.yml"
+            source.write_text("fixture: true\\n")
+            service = {
+                "image": IMAGE,
+                "command": ["-c", "/etc/go-ramjet/settings.yml"] if file_mode else "--config=",
+                "environment": environment,
+                "volumes": [{"type": "bind", "source": str(source),
+                             "target": "/etc/go-ramjet/settings.yml", "read_only": True}]
+                if file_mode else [],
+            }
+            target = path / "override.yml"
+            result = subprocess.run(
+                ["python3", "-c", body, str(target), "sha256:" + "1" * 64, IMAGE],
+                input=json.dumps({"services": {"go-ramjet": service}}),
+                text=True, capture_output=True, timeout=10,
+            )
+            if not target.exists():
+                return result, None
+            line = next(line for line in target.read_text().splitlines()
+                        if line.strip().startswith("environment: !override "))
+            return result, json.loads(line.split("!override ", 1)[1])
+
+    def test_raw_legacy_list_without_app_settings(self):
+        result, values = self.generate(["APP_LOG_OTLP_ENDPOINT=http://fixture:4319",
+                                        "CHROMEDP_SEMA_LIMIT=2", "UNRELATED_INHERITED"], file_mode=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(values, {})
+
+    def test_raw_env_only_list_and_map_preserve_equals_in_reference_expression(self):
+        value = chr(36) + "{VPS_RESOLVED_RAMJET_GO_VALUE_RAMJET__OPENAI:?fixture=value}"
+        expected = {"RAMJET__OPENAI": value, "RAMJET__SERVER": '{"addr":"fixture=local"}'}
+        for raw in (expected | {"UNRELATED": "not forwarded"},
+                    [key + "=" + v for key, v in expected.items()] + ["UNRELATED=not forwarded"]):
+            with self.subTest(raw_type=type(raw).__name__):
+                result, actual = self.generate(raw)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(actual, expected)
+
+    def test_raw_list_refuses_invalid_or_ambiguous_app_settings(self):
+        cases = [
+            ["RAMJET__OPENAI=fixture", "RAMJET__OPENAI=other"],
+            ["RAMJET__OPENAI"],
+            ["RAMJET__OPENAI=fixture", None],
+            ["RAMJET__OPENAI=fixture", "=malformed"],
+            {"RAMJET__OPENAI": None},
+        ]
+        for raw in cases:
+            with self.subTest(raw_type=type(raw).__name__):
+                result, actual = self.generate(raw)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIsNone(actual)
 
 
 class BrowserSentryBuildArgsContract(unittest.TestCase):
