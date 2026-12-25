@@ -55,9 +55,9 @@ if binary == "vps-compose":
     assert args and args[0] == "b1", args
     if failure == "wrapper" and args[1:] == ["config", "--quiet"]:
         sys.exit(47)
-    args = ["compose", "-f", "b1-docker-compose.yml"] + args[1:]
+    args = ["compose", "--project-directory", ".", "-f", "compose/b1.yml"] + args[1:]
 elif binary == "docker" and args[:1] == ["compose"] and args[1:2] != ["version"]:
-    if args != ["compose", "-f", "b1-docker-compose.yml", "config", "--no-interpolate", "--no-env-resolution", "--format", "json"]:
+    if args != ["compose", "--project-directory", ".", "-f", "compose/b1.yml", "config", "--no-interpolate", "--no-env-resolution", "--format", "json"]:
         sys.exit(43)
 if binary == "curl":
     if failure == "health":
@@ -203,7 +203,8 @@ class ReleaseDeploymentContract(unittest.TestCase):
             executable = self.directory / binary
             executable.write_text(FAKE_COMMAND)
             executable.chmod(0o755)
-        (self.directory / "b1-docker-compose.yml").write_text("services: {}\n")
+        (self.directory / "compose").mkdir()
+        (self.directory / "compose/b1.yml").write_text("services: {}\n")
         wrapper = self.directory / "scripts" / "vps-compose"
         wrapper.parent.mkdir()
         wrapper.write_text(FAKE_COMMAND)
@@ -331,7 +332,7 @@ class ReleaseDeploymentContract(unittest.TestCase):
                 if "run" not in args:
                     self.assertNotIn("-f", args)
             if event["binary"] == "docker" and args[0] == "compose":
-                self.assertIn(args, [["compose", "version", "--short"], ["compose", "-f", "b1-docker-compose.yml", "config", "--no-interpolate", "--no-env-resolution", "--format", "json"]])
+                self.assertIn(args, [["compose", "version", "--short"], ["compose", "--project-directory", ".", "-f", "compose/b1.yml", "config", "--no-interpolate", "--no-env-resolution", "--format", "json"]])
             self.assertNotIn("old-container", args)
             self.assertFalse(any("@sha256:" in arg for arg in args))
 
