@@ -170,7 +170,7 @@ jobs:
             preflight_project="ramjet-preflight-$(basename "$preflight_dir" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
             # Read uninterpolated reference expressions, not resolved credential values.
             # The normal wrapper will resolve only the selected app environment on run.
-            if ! docker compose -f b1-docker-compose.yml config --no-interpolate --no-env-resolution --format json | python3 -c '
+            if ! docker compose --project-directory . -f compose/b1.yml config --no-interpolate --no-env-resolution --format json | python3 -c '
             import argparse, json, os, shlex, sys
             target = "/etc/go-ramjet/settings.yml"
             service = json.load(sys.stdin)["services"]["go-ramjet"]
