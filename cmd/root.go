@@ -90,6 +90,11 @@ var rootCMD = &cobra.Command{
 			zap.Strings("exclude", gconfig.Shared.GetStringSlice("exclude")),
 		)
 
+		// Gin captures middleware when a route is registered. Install metrics
+		// before any task binds its HTTP routes.
+		if err := web.PrepareHTTPMetrics(); err != nil {
+			return errors.Wrap(err, "prepare HTTP metrics")
+		}
 		// Bind each task here
 		store.TaskStore.Start(ctx)
 
