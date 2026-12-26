@@ -12,7 +12,7 @@ import (
 
 var (
 	prepareMetricsOnce sync.Once
-	prepareMetricsErr  error
+	errPrepareMetrics  error
 )
 
 // PrepareHTTPMetrics installs diagnostic routes and bounded request metrics before
@@ -26,9 +26,9 @@ func PrepareHTTPMetrics() error {
 			// The later site metadata loader preserves its original diagnostics.
 			log.Logger.Warn("metrics site allowlist unavailable; unknown hosts use other")
 		}
-		prepareMetricsErr = prepareHTTPMetrics(Server, metricHostsFromSites(sites))
+		errPrepareMetrics = prepareHTTPMetrics(Server, metricHostsFromSites(sites))
 	})
-	return errors.WithStack(prepareMetricsErr)
+	return errors.WithStack(errPrepareMetrics)
 }
 
 func prepareHTTPMetrics(router *gin.Engine, allowedHosts []string) error {
