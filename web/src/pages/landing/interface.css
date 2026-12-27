@@ -645,3 +645,34 @@
   color: var(--l-text);
   border-color: var(--l-line);
 }
+
+/* The GPU filament field is an optional layer beneath the original pointer/label canvas. */
+.neural-gpu-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  aspect-ratio: 1.25;
+  pointer-events: none;
+}
+.neural-field {
+  position: relative;
+}
+@media (max-width: 680px) {
+  .neural-gpu-field {
+    aspect-ratio: 1.4;
+  }
+}
+
+.landing-map-loading-3d {
+  height: 480px;
+  display: grid;
+  place-content: center;
+}
+.landing-light .landing-map-loading-3d {
+  color: #34465c;
+}
+@media (max-width: 680px) {
+  .landing-map-loading-3d {
+    height: 350px;
+  }
+}

@@ -10,7 +10,10 @@ import type { SceneControls } from './planet-scene'
 import { setLandingRenderMode } from '@/telemetry/landing-diagnostics'
 
 const PlanetScene = lazy(() =>
-  import('./planet-scene').then((module) => ({ default: module.PlanetScene })),
+  Promise.all([
+    import('./planet-scene'),
+    import('./world-texture').then((m) => m.preloadWorldTextures()),
+  ]).then(([module]) => ({ default: module.PlanetScene })),
 )
 
 /** Topology renders a conceptual volumetric host universe with an accessible grouped service list. */
@@ -27,6 +30,26 @@ export function Topology({ light }: { light: boolean }) {
   useEffect(() => {
     setLandingRenderMode(mode === '3D' ? 'webgl2' : '2d')
   }, [mode])
+  const visual = useRef<HTMLDivElement>(null)
+  const [sceneRequested, requestScene] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  )
+  useEffect(() => {
+    const element = visual.current
+    if (sceneRequested || !element) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          requestScene(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '480px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [sceneRequested])
+
   const [active, setActive] = useState('hosted')
   const [engaged, setEngaged] = useState(false)
   const [route, setRoute] = useState<string | null>(null)
@@ -111,7 +134,10 @@ export function Topology({ light }: { light: boolean }) {
           <button
             aria-pressed={mode === '3D'}
             disabled={unavailable}
-            onClick={() => setMode('3D')}
+            onClick={() => {
+              requestScene(true)
+              setMode('3D')
+            }}
           >
             3D
           </button>
@@ -199,11 +225,17 @@ export function Topology({ light }: { light: boolean }) {
         </span>
       </div>
       <div className="landing-map-grid">
-        <div className="landing-visual">
-          {mode === '3D' ? (
+        <div className="landing-visual" ref={visual}>
+          {mode === '3D' && !sceneRequested ? (
+            <div className="landing-map-loading landing-map-loading-3d">
+              3D universe loads when in view.
+            </div>
+          ) : mode === '3D' ? (
             <Suspense
               fallback={
-                <div className="landing-map-loading">Loading 3D universe…</div>
+                <div className="landing-map-loading landing-map-loading-3d">
+                  Loading 3D universe…
+                </div>
               }
             >
               <PlanetScene

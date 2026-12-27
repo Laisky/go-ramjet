@@ -443,7 +443,8 @@ export function PlanetScene({
       hoveredRoute: string | null = null,
       hoveredZone: ZoneId | null = null
     let animationId = 0
-    let visibilityProbe = 0
+    let probeTimer: ReturnType<typeof setTimeout> | undefined
+    let disposed = false
     let following: string | null = null
     const followedPosition = new THREE.Vector3()
     let sceneWidth = 1,
@@ -462,11 +463,60 @@ export function PlanetScene({
     }
     const observer = new ResizeObserver(resize)
     observer.observe(element)
+    // Suspend RAF completely outside the viewport. A bounded fallback handles
+    // stale IntersectionObserver notifications after mobile 2D/3D switching.
+    const stopAnimation = () => {
+      if (animationId) cancelAnimationFrame(animationId)
+      animationId = 0
+      last = 0
+      if (probeTimer !== undefined) clearTimeout(probeTimer)
+      probeTimer = undefined
+    }
+    const scheduleAnimation = () => {
+      if (disposed || document.hidden || !visible || animationId) return
+      animationId = requestAnimationFrame(animate)
+    }
+    const scheduleProbe = () => {
+      if (disposed || document.hidden || visible || probeTimer !== undefined)
+        return
+      probeTimer = setTimeout(() => {
+        probeTimer = undefined
+        if (disposed || document.hidden || visible) return
+        const rect = element.getBoundingClientRect()
+        if (
+          rect.bottom > 0 &&
+          rect.top < innerHeight &&
+          rect.right > 0 &&
+          rect.left < innerWidth
+        ) {
+          visible = true
+          dirty = true
+          scheduleAnimation()
+        } else scheduleProbe()
+      }, 250)
+    }
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
       dirty = true
+      if (visible) {
+        if (probeTimer !== undefined) clearTimeout(probeTimer)
+        probeTimer = undefined
+        scheduleAnimation()
+      } else {
+        stopAnimation()
+        scheduleProbe()
+      }
     })
     intersection.observe(element)
+    const onVisibilityChange = () => {
+      if (document.hidden) stopAnimation()
+      else {
+        dirty = true
+        if (visible) scheduleAnimation()
+        else scheduleProbe()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     resize()
     controls.addEventListener('change', () => {
       dirty = true
@@ -624,26 +674,11 @@ export function PlanetScene({
     let previousRoute: string | null = null
     let previousZone: ZoneId | null = null
     const animate = (now: number) => {
-      animationId = requestAnimationFrame(animate)
+      animationId = 0
+      if (disposed || document.hidden || !visible) return
+      scheduleAnimation()
       const delta = last ? Math.max(0, Math.min((now - last) / 1000, 0.08)) : 0
       last = now
-      if (document.hidden) return
-      // After switching from the mobile 2D layout, some viewport emulations
-      // can leave the observer stale. Recheck rarely only while suspended.
-      if (!visible && now - visibilityProbe > 250) {
-        visibilityProbe = now
-        const rect = element.getBoundingClientRect()
-        if (
-          rect.bottom > 0 &&
-          rect.top < innerHeight &&
-          rect.right > 0 &&
-          rect.left < innerWidth
-        ) {
-          visible = true
-          dirty = true
-        }
-      }
-      if (!visible) return
       if (previousLight !== theme.current) {
         previousLight = theme.current
         renderer.setClearColor(theme.current ? 0xe3e9f0 : 0x161d29)
@@ -902,10 +937,12 @@ export function PlanetScene({
         [...orbits.values()].filter((orbit) => orbit.visible).length,
       )
     }
-    animationId = requestAnimationFrame(animate)
+    scheduleAnimation()
     return () => {
+      disposed = true
       visible = false
-      cancelAnimationFrame(animationId)
+      stopAnimation()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       observer.disconnect()
       intersection.disconnect()
       controls.dispose()

@@ -1,0 +1,162 @@
+[
+  {
+    "aa": true,
+    "mode": "normal",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 44,
+    "fps": 10.970653501099875,
+    "gpuP50": 71.872724,
+    "gpuP95": 101.758428,
+    "cpuP50": 2.5999999046325684,
+    "calls": 41,
+    "triangles": 6404,
+    "samples": 44
+  },
+  {
+    "aa": true,
+    "mode": "sun",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 37,
+    "fps": 9.22348248784744,
+    "gpuP50": 75.899062,
+    "gpuP95": 119.201627,
+    "cpuP50": 2.200000286102295,
+    "calls": 38,
+    "triangles": 5332,
+    "samples": 37
+  },
+  {
+    "aa": true,
+    "mode": "belts",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 38,
+    "fps": 9.467101820946496,
+    "gpuP50": 91.576833,
+    "gpuP95": 110.586171,
+    "cpuP50": 2.0999999046325684,
+    "calls": 39,
+    "triangles": 6404,
+    "samples": 38
+  },
+  {
+    "aa": true,
+    "mode": "wind",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 46,
+    "fps": 11.478764285797599,
+    "gpuP50": 52.870781,
+    "gpuP95": 100.044292,
+    "cpuP50": 2.0999999046325684,
+    "calls": 40,
+    "triangles": 6404,
+    "samples": 46
+  },
+  {
+    "aa": true,
+    "mode": "bodies",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 53,
+    "fps": 13.21530981174417,
+    "gpuP50": 9.783708,
+    "gpuP95": 95.477573,
+    "cpuP50": 1.700000286102295,
+    "calls": 14,
+    "triangles": 1576,
+    "samples": 53
+  },
+  {
+    "aa": true,
+    "mode": "routes",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 49,
+    "fps": 12.190874259550528,
+    "gpuP50": 35.010297,
+    "gpuP95": 107.514889,
+    "cpuP50": 2.0999999046325684,
+    "calls": 33,
+    "triangles": 5900,
+    "samples": 49
+  },
+  {
+    "aa": true,
+    "mode": "all",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 66,
+    "fps": 16.453928999585745,
+    "gpuP50": 0.0051,
+    "gpuP95": 24.737708,
+    "cpuP50": 0.8000001907348633,
+    "calls": 0,
+    "triangles": 0,
+    "samples": 66
+  },
+  {
+    "aa": true,
+    "mode": "normal",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 45,
+    "fps": 11.221385466258425,
+    "gpuP50": 65.02559,
+    "gpuP95": 102.89677,
+    "cpuP50": 2,
+    "calls": 41,
+    "triangles": 6404,
+    "samples": 45
+  },
+  {
+    "aa": false,
+    "mode": "normal",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 52,
+    "fps": 12.967581047381547,
+    "gpuP50": 58.667843,
+    "gpuP95": 90.238077,
+    "cpuP50": 2.3000001907348633,
+    "calls": 41,
+    "triangles": 6404,
+    "samples": 52
+  },
+  {
+    "aa": false,
+    "mode": "all",
+    "size": [
+      907,
+      480
+    ],
+    "frames": 44,
+    "fps": 10.961361202024204,
+    "gpuP50": 0.0051,
+    "gpuP95": 0.0081,
+    "cpuP50": 0.8000001907348633,
+    "calls": 0,
+    "triangles": 0,
+    "samples": 44
+  }
+]

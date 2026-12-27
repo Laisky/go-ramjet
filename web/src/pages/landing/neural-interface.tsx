@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { sites } from './data'
+import { neuralGPU } from './neural-gpu'
 
 const branches = [
   {
@@ -104,6 +105,24 @@ export function NeuralInterface({
     }
     if (!ctx) return
     const context = ctx
+    const gpuCanvas = document.createElement('canvas')
+    gpuCanvas.className = 'neural-gpu-field'
+    gpuCanvas.setAttribute('aria-hidden', 'true')
+    let gpu: ReturnType<typeof neuralGPU> = null
+    try {
+      gpu = neuralGPU(gpuCanvas)
+    } catch {
+      /* original canvas fallback */
+    }
+    if (gpu) element.before(gpuCanvas)
+    const contextLost = () => {
+      gpu?.dispose()
+      gpu = null
+      gpuCanvas.remove()
+      previous = ''
+    }
+    gpuCanvas.addEventListener('webglcontextlost', contextLost)
+
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     let width = 1,
       height = 1,
@@ -121,21 +140,48 @@ export function NeuralInterface({
       element.width = Math.max(1, Math.round(width * dpr))
       element.height = Math.max(1, Math.round(height * dpr))
       context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      if (gpu) {
+        gpuCanvas.width = element.width
+        gpuCanvas.height = element.height
+      }
       previous = ''
     }
     const observer = new ResizeObserver(resize)
     observer.observe(element)
     resize()
+    let disposed = false
+    const suspend = () => {
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
+      last = performance.now()
+    }
+    const schedule = () => {
+      if (!disposed && visible && !document.hidden && !frame)
+        frame = requestAnimationFrame(draw)
+    }
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
       previous = ''
+      if (visible) schedule()
+      else suspend()
     })
     intersection.observe(element)
+    const onVisibilityChange = () => {
+      if (document.hidden) suspend()
+      else {
+        previous = ''
+        last = performance.now()
+        schedule()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     const draw = (now: number) => {
-      frame = requestAnimationFrame(draw)
-      const elapsed = Math.min((now - last) / 1000, 0.08)
+      frame = 0
+      if (disposed || !visible || document.hidden) return
+      schedule()
+      const elapsed = Math.max(0, Math.min((now - last) / 1000, 0.08))
       last = now
-      if (!visible || document.hidden || width <= 0 || height <= 0) return
+      if (width <= 0 || height <= 0) return
       const moving = !media.matches
       if (moving) time += elapsed
       const marker =
@@ -157,35 +203,38 @@ export function NeuralInterface({
       const primary = light ? '#4a729d' : '#a1c2e2'
       const highlight = light ? '#79551f' : branches[selectedIndex].color
       // Draw fine curves as depth-weighted segments. The shape and flow are original procedural art.
-      const segments: { a: Point; b: Point; strand: number }[] = []
-      const strands = width < 320 ? 15 : 21
-      for (let strand = 0; strand < strands; strand++) {
-        let a = signalPoint(0, strand, time, width, height)
-        for (let j = 1; j <= 78; j++) {
-          const b = signalPoint(
-            (j / 78) * Math.PI * 2,
-            strand,
-            time,
-            width,
-            height,
-          )
-          segments.push({ a, b, strand })
-          a = b
+      if (gpu) gpu.draw(time, width, height, selectedIndex, primary, highlight)
+      else {
+        const segments: { a: Point; b: Point; strand: number }[] = []
+        const strands = width < 320 ? 15 : 21
+        for (let strand = 0; strand < strands; strand++) {
+          let a = signalPoint(0, strand, time, width, height)
+          for (let j = 1; j <= 78; j++) {
+            const b = signalPoint(
+              (j / 78) * Math.PI * 2,
+              strand,
+              time,
+              width,
+              height,
+            )
+            segments.push({ a, b, strand })
+            a = b
+          }
         }
-      }
-      segments.sort((a, b) => a.a.depth + a.b.depth - (b.a.depth + b.b.depth))
-      for (const segment of segments) {
-        const depth = (segment.a.depth + segment.b.depth) * 0.5
-        const signal = segment.strand === selectedIndex * 3
-        context.strokeStyle = signal ? highlight : primary
-        context.globalAlpha = signal
-          ? 0.62
-          : Math.max(0.06, Math.min(0.31, 0.14 + depth * 0.13))
-        context.lineWidth = signal ? 1.05 : 0.55
-        context.beginPath()
-        context.moveTo(segment.a.x, segment.a.y)
-        context.lineTo(segment.b.x, segment.b.y)
-        context.stroke()
+        segments.sort((a, b) => a.a.depth + a.b.depth - (b.a.depth + b.b.depth))
+        for (const segment of segments) {
+          const depth = (segment.a.depth + segment.b.depth) * 0.5
+          const signal = segment.strand === selectedIndex * 3
+          context.strokeStyle = signal ? highlight : primary
+          context.globalAlpha = signal
+            ? 0.62
+            : Math.max(0.06, Math.min(0.31, 0.14 + depth * 0.13))
+          context.lineWidth = signal ? 1.05 : 0.55
+          context.beginPath()
+          context.moveTo(segment.a.x, segment.a.y)
+          context.lineTo(segment.b.x, segment.b.y)
+          context.stroke()
+        }
       }
       // Real category anchors are attached to different points in the same living field.
       anchors.current = branches.map((branch, index) =>
@@ -231,9 +280,14 @@ export function NeuralInterface({
       context.globalAlpha = 1
       element.dataset.motion = moving ? 'animated' : 'still'
     }
-    frame = requestAnimationFrame(draw)
+    schedule()
     return () => {
-      cancelAnimationFrame(frame)
+      disposed = true
+      gpuCanvas.removeEventListener('webglcontextlost', contextLost)
+      gpu?.dispose()
+      gpuCanvas.remove()
+      suspend()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       observer.disconnect()
       intersection.disconnect()
     }

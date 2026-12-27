@@ -1,0 +1,188 @@
+diff --git a/web/src/pages/landing/planet-scene.tsx b/web/src/pages/landing/planet-scene.tsx
+index 8bf235d..c95191a 100644
+--- a/web/src/pages/landing/planet-scene.tsx
++++ b/web/src/pages/landing/planet-scene.tsx
+@@ -342,6 +342,66 @@ export function PlanetScene({
+         orbits.set(n.id, line)
+       }
+     }
++    // Texture-array experiment: exact same texels/mipmaps in isolated layers.
++    const batchBodies = [...bodies.values()].filter(
++      (body) => body.texture && body.node.id !== 'owner',
++    )
++    const texWidth = 256, texHeight = 128
++    const atlasData = new Uint8Array(texWidth * texHeight * 4 * batchBodies.length)
++    const scratch = document.createElement('canvas')
++    scratch.width = texWidth
++    scratch.height = texHeight
++    const scratchCtx = scratch.getContext('2d')!
++    batchBodies.forEach((body, i) => {
++      scratchCtx.clearRect(0, 0, texWidth, texHeight)
++      scratchCtx.drawImage(body.texture!.image, 0, 0)
++      const all = scratchCtx.getImageData(0, 0, texWidth, texHeight).data
++      for (let y = 0; y < texHeight; y++) {
++        const row = (texHeight - 1 - y) * texWidth * 4
++        atlasData.set(all.subarray(row, row + texWidth * 4),
++          (i * texHeight + y) * texWidth * 4)
++      }
++      body.mesh.visible = false
++    })
++    const atlas = new THREE.DataArrayTexture(atlasData, texWidth, texHeight, batchBodies.length)
++    atlas.colorSpace = THREE.SRGBColorSpace
++    atlas.magFilter = THREE.LinearFilter
++    atlas.minFilter = THREE.LinearMipmapLinearFilter
++    atlas.generateMipmaps = true
++    atlas.needsUpdate = true
++    const batchMaterial = new THREE.MeshLambertMaterial({
++      color: '#ffffff',
++      map: batchBodies[0].texture,
++      emissive: '#ffffff',
++      emissiveIntensity: 1,
++    })
++    batchMaterial.onBeforeCompile = (shader) => {
++      shader.uniforms.bodyAtlas = {value: atlas}
++      shader.vertexShader = 'attribute float bodyLayer; attribute vec3 bodyEmission; varying float vBodyLayer; varying vec3 vBodyEmission;\n' + shader.vertexShader
++      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
++        '#include <begin_vertex>\n vBodyLayer=bodyLayer;vBodyEmission=bodyEmission;')
++      shader.fragmentShader = 'uniform highp sampler2DArray bodyAtlas; varying float vBodyLayer; varying vec3 vBodyEmission;\n' + shader.fragmentShader
++      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture(bodyAtlas,vec3(vMapUv,vBodyLayer));')
++      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vBodyEmission;')
++    }
++    const batches = [true,false].flatMap(planet => [true,false].map(full => {
++      const geometry = new THREE.SphereGeometry(1,
++        planet ? full ? 32 : 20 : full ? 16 : 12,
++        planet ? full ? 20 : 12 : full ? 12 : 8)
++      const layer = new THREE.InstancedBufferAttribute(new Float32Array(batchBodies.length),1).setUsage(THREE.DynamicDrawUsage)
++      const emission = new THREE.InstancedBufferAttribute(new Float32Array(batchBodies.length*3),3).setUsage(THREE.DynamicDrawUsage)
++      geometry.setAttribute('bodyLayer',layer);geometry.setAttribute('bodyEmission',emission)
++      const mesh = new THREE.InstancedMesh(geometry,batchMaterial,batchBodies.length)
++      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
++      mesh.frustumCulled=false
++      mesh.count=0
++      scene.add(mesh)
++      return {planet,full,mesh,layer,emission}
++    }))
++    const batchMatrix = new THREE.Matrix4()
++    const batchScale = new THREE.Vector3()
++    const batchQuat = new THREE.Quaternion()
++    const batchAxis = new THREE.Vector3(0,1,0)
+     // Sparse independently drifting asteroid bands mark the two trust radii without fixed ring graphics.
+     const belts = [
+       {
+@@ -618,6 +678,22 @@ export function PlanetScene({
+         dirty = true
+       },
+     }
++    const perf = {
++      frames: [] as Record<string,number>[],
++      raf: [] as number[],
++      gpu: [] as number[],
++      context: '',
++      gpuSupported: false,
++    }
++    const gl = renderer.getContext() as WebGL2RenderingContext
++    const debug = gl.getExtension('WEBGL_debug_renderer_info')
++    perf.context = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : 'unknown'
++    const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
++    perf.gpuSupported=!!ext
++    const queries: WebGLQuery[]=[]
++    const perfGlobal=window as unknown as {__landingPerf:typeof perf;__landingPerfUncap:boolean}
++    perfGlobal.__landingPerf=perf
++    let perfLastRaf=0
+     let previousLight: boolean | null = null
+     let previousActive = ''
+     let previousHighlight: string | null = null
+@@ -625,6 +701,8 @@ export function PlanetScene({
+     let previousZone: ZoneId | null = null
+     const animate = (now: number) => {
+       animationId = requestAnimationFrame(animate)
++      if(perfLastRaf)perf.raf.push(now-perfLastRaf)
++      perfLastRaf=now
+       const delta = last ? Math.max(0, Math.min((now - last) / 1000, 0.08)) : 0
+       last = now
+       if (document.hidden) return
+@@ -708,10 +786,11 @@ export function PlanetScene({
+       }
+       controls.update()
+       camera.updateMatrixWorld()
+-      if (!dirty || now - lastDraw < 32) return
++      if (!dirty || (!perfGlobal.__landingPerfUncap && now-lastDraw<32)) return
+       if (moving && lastDraw > 0) recordLandingFrame(now - lastDraw)
+       lastDraw = now
+       dirty = false
++      const perfStart=performance.now()
+       const positions = new Map<string, THREE.Vector3>()
+       for (const n of nodes)
+         positions.set(n.id, new THREE.Vector3(...positionAt(n.id, time)))
+@@ -795,6 +874,24 @@ export function PlanetScene({
+           }
+         }
+       }
++      batches.forEach(b=>b.mesh.count=0)
++      batchBodies.forEach((body,i)=>{
++        const b = batches.find(b=>b.planet === (body.node.kind === 'planet') && b.full === (body.mesh.geometry === body.fullGeometry))!
++        const j=b.mesh.count++
++        batchQuat.setFromAxisAngle(batchAxis,body.mesh.rotation.y)
++        batchMatrix.compose(body.group.position,batchQuat,batchScale.setScalar(body.node.size))
++        b.mesh.setMatrixAt(j,batchMatrix)
++        b.layer.setX(j,i)
++        const ec=body.mesh.material.emissive
++        const ei=body.mesh.material.emissiveIntensity
++        b.emission.setXYZ(j,ec.r*ei,ec.g*ei,ec.b*ei)
++      })
++      batches.forEach(b=>{
++        b.mesh.instanceMatrix.needsUpdate=true
++        b.layer.needsUpdate=true
++        b.emission.needsUpdate=true
++      })
++      const perfAfterBodies=performance.now()
+       sunTime.value = time
+       wind.update(time)
+       belts.forEach((belt) => {
+@@ -806,6 +903,7 @@ export function PlanetScene({
+           belt.id === highlightedZone,
+         )
+       })
++      const perfAfterBelts=performance.now()
+       for (const link of links) {
+         const a = positions.get(link.a)!,
+           b = positions.get(link.b)!
+@@ -879,8 +977,20 @@ export function PlanetScene({
+         renderer.domElement.style.cursor =
+           hovered || hoveredRoute || hoveredZone ? 'pointer' : 'grab'
+       }
+-      renderer.render(scene, camera)
+-      labels.render(scene, camera)
++      const perfAfterUpdate=performance.now()
++      if(ext){
++        for(let i=queries.length-1;i>=0;i--){
++          const q=queries[i]
++          if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(ext.GPU_DISJOINT_EXT))perf.gpu.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q);queries.splice(i,1)}
++        }
++      }
++      const q=ext&&queries.length<8?gl.createQuery():null
++      if(q&&ext)gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
++      renderer.render(scene,camera)
++      if(q&&ext){gl.endQuery(ext.TIME_ELAPSED_EXT);queries.push(q)}
++      const perfAfterRender=performance.now()
++      labels.render(scene,camera)
++      const perfAfterLabels=performance.now()
+       element.dataset.sceneTime = time.toFixed(2)
+       element.dataset.lightPosition = solarLight.position.toArray().join(',')
+       element.dataset.cameraDistance = camera.position
+@@ -901,6 +1011,7 @@ export function PlanetScene({
+       element.dataset.visibleOrbits = String(
+         [...orbits.values()].filter((orbit) => orbit.visible).length,
+       )
++      perf.frames.push({cpu:performance.now()-perfStart,bodies:perfAfterBodies-perfStart,belts:perfAfterBelts-perfAfterBodies,links:perfAfterUpdate-perfAfterBelts,submit:perfAfterRender-perfAfterUpdate,labels:perfAfterLabels-perfAfterRender,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})
+     }
+     animationId = requestAnimationFrame(animate)
+     return () => {
+@@ -937,6 +1048,7 @@ export function PlanetScene({
+       })
+       geometries.forEach((geometry) => geometry.dispose())
+       materials.forEach((material) => material.dispose())
++      atlas.dispose()
+       textureList.forEach((texture) => texture.dispose())
+       renderer.dispose()
+       renderer.domElement.remove()
