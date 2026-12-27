@@ -24,15 +24,10 @@ type SiteConfig struct {
 
 // LoadSiteMetadataFromSettings loads site metadata from config and registers it, returning any load error.
 func LoadSiteMetadataFromSettings() error {
-	if !gconfig.Shared.IsSet("web.sites") {
-		return nil
+	sites, err := loadSiteConfigs()
+	if err != nil {
+		return err
 	}
-
-	var sites []SiteConfig
-	if err := gconfig.Shared.UnmarshalKey("web.sites", &sites); err != nil {
-		return errors.Wrap(err, "unmarshal web.sites")
-	}
-
 	for idx, site := range sites {
 		if err := registerSiteConfig(site); err != nil {
 			return errors.Wrapf(err, "register web.sites[%d]", idx)
@@ -40,6 +35,19 @@ func LoadSiteMetadataFromSettings() error {
 	}
 
 	return nil
+}
+
+// loadSiteConfigs reads the operator-declared site selectors without registering
+// metadata. This permits early metric setup without changing task/site precedence.
+func loadSiteConfigs() ([]SiteConfig, error) {
+	if !gconfig.Shared.IsSet("web.sites") {
+		return nil, nil
+	}
+	var sites []SiteConfig
+	if err := gconfig.Shared.UnmarshalKey("web.sites", &sites); err != nil {
+		return nil, errors.Wrap(err, "unmarshal web.sites")
+	}
+	return sites, nil
 }
 
 // registerSiteConfig registers the site config provided in site as metadata entries and returns any validation error.

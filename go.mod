@@ -6,7 +6,7 @@ require (
 	filippo.io/age v1.3.2
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
 	github.com/Laisky/errors/v2 v2.0.1
-	github.com/Laisky/gin-middlewares/v8 v8.1.0
+	github.com/Laisky/gin-middlewares/v8 v8.1.1-0.20261226222933-1d2643f5e233
 	github.com/Laisky/go-chaining v0.0.0-20180507092046-43dcdc5a21be
 	github.com/Laisky/go-config/v2 v2.1.0
 	github.com/Laisky/go-utils/v7 v7.1.0
@@ -32,6 +32,7 @@ require (
 	github.com/pdfcpu/pdfcpu v0.16.1
 	github.com/phpdave11/gofpdf v1.4.4-0.20260415234927-95d7704723b1
 	github.com/pkoukk/tiktoken-go v0.1.8
+	github.com/prometheus/client_golang v1.25.0
 	github.com/redis/go-redis/v9 v9.23.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
@@ -66,7 +67,7 @@ require (
 	github.com/Laisky/errors v0.9.2 // indirect
 	github.com/Laisky/fast-skiplist/v2 v2.0.1 // indirect
 	github.com/Laisky/gin-middlewares/v7 v7.0.3-0.20261028171254-114404b102a5 // indirect
-	github.com/Laisky/go-gin-prometheus v1.0.1 // indirect
+	github.com/Laisky/go-gin-prometheus v1.0.2-0.20261226221801-12952baef846 // indirect
 	github.com/Laisky/go-redis/v2 v2.0.2 // indirect
 	github.com/Laisky/go-utils/v3 v3.5.0 // indirect
 	github.com/Laisky/go-utils/v5 v5.2.1 // indirect
@@ -149,7 +150,6 @@ require (
 	github.com/pierrec/lz4/v4 v4.1.33 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
-	github.com/prometheus/client_golang v1.25.0 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
 	github.com/prometheus/common v0.74.0 // indirect
 	github.com/prometheus/procfs v0.23.0 // indirect
