@@ -105,8 +105,8 @@ func RunServer(addr string) {
 
 // RunServerContext serves requests until cancellation, then bounds graceful draining.
 func RunServerContext(ctx context.Context, addr string) error {
-	if err := gmw.EnableMetric(Server); err != nil {
-		log.Logger.Panic("enable metrics", zap.Error(err))
+	if err := PrepareHTTPMetrics(); err != nil {
+		return errors.Wrap(err, "prepare HTTP metrics")
 	}
 
 	Server.Any("/health", func(ctx *gin.Context) {
