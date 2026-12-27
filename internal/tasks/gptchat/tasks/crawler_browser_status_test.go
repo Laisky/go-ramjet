@@ -11,13 +11,14 @@ import (
 	"testing"
 	"time"
 
-	appLog "github.com/Laisky/go-ramjet/library/log"
 	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/laisky-blog-graphql/library/crawleregress"
 	rlibs "github.com/Laisky/laisky-blog-graphql/library/db/redis"
 	"github.com/Laisky/zap"
 	"github.com/Laisky/zap/zapcore"
 	"github.com/stretchr/testify/require"
+
+	appLog "github.com/Laisky/go-ramjet/library/log"
 )
 
 // TestRendererBrowserHTTPStatusFidelity requires actual Chrome to display ordinary
