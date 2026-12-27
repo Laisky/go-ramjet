@@ -266,7 +266,7 @@ export function LandingPage() {
             </div>
             <span className="landing-outline-badge">CONCEPTUAL TOPOLOGY</span>
           </div>
-          <Topology light={light} />
+          <Topology />
           <p className="landing-fineprint">
             Conceptual view of the versioned VPS configuration and verified
             service roles, not a live network scanner. Addresses, credentials,

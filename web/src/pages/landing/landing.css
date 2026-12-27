@@ -1,4 +1,5 @@
-.laisky-landing {
+.laisky-landing,
+.landing-map {
   color-scheme: dark;
   --l-bg: #1a202b;
   --l-card: #242c39;
@@ -9,6 +10,9 @@
   --l-accent: #9bc2ed;
   --l-ink: #172336;
   --l-shadow: 0 24px 65px #0002;
+  color: var(--l-text);
+}
+.laisky-landing {
   background: var(--l-bg);
   color: var(--l-text);
   font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;

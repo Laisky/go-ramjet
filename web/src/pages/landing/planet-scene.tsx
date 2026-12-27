@@ -23,6 +23,8 @@ import {
   solarWind,
   solarCorona,
   neutronStar,
+  neutronFragments,
+  neutronSpin,
   voyagerProbe,
 } from './scene-art'
 import { worldTexture, worldStyle } from './world-texture'
@@ -34,7 +36,6 @@ export type SceneControls = {
   reset: () => void
 }
 type SceneProps = {
-  light: boolean
   selected: string
   showSelected: boolean
   focused: string | null
@@ -63,7 +64,6 @@ function loopGeometry(radius: number, inclination: number, ascending: number) {
 
 /** PlanetScene renders local Three.js WebGL host planets and nested service moons. */
 export function PlanetScene({
-  light,
   selected,
   showSelected,
   focused,
@@ -78,10 +78,6 @@ export function PlanetScene({
   onUnavailable,
 }: SceneProps) {
   const root = useRef<HTMLDivElement>(null)
-  const theme = useRef(light)
-  useEffect(() => {
-    theme.current = light
-  }, [light])
   const zoneFocus = useRef(selectedZone),
     zoneKeyboard = useRef(focusedZone),
     zoneSelect = useRef(onZoneSelect)
@@ -143,7 +139,8 @@ export function PlanetScene({
       return
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-    renderer.setClearColor(theme.current ? 0xe3e9f0 : 0x161d29)
+    renderer.setClearColor(0x161d29)
+    element.dataset.theme = 'dark'
     renderer.domElement.tabIndex = 0
     renderer.domElement.setAttribute(
       'aria-label',
@@ -191,6 +188,7 @@ export function PlanetScene({
     const orbits = new Map<string, THREE.LineLoop>()
     const textureList: THREE.Texture[] = []
     const sunTime = { value: 0 }
+    let ejecta: ReturnType<typeof neutronFragments> | undefined
     for (const n of nodes) {
       const color = nodeColor(n),
         group = new THREE.Group()
@@ -246,7 +244,11 @@ export function PlanetScene({
         n.kind === 'planet' ? 12 : 8,
       )
       group.add(mesh)
-      if (n.id === 'web') mesh.add(neutronStar(material, n.size))
+      if (n.id === 'web') {
+        mesh.add(neutronStar(material, n.size, sunTime))
+        ejecta = neutronFragments(n.size, sunTime)
+        group.add(ejecta.points)
+      }
       if (n.id.startsWith('voyager-')) {
         mesh.visible = false
         group.add(voyagerProbe())
@@ -672,7 +674,6 @@ export function PlanetScene({
         dirty = true
       },
     }
-    let previousLight: boolean | null = null
     let previousActive = ''
     let previousHighlight: string | null = null
     let previousRoute: string | null = null
@@ -683,32 +684,6 @@ export function PlanetScene({
       scheduleAnimation()
       const delta = last ? Math.max(0, Math.min((now - last) / 1000, 0.08)) : 0
       last = now
-      if (previousLight !== theme.current) {
-        previousLight = theme.current
-        renderer.setClearColor(theme.current ? 0xe3e9f0 : 0x161d29)
-        element.dataset.theme = theme.current ? 'light' : 'dark'
-        ambient.intensity = theme.current ? 0.5 : 0.37
-        for (const belt of belts) belt.setTheme(theme.current)
-        wind.setTheme(theme.current)
-        for (const [id, body] of bodies) {
-          const color = new THREE.Color(nodeColor(body.node))
-          if (theme.current) color.multiplyScalar(0.48)
-          ;(body.ring.material as THREE.LineDashedMaterial).color.copy(color)
-          const orbit = orbits.get(id)
-          if (orbit)
-            (orbit.material as THREE.LineBasicMaterial).color.copy(color)
-        }
-        for (const link of links) {
-          const color = new THREE.Color(
-            link.publicLink ? 0xe5b879 : link.privateLink ? 0xa6c8e0 : 0x9baeba,
-          )
-          if (theme.current) color.multiplyScalar(0.46)
-          ;(link.curveLine.material as THREE.LineBasicMaterial).color.copy(
-            color,
-          )
-        }
-        dirty = true
-      }
       const moving = runningRef.current
       if (moving) {
         time += delta * 1.45
@@ -789,7 +764,9 @@ export function PlanetScene({
                 ? 0.09
                 : 0.025
         body.mesh.rotation.y =
-          time * (body.node.kind === 'planet' ? 0.22 : 0.45)
+          id === 'web'
+            ? neutronSpin(time)
+            : time * (body.node.kind === 'planet' ? 0.22 : 0.45)
         body.ring.visible = isSelected && !orbits.has(id)
         body.ring.rotation.y = time * 0.25
         const showLabel =
@@ -805,6 +782,7 @@ export function PlanetScene({
           body.label.element.style.visibility = showLabel ? 'visible' : 'hidden'
         body.label.element.classList.toggle('selected', isSelected)
         if (diagnostics) {
+          body.label.element.dataset.spin = body.mesh.rotation.y.toFixed(3)
           body.label.element.dataset.world = positions
             .get(id)!
             .toArray()
@@ -835,6 +813,8 @@ export function PlanetScene({
         }
       }
       sunTime.value = time
+      if (ejecta)
+        ejecta.pixelScale.value = sceneHeight * renderer.getPixelRatio()
       wind.update(time)
       belts.forEach((belt) => {
         belt.update(time)

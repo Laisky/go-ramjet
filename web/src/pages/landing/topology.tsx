@@ -17,7 +17,7 @@ const PlanetScene = lazy(() =>
 )
 
 /** Topology renders a conceptual volumetric host universe with an accessible grouped service list. */
-export function Topology({ light }: { light: boolean }) {
+export function Topology() {
   const [reduced, setReduced] = useState(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
@@ -240,7 +240,6 @@ export function Topology({ light }: { light: boolean }) {
             >
               <PlanetScene
                 selected={active}
-                light={light}
                 showSelected={engaged}
                 focused={focused}
                 selectedRoute={route}

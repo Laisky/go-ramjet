@@ -9,7 +9,7 @@ def replace(old,new):
  global s
  if old not in s: raise SystemExit('missing instrumentation anchor: '+old)
  s=s.replace(old,new,1)
-replace('    let previousLight:', '''    const perf = {
+replace('    let previousActive =', '''    const perf = {
       frames: [] as Record<string,number>[],
       raf: [] as number[],
       gpu: [] as number[],
@@ -25,7 +25,7 @@ replace('    let previousLight:', '''    const perf = {
     const perfGlobal=window as unknown as {__landingPerf:typeof perf;__landingPerfUncap:boolean}
     perfGlobal.__landingPerf=perf
     let perfLastRaf=0
-    let previousLight:''')
+    let previousActive =''')
 replace('      const delta =', '''      if(perfLastRaf)perf.raf.push(now-perfLastRaf)
       perfLastRaf=now
       const delta =''')

@@ -8,25 +8,31 @@ import { orbitPoint } from './projection'
 export function neutronStar(
   material: THREE.MeshLambertMaterial,
   radius: number,
+  time: { value: number },
 ) {
   material.color.set('#6ea7ed')
   material.emissive.set('#397bd8')
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.neutronTime = time
     shader.vertexShader = 'varying vec3 neutronLocal;\n' + shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n neutronLocal=normalize(position);',
     )
     shader.fragmentShader =
-      'varying vec3 neutronLocal;\n' + shader.fragmentShader
+      'uniform float neutronTime;\n varying vec3 neutronLocal;\n' +
+      shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
       vec3 p=normalize(neutronLocal);
-      float filament=.5+.5*sin(p.x*35.0+p.y*27.0+sin(p.z*23.0)*2.0);
-      float crust=.5+.5*sin(p.z*48.0-p.x*26.0+cos(p.y*19.0)*2.0);
-      float heat=smoothstep(.18,.86,filament*.62+crust*.38);
-      diffuseColor.rgb=mix(vec3(.05,.21,.66),vec3(.62,.83,1.0),heat);
+      float turbulence=sin(p.z*11.0+p.x*13.0+neutronTime*1.7);
+      float filament=.5+.5*sin(p.x*35.0+p.y*27.0+sin(p.z*23.0+neutronTime*.9)*2.0+turbulence*1.4);
+      float crust=.5+.5*sin(p.z*48.0-p.x*26.0+cos(p.y*19.0-neutronTime*1.35)*2.0);
+      float heat=smoothstep(.15,.88,filament*.58+crust*.42);
+      float fracture=smoothstep(.78,.98,.5+.5*sin(p.x*91.0+p.y*75.0+p.z*59.0+turbulence));
+      diffuseColor.rgb=mix(vec3(.035,.14,.52),vec3(.65,.84,1.0),heat);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.94,1.0),fracture*.38);
       `,
     )
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -36,7 +42,7 @@ export function neutronStar(
       `,
     )
   }
-  material.customProgramCacheKey = () => 'landing-neutron-star-v1'
+  material.customProgramCacheKey = () => 'landing-neutron-star-v2'
   // Flared cones start just inside each pole; the shader fades outward so
   // their tips neither produce opaque bars nor interfere with pointer hits.
   const beamLength = radius * 2.15
@@ -65,7 +71,7 @@ export function neutronStar(
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { starRadius: { value: radius } },
+      uniforms: { starRadius: { value: radius }, neutronTime: time },
       vertexShader: `
         varying float distanceFromCore;
         void main(){
@@ -74,10 +80,11 @@ export function neutronStar(
         }`,
       fragmentShader: `
         uniform float starRadius;
+        uniform float neutronTime;
         varying float distanceFromCore;
         void main(){
           float t=clamp((distanceFromCore/starRadius-.82)/2.15,0.0,1.0);
-          float alpha=.52*(1.0-smoothstep(.02,1.0,t));
+          float alpha=(.43+.09*sin(neutronTime*2.0+t*14.0))*(1.0-smoothstep(.02,1.0,t));
           gl_FragColor=vec4(mix(vec3(.48,.72,1.0),vec3(.08,.29,.81),t),alpha);
           #include <colorspace_fragment>
         }`,
@@ -85,6 +92,103 @@ export function neutronStar(
   )
   beam.rotation.z = 0.88
   return beam
+}
+
+/** The public pulsar spins around its own axis, not its fixed public boundary. */
+export const neutronSpin = (seconds: number) => seconds * 8.5
+
+/** Fixed, deterministic fragment profiles. All ejection motion, decay and short
+ * trails are evaluated in a single point draw. No per-frame buffer uploads,
+ * allocation, new timers or implication that this is live attack traffic. */
+export function neutronFragments(radius: number, time: { value: number }) {
+  const count = 48
+  const direction = new Float32Array(count * 3)
+  const motion = new Float32Array(count * 4)
+  const hash = (n: number) => {
+    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453
+    return v - Math.floor(v)
+  }
+  for (let i = 0; i < count; i++) {
+    const burst = Math.floor(i / 12)
+    const seed = i + 19
+    const azimuth = burst * 2.399963 + (hash(seed) - 0.5) * 1.75
+    const y = (hash(seed + 73) - 0.5) * 1.35
+    const horizontal = Math.sqrt(1 - y * y)
+    direction.set(
+      [horizontal * Math.cos(azimuth), y, horizontal * Math.sin(azimuth)],
+      i * 3,
+    )
+    // Four intermittent, overlapping burst windows in a 5.6s cycle,
+    // preserving small individual ejecta variation.
+    motion.set(
+      [
+        burst * 1.4 + hash(seed + 113) * 0.18,
+        0.68 + hash(seed + 29) * 0.35,
+        1.7 + hash(seed + 53) * 1.6,
+        hash(seed + 97),
+      ],
+      i * 4,
+    )
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array(count * 3), 3),
+  )
+  geometry.setAttribute(
+    'ejectDirection',
+    new THREE.BufferAttribute(direction, 3),
+  )
+  geometry.setAttribute('ejectMotion', new THREE.BufferAttribute(motion, 4))
+  const pixelScale = { value: 480 }
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { neutronTime: time, starRadius: { value: radius }, pixelScale },
+    vertexShader: `
+      uniform float neutronTime;
+      uniform float starRadius;
+      uniform float pixelScale;
+      attribute vec3 ejectDirection;
+      attribute vec4 ejectMotion;
+      varying float opacity;
+      varying vec2 velocity;
+      varying float seed;
+      void main(){
+        float age=mod(neutronTime+5.6-ejectMotion.x,5.6);
+        float t=clamp(age/ejectMotion.y,0.0,1.0);
+        opacity=smoothstep(0.0,.12,t)*(1.0-smoothstep(.3,1.0,t));
+        vec3 center=ejectDirection*starRadius*(1.05+ejectMotion.z*t);
+        vec4 view=modelViewMatrix*vec4(center,1.0);
+        gl_Position=projectionMatrix*view;
+        gl_PointSize=clamp(starRadius*pixelScale*.34/max(.03,-view.z),5.0,28.0);
+        vec2 v=(modelViewMatrix*vec4(ejectDirection,0.0)).xy;
+        velocity=length(v)>.0001?normalize(v):vec2(1.0,0.0);
+        seed=ejectMotion.w;
+      }`,
+    fragmentShader: `
+      varying float opacity;
+      varying vec2 velocity;
+      varying float seed;
+      void main(){
+        vec2 q=gl_PointCoord*2.0-1.0;
+        q.y=-q.y;
+        float along=dot(q,velocity);
+        float crosswind=dot(q,vec2(-velocity.y,velocity.x));
+        vec2 head=vec2(along-.32,crosswind);
+        float irregular=abs(head.x)+abs(head.y+.12*sin(head.x*10.0+seed*12.0));
+        float core=1.0-smoothstep(.19,.56,irregular);
+        float tail=(1.0-smoothstep(.08,.29,abs(crosswind)))*smoothstep(-.95,.16,along)*(1.0-smoothstep(.14,.42,along));
+        float alpha=opacity*max(core*.94,tail*.58);
+        if(alpha<.018)discard;
+        vec3 heat=mix(vec3(.18,.51,1.0),vec3(1.0,.66,.21),smoothstep(.76,.99,seed));
+        gl_FragColor=vec4(mix(heat,vec3(.92,.98,1.0),core*.76),alpha);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const points = new THREE.Points(geometry, material)
+  points.frustumCulled = false
+  return { points, pixelScale }
 }
 
 /** curvedRoute creates a smooth spatial path between conceptual relationship endpoints. */
@@ -362,19 +466,12 @@ export function makeAsteroidBelt(
     }
     return nearest
   }
-  let lightTheme = false
-  const setTheme = (light: boolean) => {
-    lightTheme = light
-    material.color.set(light ? (radius < 3 ? 0x607991 : 0x64768c) : color)
-    pointUniforms.beltColor.value.copy(material.color)
-    pointUniforms.ambient.value = light ? 0.5 : 0.37
-  }
   const highlight = (selected: boolean) => {
-    material.opacity = selected ? 0.76 : lightTheme ? 0.48 : 0.36
+    material.opacity = selected ? 0.76 : 0.36
     pointUniforms.beltOpacity.value = material.opacity
   }
   update(0)
-  return { mesh, sprites, update, hitDistance, highlight, setTheme, setLOD }
+  return { mesh, sprites, update, hitDistance, highlight, setLOD }
 }
 
 /** solarWind draws a sparse, gently expanding point field from the symbolic creator. */
@@ -384,7 +481,7 @@ export function solarWind() {
   const positions = new THREE.BufferAttribute(new Float32Array(count * 6), 3)
   const colors = new THREE.BufferAttribute(new Float32Array(count * 6), 3)
   // Each line has two static endpoint records sharing direction and phase.
-  // The GPU evaluates the original radius, decay and theme at the draw time;
+  // The GPU evaluates the original radius and decay at draw time;
   // no per-frame position/color buffer uploads.
   const direction = new Float32Array(count * 6)
   const motion = new Float32Array(count * 6)
@@ -415,24 +512,18 @@ export function solarWind() {
   })
   const points = new THREE.LineSegments(geometry, material)
   points.frustumCulled = false
-  const windTime = { value: 0 },
-    windLight = { value: 0 }
-  const background = new THREE.Color(0xe3e9f0),
-    gold = new THREE.Color(0xa47528)
+  const windTime = { value: 0 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.windTime = windTime
-    shader.uniforms.windLight = windLight
-    shader.uniforms.windBackground = { value: background }
-    shader.uniforms.windGold = { value: gold }
     shader.vertexShader =
-      'uniform float windTime;uniform float windLight;uniform vec3 windBackground;uniform vec3 windGold;attribute vec3 windDirection;attribute vec3 windMotion;\n' +
+      'uniform float windTime;attribute vec3 windDirection;attribute vec3 windMotion;\n' +
       shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace(
       '#include <color_vertex>',
       `#include <color_vertex>
       float windT=fract(windMotion.x+windTime*windMotion.y);
       float glow=pow(max(0.0,sin(windT*3.14159265358979)),.65);
-      vColor.rgb=windLight>.5?mix(windBackground,windGold,glow*.83*windMotion.z):mix(vec3(.08,.05,.01),vec3(.78,.51,.1),windMotion.z)*glow;`,
+      vColor.rgb=mix(vec3(.08,.05,.01),vec3(.78,.51,.1),windMotion.z)*glow;`,
     )
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
@@ -445,13 +536,7 @@ export function solarWind() {
   const update = (seconds: number) => {
     windTime.value = seconds
   }
-  const setTheme = (light: boolean) => {
-    windLight.value = light ? 1 : 0
-    material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending
-    material.opacity = light ? 0.72 : 0.58
-    material.needsUpdate = true
-  }
-  return { points, update, setTheme }
+  return { points, update }
 }
 
 /** solarCorona sketches a few fine magnetic plasma loops just above the visible limb. */

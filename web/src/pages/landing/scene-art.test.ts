@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import {
   makeAsteroidBelt,
   neutronStar,
+  neutronFragments,
+  neutronSpin,
   solarCorona,
   solarWind,
   spacecraft,
@@ -61,7 +63,7 @@ describe('GPU-accelerated scene art', () => {
     expect(belt.mesh.visible).toBe(true)
     expect(belt.sprites.visible).toBe(false)
   })
-  it('keeps all wind endpoints immutable, updates only time and preserves theme', () => {
+  it('keeps all wind endpoints immutable, updates only time and keeps deep-space blending', () => {
     const wind = solarWind()
     const direction = wind.points.geometry.getAttribute('windDirection')
     const motion = wind.points.geometry.getAttribute('windMotion')
@@ -88,10 +90,6 @@ describe('GPU-accelerated scene art', () => {
     const versions = [pos.version, color.version]
     wind.update(18)
     wind.update(100)
-    wind.setTheme(true)
-    expect(wind.points.material.blending).toBe(THREE.NormalBlending)
-    expect(wind.points.material.opacity).toBe(0.72)
-    wind.setTheme(false)
     expect(wind.points.material.blending).toBe(THREE.AdditiveBlending)
     expect(wind.points.material.opacity).toBe(0.58)
     expect(direction.array).toEqual(before)
@@ -100,7 +98,7 @@ describe('GPU-accelerated scene art', () => {
   })
   it('adds two compact polar beams to the existing public network material in one draw', () => {
     const material = new THREE.MeshLambertMaterial()
-    const beam = neutronStar(material, 0.28)
+    const beam = neutronStar(material, 0.28, { value: 0 })
     const g = beam.geometry
     const positions = g.getAttribute('position')
     expect(positions.count).toBe(44)
@@ -109,10 +107,37 @@ describe('GPU-accelerated scene art', () => {
     g.computeBoundingBox()
     expect(g.boundingBox!.max.y).toBeCloseTo(-g.boundingBox!.min.y, 6)
     expect(g.boundingBox!.max.y).toBeCloseTo(0.28 * (0.82 + 2.15), 5)
-    expect(material.customProgramCacheKey()).toBe('landing-neutron-star-v1')
+    expect(material.customProgramCacheKey()).toBe('landing-neutron-star-v2')
     g.dispose()
     beam.material.dispose()
     material.dispose()
+  })
+  it('rapidly self-rotates and retains deterministic immutable staggered ejecta', () => {
+    const clock = { value: 0 }
+    const effect = neutronFragments(0.28, clock)
+    const g = effect.points.geometry
+    const direction = g.getAttribute('ejectDirection')
+    const motion = g.getAttribute('ejectMotion')
+    expect(direction.count).toBe(48)
+    expect(motion.count).toBe(48)
+    expect(neutronSpin(1)).toBeGreaterThan(2 * Math.PI)
+    for (let i = 0; i < 48; i++) {
+      expect(
+        new THREE.Vector3().fromBufferAttribute(direction, i).length(),
+      ).toBeCloseTo(1, 6)
+      expect(motion.getX(i)).toBeGreaterThanOrEqual(
+        Math.floor(i / 12) * 1.4 - 1e-6,
+      )
+      expect(motion.getY(i)).toBeLessThan(1.1)
+    }
+    const before = motion.array.slice()
+    clock.value = 4.2
+    expect(effect.points.material.uniforms.neutronTime).toBe(clock)
+    expect(motion.array).toEqual(before)
+    expect((motion as THREE.BufferAttribute).version).toBe(0)
+    expect(effect.points.material.depthWrite).toBe(false)
+    g.dispose()
+    effect.points.material.dispose()
   })
   it('batches identical hull and corona geometry without omitting segments', () => {
     const craft = spacecraft(0x123456)

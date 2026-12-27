@@ -20,9 +20,6 @@
 .landing-zone-key.homelab {
   color: #8eb8ff;
 }
-.landing-light .landing-zone-key.homelab {
-  color: #305b9b;
-}
 .landing-link-key {
   display: inline-block;
   width: 19px;
@@ -33,12 +30,6 @@
 .landing-link-key.private {
   border-color: #b6c8ff;
   border-top-style: dashed;
-}
-.landing-light .landing-link-key.public {
-  border-color: #95621c;
-}
-.landing-light .landing-link-key.private {
-  border-color: #305b9b;
 }
 .landing-detail-zone {
   color: var(--l-muted);
@@ -594,56 +585,9 @@
   background: #2a374b;
 }
 
-/* The architecture shares the page theme; no independent preference or visual discontinuity. */
+/* The solar-system visualization stays deep-space dark in every page theme. */
 .landing-visual {
   background: #161d29;
-}
-.landing-light .landing-visual,
-.landing-light .landing-planet-scene {
-  background: #e3e9f0;
-}
-.landing-light .planet-label {
-  color: #27364b;
-  background: #f0f4f9e8;
-  border-color: #899eb4;
-}
-.landing-light .planet-label.selected {
-  color: #704d17;
-  border-color: #986d28;
-}
-.landing-light .planet-label.zone-belt {
-  color: #405875;
-  background: #e7edf5e8;
-  border-color: #8299b1;
-}
-.landing-light .planet-label.zone-belt.highlighted {
-  color: #674413;
-  background: #fff9e9;
-  border-color: #986d28;
-}
-.landing-light .landing-map-hint {
-  color: #52657e;
-}
-
-.landing-light .landing-flat-zone-head {
-  color: var(--l-text);
-}
-.landing-light .landing-flat-zone-head small,
-.landing-light .landing-flat-boundary {
-  color: var(--l-muted);
-}
-.landing-light .landing-flat-zone.hosted {
-  background: #dbe4ed;
-  border-color: #7f95ae;
-}
-.landing-light .landing-flat-zone.homelab {
-  background: #d6e4f2;
-  border-color: #7292b7;
-}
-.landing-light .landing-flat button {
-  background: var(--l-card);
-  color: var(--l-text);
-  border-color: var(--l-line);
 }
 
 /* The GPU filament field is an optional layer beneath the original pointer/label canvas. */
@@ -667,9 +611,6 @@
   height: 480px;
   display: grid;
   place-content: center;
-}
-.landing-light .landing-map-loading-3d {
-  color: #34465c;
 }
 @media (max-width: 680px) {
   .landing-map-loading-3d {
