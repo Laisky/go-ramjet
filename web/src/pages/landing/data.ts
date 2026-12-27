@@ -262,7 +262,7 @@ export const nodes = [
     id: 'obs',
     label: 'Observability',
     type: 'Telemetry',
-    pos: [5.1, -2.25, 0],
+    pos: [5.5, -2.95, -0.6],
     description:
       'OpenTelemetry collection, VictoriaMetrics, VictoriaLogs, VictoriaTraces and Grafana. Coverage and rollout differ by service.',
   },
