@@ -130,7 +130,7 @@ export const nodes: OrbitNode[] = [
     size: 0.28,
     orbit: orbit(6.15, 3.04, 0.08, 0, 0),
     description:
-      'Untrusted browsers and API clients enter through the hosted HTTPS edge only.',
+      'The neutron star symbolizes untrusted public browsers and API clients, which enter through the hosted HTTPS edge only.',
   },
   {
     id: 'hosted',

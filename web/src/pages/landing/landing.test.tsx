@@ -17,6 +17,14 @@ vi.mock('./planet-scene', () => ({
 }))
 
 describe('landing site', () => {
+  it('represents public internet as a neutron star without changing its node identity', () => {
+    expect(worldStyle('web')).toBe('Neutron Star')
+    expect(nodes.find((n) => n.id === 'web')?.zone).toBe('public')
+    expect(nodes.find((n) => n.id === 'web')?.description).toContain(
+      'neutron star',
+    )
+  })
+
   it('filters by category and search, and exposes external service links', () => {
     render(<LandingPage />)
     expect(screen.getByText('Laisky’s Matrix Universe')).toBeInTheDocument()

@@ -15,7 +15,9 @@ export type World =
   | 'Titan'
   | 'Ganymede'
   | 'Enceladus'
-const styles: Record<string, World> = {
+export type VisualWorld = World | 'Neutron Star'
+const styles: Record<string, VisualWorld> = {
+  web: 'Neutron Star',
   owner: 'Sun',
   hosted: 'Jupiter',
   'storage-host': 'Saturn',
@@ -34,7 +36,7 @@ const styles: Record<string, World> = {
   preview: 'Enceladus',
 }
 /** worldStyle is a visual analogy only; infrastructure roles remain unchanged. */
-export const worldStyle = (id: string): World => styles[id] ?? 'Moon'
+export const worldStyle = (id: string): VisualWorld => styles[id] ?? 'Moon'
 const hash = (x: number, y: number) => {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
   return n - Math.floor(n)

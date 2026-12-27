@@ -22,6 +22,7 @@ import {
   makeAsteroidBelt,
   solarWind,
   solarCorona,
+  neutronStar,
   voyagerProbe,
 } from './scene-art'
 import { worldTexture, worldStyle } from './world-texture'
@@ -195,7 +196,9 @@ export function PlanetScene({
         group = new THREE.Group()
       const style = worldStyle(n.id)
       const texture =
-        n.kind === 'external' && n.id !== 'owner' ? null : worldTexture(style)
+        style === 'Neutron Star' || (n.kind === 'external' && n.id !== 'owner')
+          ? null
+          : worldTexture(style)
       if (texture) textureList.push(texture)
       const material = new THREE.MeshLambertMaterial({
         color: texture ? '#ffffff' : color,
@@ -243,6 +246,7 @@ export function PlanetScene({
         n.kind === 'planet' ? 12 : 8,
       )
       group.add(mesh)
+      if (n.id === 'web') mesh.add(neutronStar(material, n.size))
       if (n.id.startsWith('voyager-')) {
         mesh.visible = false
         group.add(voyagerProbe())

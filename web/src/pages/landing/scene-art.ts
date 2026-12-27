@@ -2,6 +2,91 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { orbitPoint } from './projection'
 
+/** neutronStar decorates the existing public-network body without changing its
+ * size, hit target or topology: a compact hot surface and two magnetic polar
+ * beams. The beams are purely symbolic, never a live-traffic indicator. */
+export function neutronStar(
+  material: THREE.MeshLambertMaterial,
+  radius: number,
+) {
+  material.color.set('#6ea7ed')
+  material.emissive.set('#397bd8')
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying vec3 neutronLocal;\n' + shader.vertexShader
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n neutronLocal=normalize(position);',
+    )
+    shader.fragmentShader =
+      'varying vec3 neutronLocal;\n' + shader.fragmentShader
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      vec3 p=normalize(neutronLocal);
+      float filament=.5+.5*sin(p.x*35.0+p.y*27.0+sin(p.z*23.0)*2.0);
+      float crust=.5+.5*sin(p.z*48.0-p.x*26.0+cos(p.y*19.0)*2.0);
+      float heat=smoothstep(.18,.86,filament*.62+crust*.38);
+      diffuseColor.rgb=mix(vec3(.05,.21,.66),vec3(.62,.83,1.0),heat);
+      `,
+    )
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += mix(vec3(.055,.16,.53),vec3(.56,.76,.95),heat);
+      `,
+    )
+  }
+  material.customProgramCacheKey = () => 'landing-neutron-star-v1'
+  // Flared cones start just inside each pole; the shader fades outward so
+  // their tips neither produce opaque bars nor interfere with pointer hits.
+  const beamLength = radius * 2.15
+  const center = radius * 0.82 + beamLength / 2
+  const north = new THREE.CylinderGeometry(
+    radius * 0.34,
+    radius * 0.09,
+    beamLength,
+    10,
+    1,
+    true,
+  ).translate(0, center, 0)
+  const south = new THREE.CylinderGeometry(
+    radius * 0.09,
+    radius * 0.34,
+    beamLength,
+    10,
+    1,
+    true,
+  ).translate(0, -center, 0)
+  const geometry = mergeGeometries([north, south])
+  north.dispose()
+  south.dispose()
+  const beam = new THREE.Mesh(
+    geometry,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { starRadius: { value: radius } },
+      vertexShader: `
+        varying float distanceFromCore;
+        void main(){
+          distanceFromCore=abs(position.y);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+        }`,
+      fragmentShader: `
+        uniform float starRadius;
+        varying float distanceFromCore;
+        void main(){
+          float t=clamp((distanceFromCore/starRadius-.82)/2.15,0.0,1.0);
+          float alpha=.52*(1.0-smoothstep(.02,1.0,t));
+          gl_FragColor=vec4(mix(vec3(.48,.72,1.0),vec3(.08,.29,.81),t),alpha);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  )
+  beam.rotation.z = 0.88
+  return beam
+}
+
 /** curvedRoute creates a smooth spatial path between conceptual relationship endpoints. */
 export function curvedRoute(
   a: THREE.Vector3,

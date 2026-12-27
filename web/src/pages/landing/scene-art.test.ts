@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import {
   makeAsteroidBelt,
+  neutronStar,
   solarCorona,
   solarWind,
   spacecraft,
@@ -96,6 +97,22 @@ describe('GPU-accelerated scene art', () => {
     expect(direction.array).toEqual(before)
     expect(motion.array).toEqual(initial)
     expect([pos.version, color.version]).toEqual(versions)
+  })
+  it('adds two compact polar beams to the existing public network material in one draw', () => {
+    const material = new THREE.MeshLambertMaterial()
+    const beam = neutronStar(material, 0.28)
+    const g = beam.geometry
+    const positions = g.getAttribute('position')
+    expect(positions.count).toBe(44)
+    expect(beam.material.transparent).toBe(true)
+    expect(beam.material.depthWrite).toBe(false)
+    g.computeBoundingBox()
+    expect(g.boundingBox!.max.y).toBeCloseTo(-g.boundingBox!.min.y, 6)
+    expect(g.boundingBox!.max.y).toBeCloseTo(0.28 * (0.82 + 2.15), 5)
+    expect(material.customProgramCacheKey()).toBe('landing-neutron-star-v1')
+    g.dispose()
+    beam.material.dispose()
+    material.dispose()
   })
   it('batches identical hull and corona geometry without omitting segments', () => {
     const craft = spacecraft(0x123456)
