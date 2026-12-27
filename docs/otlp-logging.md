@@ -123,3 +123,53 @@ RFC1918 IPv4 address before the direct connection; no arbitrary HTTP
 destinations, proxies or redirects are accepted. The deployment must verify
 the alias belongs to the intended collector and keep port 4319 unexposed
 outside the private Docker network. This is not TLS over an untrusted network.
+
+
+### Optional native HTTP request tracing
+
+When the existing private log endpoint is configured, explicitly set
+`APP_TRACE_OTLP_ENABLED=true` to enable a separate private trace provider.
+The default is disabled; the existing endpoint, bearer, TLS/private transport
+and four explicit resource identities are reused, with traces sent to
+/v1/traces. No additional destination or global provider is installed.
+
+Only registered Gin route templates, bounded HTTP methods and response status
+are recorded. Unmatched requests use unmatched; raw URL/path/query, headers,
+request bodies, response bodies, user data, tracestate, baggage and exception
+text are not added to spans. A single valid W3C traceparent is accepted while
+duplicate headers are ignored. Liveness GET/HEAD /health retains its existing
+behavior without native spans. Client cancellation without a response does not
+invent an HTTP status; a request deadline is separately classified. Five-percent
+local root sampling and independent remote sampling prevent caller-controlled
+trace IDs or sampled flags from forcing export.
+
+The existing legacy Jaeger request/response header and context are preserved.
+When tracing is enabled, the standard W3C trace_id and the local span_id and
+trace_flags identify the native request span; legacy_trace_id retains the
+decoded legacy correlation ID for existing detached jobs. The older trace_id
+behavior is unchanged when native tracing is disabled. The OTLP log record
+also uses native trace/span correlation when these fields are valid and
+unambiguous. Existing application attributes are preserved as before.
+
+The trace SDK uses a separate bounded 512-span queue, 128-span batches,
+one-second flush interval and five-second export/retry timeout. Log and trace
+drains run concurrently inside the same existing ten-second shutdown
+deadline. Before enabling the deployment, verify authorized collector access
+and actual service-labelled traces and correlated logs while preserving
+existing behavior.
+
+The existing TaskStore queue execution wrapper also observes actual function
+execution (not enqueue or task binding) when the same trace opt-in is enabled.
+Task labels come from the top-level compiled task package, or the fixed other
+bucket; names, arguments and panic values from user data are not added. The
+ramjet_queued_job_duration_seconds histogram uses fixed task/outcome labels
+(success, panic, interrupted); sampled job completion logs use native trace
+and span IDs. Panic, retry and debug execution behavior are unchanged. Legacy
+queued functions do not accept a context, so their interior application logs
+are not automatically correlated and independent task goroutines outside the
+queue are not instrumented by this feature.
+
+There is no independent drop-alerting, storage acknowledgement, or arbitrary
+outbound client instrumentation claim. The job histogram uses the existing
+metrics endpoint; verify the private diagnostic boundary before enabling
+expanded request/job collection.

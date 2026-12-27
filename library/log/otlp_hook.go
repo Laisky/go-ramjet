@@ -41,7 +41,11 @@ func otlpHookWithContext(entry zapcore.Entry, fields []zapcore.Field, inherited 
 	record.AddAttributes(attrs...)
 
 	p.emitted.Add(1)
-	p.logger.Emit(context.Background(), record)
+	ctx := context.Background()
+	if p.traceProvider != nil {
+		ctx = traceLogContext(attrs)
+	}
+	p.logger.Emit(ctx, record)
 	return nil
 }
 
