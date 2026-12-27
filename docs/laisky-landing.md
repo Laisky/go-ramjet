@@ -41,3 +41,7 @@ The config accepts loopback or a Tailnet IPv4 address only, requires the request
 - Golden, time-driven solar plasma and fine magnetic-loop sketches are original procedural geometry/materials inspired by [NASA SDO 171 and 304 angstrom imagery](https://science.nasa.gov/photojournal/comparing-wavelengths/) and [SDO outward plasma streams](https://science.nasa.gov/svs/the-m7-flare-of-october-2-2014-seen-from-sdo/). The sparse radial particle streaks traverse the conceptual diagram to beyond the outer belt and fade; no live observations or remote imagery are loaded.
 
 - WebGL and the editorial cool graphite/steel-blue/paper palette track the same persisted System/Light/Dark preference immediately, including live OS changes. Night sides receive only modest ambient fill; the point light at the creator Sun supplies real position-dependent shading. The Focus control follows the selected moving body; wheel/touch cursor zoom, manual orbit/pan, close zoom and Reset remain available. A camera collision guard avoids entering the surface. The simplified body colors and dimensions are illustrative rather than astronomical measurements.
+
+## Rendering and telemetry qualification
+
+See [rendering and observability benchmark](bench/landing/README.md) for GPU-backed particle batching, close-up geometry preservation, actual baseline/candidate measurements and strict apex-only browser error/native trace correlation.

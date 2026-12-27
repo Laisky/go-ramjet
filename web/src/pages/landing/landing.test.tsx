@@ -274,12 +274,12 @@ describe('conceptual spacecraft routes and asteroid belts', () => {
       path.getPoint(0.5).distanceTo(start.clone().lerp(end, 0.5)),
     ).toBeGreaterThan(0.2)
     const belt = makeAsteroidBelt(4.8, 20, 0x71998a, 1)
-    const first = new THREE.Matrix4(),
-      later = new THREE.Matrix4()
-    belt.mesh.getMatrixAt(0, first)
+    const first = belt.mesh.instanceMatrix.array.slice()
     belt.update(10)
-    belt.mesh.getMatrixAt(0, later)
-    expect(first.equals(later)).toBe(false)
+    expect(belt.mesh.instanceMatrix.array).toEqual(first)
+    expect(belt.sprites.material.uniforms.beltTime.value).toBe(10)
+    belt.update(20)
+    expect(belt.sprites.material.uniforms.beltTime.value).toBe(20)
     belt.mesh.geometry.dispose()
     if (!Array.isArray(belt.mesh.material)) belt.mesh.material.dispose()
   })

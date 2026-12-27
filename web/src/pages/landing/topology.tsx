@@ -7,6 +7,7 @@ import {
   type ZoneId,
 } from './orbit-data'
 import type { SceneControls } from './planet-scene'
+import { setLandingRenderMode } from '@/telemetry/landing-diagnostics'
 
 const PlanetScene = lazy(() =>
   import('./planet-scene').then((module) => ({ default: module.PlanetScene })),
@@ -23,6 +24,9 @@ export function Topology({ light }: { light: boolean }) {
       ? '2D'
       : '3D',
   )
+  useEffect(() => {
+    setLandingRenderMode(mode === '3D' ? 'webgl2' : '2d')
+  }, [mode])
   const [active, setActive] = useState('hosted')
   const [engaged, setEngaged] = useState(false)
   const [route, setRoute] = useState<string | null>(null)

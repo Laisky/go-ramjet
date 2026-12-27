@@ -15,6 +15,7 @@ import {
   type ZoneId,
 } from './orbit-data'
 import { orbitPoint } from './projection'
+import { recordLandingFrame } from '@/telemetry/landing-diagnostics'
 import {
   curvedRoute,
   spacecraft,
@@ -127,6 +128,9 @@ export function PlanetScene({
   useEffect(() => {
     const element = root.current
     if (!element) return
+    const diagnostics =
+      import.meta.env.DEV &&
+      new URLSearchParams(location.search).has('landingDiagnostics')
     let renderer: THREE.WebGLRenderer
     try {
       renderer = new THREE.WebGLRenderer({
@@ -173,11 +177,14 @@ export function PlanetScene({
       string,
       {
         node: OrbitNode
-        mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>
+        mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshLambertMaterial>
         label: CSS2DObject
         group: THREE.Group
         ring: THREE.LineLoop
         texture: THREE.Texture | null
+        fullGeometry: THREE.SphereGeometry
+        lowGeometry: THREE.SphereGeometry
+        lowSegments: number
       }
     >()
     const orbits = new Map<string, THREE.LineLoop>()
@@ -190,11 +197,9 @@ export function PlanetScene({
       const texture =
         n.kind === 'external' && n.id !== 'owner' ? null : worldTexture(style)
       if (texture) textureList.push(texture)
-      const material = new THREE.MeshStandardMaterial({
+      const material = new THREE.MeshLambertMaterial({
         color: texture ? '#ffffff' : color,
         map: texture,
-        roughness: 0.82,
-        metalness: 0.05,
         emissive: color,
         emissiveIntensity: 0.11,
       })
@@ -229,6 +234,13 @@ export function PlanetScene({
           n.kind === 'planet' ? 20 : 12,
         ),
         material,
+      )
+      const fullGeometry = mesh.geometry
+      const lowSegments = n.kind === 'planet' ? 20 : 12
+      const lowGeometry = new THREE.SphereGeometry(
+        n.size,
+        lowSegments,
+        n.kind === 'planet' ? 12 : 8,
       )
       group.add(mesh)
       if (n.id.startsWith('voyager-')) {
@@ -273,6 +285,7 @@ export function PlanetScene({
           colorWrite: false,
         }),
       )
+      hit.visible = false
       hit.userData.nodeId = n.id
       group.add(hit)
       bodyMeshes.push(hit)
@@ -304,7 +317,17 @@ export function PlanetScene({
       group.add(ring)
       ring.visible = false
       scene.add(group)
-      bodies.set(n.id, { node: n, mesh, label, group, ring, texture })
+      bodies.set(n.id, {
+        node: n,
+        mesh,
+        label,
+        group,
+        ring,
+        texture,
+        fullGeometry,
+        lowGeometry,
+        lowSegments,
+      })
       if (n.orbit.speed !== 0) {
         const line = new THREE.LineLoop(
           loopGeometry(n.orbit.radius, n.orbit.inclination, n.orbit.ascending),
@@ -342,7 +365,7 @@ export function PlanetScene({
         belt.id === 'homelab' ? -0.65 : 2.8,
         0,
       )
-      scene.add(belt.mesh, label)
+      scene.add(belt.mesh, belt.sprites, label)
       return { ...belt, label }
     })
     const links = edges.map(([a, b, relation], index) => {
@@ -383,6 +406,7 @@ export function PlanetScene({
             depthWrite: false,
           }),
         )
+        hit.visible = false
         hit.userData.routeId = a + ':' + b
         craft.add(hit)
         const caption = document.createElement('span')
@@ -411,7 +435,7 @@ export function PlanetScene({
     let dirty = true,
       visible = true,
       time = 0,
-      last = performance.now(),
+      last = 0,
       lastDraw = 0,
       pointerInside = false,
       dragging = false,
@@ -419,12 +443,17 @@ export function PlanetScene({
       hoveredRoute: string | null = null,
       hoveredZone: ZoneId | null = null
     let animationId = 0
+    let visibilityProbe = 0
     let following: string | null = null
     const followedPosition = new THREE.Vector3()
+    let sceneWidth = 1,
+      sceneHeight = 1
     const resize = () => {
       const width = element.clientWidth,
         height = element.clientHeight
       if (width <= 0 || height <= 0) return
+      sceneWidth = width
+      sceneHeight = height
       renderer.setSize(width, height, false)
       labels.setSize(width, height)
       camera.aspect = width / height
@@ -433,6 +462,11 @@ export function PlanetScene({
     }
     const observer = new ResizeObserver(resize)
     observer.observe(element)
+    const intersection = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      dirty = true
+    })
+    intersection.observe(element)
     resize()
     controls.addEventListener('change', () => {
       dirty = true
@@ -591,9 +625,25 @@ export function PlanetScene({
     let previousZone: ZoneId | null = null
     const animate = (now: number) => {
       animationId = requestAnimationFrame(animate)
-      const delta = Math.min((now - last) / 1000, 0.08)
+      const delta = last ? Math.max(0, Math.min((now - last) / 1000, 0.08)) : 0
       last = now
-      if (!visible || document.hidden) return
+      if (document.hidden) return
+      // After switching from the mobile 2D layout, some viewport emulations
+      // can leave the observer stale. Recheck rarely only while suspended.
+      if (!visible && now - visibilityProbe > 250) {
+        visibilityProbe = now
+        const rect = element.getBoundingClientRect()
+        if (
+          rect.bottom > 0 &&
+          rect.top < innerHeight &&
+          rect.right > 0 &&
+          rect.left < innerWidth
+        ) {
+          visible = true
+          dirty = true
+        }
+      }
+      if (!visible) return
       if (previousLight !== theme.current) {
         previousLight = theme.current
         renderer.setClearColor(theme.current ? 0xe3e9f0 : 0x161d29)
@@ -659,6 +709,7 @@ export function PlanetScene({
       controls.update()
       camera.updateMatrixWorld()
       if (!dirty || now - lastDraw < 32) return
+      if (moving && lastDraw > 0) recordLandingFrame(now - lastDraw)
       lastDraw = now
       dirty = false
       const positions = new Map<string, THREE.Vector3>()
@@ -678,6 +729,15 @@ export function PlanetScene({
 
       for (const [id, body] of bodies) {
         body.group.position.copy(positions.get(id)!)
+        const distance = body.group.position.distanceTo(camera.position)
+        const projectedRadius =
+          (body.node.size * sceneHeight * renderer.getPixelRatio()) /
+          (2 *
+            Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
+            Math.max(0.03, distance - body.node.size))
+        const error =
+          projectedRadius * (1 - Math.cos(Math.PI / body.lowSegments))
+        body.mesh.geometry = error < 0.45 ? body.lowGeometry : body.fullGeometry
         const isSelected = id === highlight
         body.mesh.material.emissiveIntensity =
           id === 'owner'
@@ -693,45 +753,53 @@ export function PlanetScene({
           time * (body.node.kind === 'planet' ? 0.22 : 0.45)
         body.ring.visible = isSelected && !orbits.has(id)
         body.ring.rotation.y = time * 0.25
-        body.label.element.style.visibility =
+        const showLabel =
           (body.node.kind !== 'moon' &&
             id !== 'owner' &&
             !id.startsWith('voyager-')) ||
           isSelected ||
           hovered === id
-            ? 'visible'
-            : 'hidden'
+            ? true
+            : false
+        body.label.visible = diagnostics || showLabel
+        if (diagnostics)
+          body.label.element.style.visibility = showLabel ? 'visible' : 'hidden'
         body.label.element.classList.toggle('selected', isSelected)
-        body.label.element.dataset.world = positions
-          .get(id)!
-          .toArray()
-          .map((v) => v.toFixed(3))
-          .join(',')
-        const projected = positions.get(id)!.clone().project(camera)
-        body.label.element.dataset.screen = [
-          (projected.x * 0.5 + 0.5) * element.clientWidth,
-          (-projected.y * 0.5 + 0.5) * element.clientHeight,
-        ]
-          .map((v) => v.toFixed(1))
-          .join(',')
+        if (diagnostics) {
+          body.label.element.dataset.world = positions
+            .get(id)!
+            .toArray()
+            .map((v) => v.toFixed(3))
+            .join(',')
+          const projected = positions.get(id)!.clone().project(camera)
+          body.label.element.dataset.screen = [
+            (projected.x * 0.5 + 0.5) * sceneWidth,
+            (-projected.y * 0.5 + 0.5) * sceneHeight,
+          ]
+            .map((v) => v.toFixed(1))
+            .join(',')
+        }
         const orbit = orbits.get(id)
         if (orbit && body.node.parent)
           orbit.position.copy(positions.get(body.node.parent)!)
         if (orbit) {
           orbit.visible = isSelected
           ;(orbit.material as THREE.LineBasicMaterial).opacity = 0.94
-          body.label.element.dataset.orbitCenter = orbit.position
-            .toArray()
-            .map((v) => v.toFixed(3))
-            .join(',')
-          body.label.element.dataset.orbitRadius =
-            body.node.orbit.radius.toFixed(3)
+          if (diagnostics) {
+            body.label.element.dataset.orbitCenter = orbit.position
+              .toArray()
+              .map((v) => v.toFixed(3))
+              .join(',')
+            body.label.element.dataset.orbitRadius =
+              body.node.orbit.radius.toFixed(3)
+          }
         }
       }
       sunTime.value = time
       wind.update(time)
       belts.forEach((belt) => {
         belt.update(time)
+        belt.setLOD(camera, sceneHeight * renderer.getPixelRatio())
         belt.highlight(belt.id === highlightedZone)
         belt.label.element.classList.toggle(
           'highlighted',
@@ -775,16 +843,20 @@ export function PlanetScene({
             link.label.element.dataset.shuttleVisible = String(
               link.craft.visible,
             )
-            link.label.element.style.visibility = selectedLink
-              ? 'visible'
-              : 'hidden'
-            const projected = point.clone().project(camera)
-            link.label.element.dataset.screen = [
-              (projected.x * 0.5 + 0.5) * element.clientWidth,
-              (-projected.y * 0.5 + 0.5) * element.clientHeight,
-            ]
-              .map((v) => v.toFixed(1))
-              .join(',')
+            link.label.visible = diagnostics || selectedLink
+            if (diagnostics)
+              link.label.element.style.visibility = selectedLink
+                ? 'visible'
+                : 'hidden'
+            if (diagnostics) {
+              const projected = point.clone().project(camera)
+              link.label.element.dataset.screen = [
+                (projected.x * 0.5 + 0.5) * sceneWidth,
+                (-projected.y * 0.5 + 0.5) * sceneHeight,
+              ]
+                .map((v) => v.toFixed(1))
+                .join(',')
+            }
           }
         }
       }
@@ -835,6 +907,7 @@ export function PlanetScene({
       visible = false
       cancelAnimationFrame(animationId)
       observer.disconnect()
+      intersection.disconnect()
       controls.dispose()
       renderer.domElement.removeEventListener('webglcontextlost', contextLost)
       renderer.domElement.removeEventListener('pointerenter', enter)
@@ -842,15 +915,28 @@ export function PlanetScene({
       renderer.domElement.removeEventListener('pointerdown', pointerDown)
       renderer.domElement.removeEventListener('pointermove', pointerMove)
       renderer.domElement.removeEventListener('pointerup', pointerUp)
+      const geometries = new Set<THREE.BufferGeometry>()
+      const materials = new Set<THREE.Material>()
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-          object.geometry.dispose()
-          const materials = Array.isArray(object.material)
+        if (object instanceof THREE.InstancedMesh) object.dispose()
+        if (
+          object instanceof THREE.Mesh ||
+          object instanceof THREE.Line ||
+          object instanceof THREE.Points
+        ) {
+          geometries.add(object.geometry)
+          const values = Array.isArray(object.material)
             ? object.material
             : [object.material]
-          materials.forEach((material) => material.dispose())
+          values.forEach((material) => materials.add(material))
         }
       })
+      bodies.forEach((body) => {
+        geometries.add(body.fullGeometry)
+        geometries.add(body.lowGeometry)
+      })
+      geometries.forEach((geometry) => geometry.dispose())
+      materials.forEach((material) => material.dispose())
       textureList.forEach((texture) => texture.dispose())
       renderer.dispose()
       renderer.domElement.remove()

@@ -23,13 +23,14 @@ var (
 	// Production SPA metadata uses these fixed selectors on every HTML request.
 	// Compile them once instead of rebuilding seven RE2 programs per response.
 	reMetaTags = map[metaTagSelector]*regexp.Regexp{
-		{attrKey: "name", attrValue: "ramjet-site"}:        compileMetaTagRegexp("name", "ramjet-site"),
-		{attrKey: "name", attrValue: "ramjet-theme"}:       compileMetaTagRegexp("name", "ramjet-theme"),
-		{attrKey: "name", attrValue: "description"}:        compileMetaTagRegexp("name", "description"),
-		{attrKey: "name", attrValue: "theme-color"}:        compileMetaTagRegexp("name", "theme-color"),
-		{attrKey: "property", attrValue: "og:title"}:       compileMetaTagRegexp("property", "og:title"),
-		{attrKey: "property", attrValue: "og:description"}: compileMetaTagRegexp("property", "og:description"),
-		{attrKey: "property", attrValue: "og:image"}:       compileMetaTagRegexp("property", "og:image"),
+		{attrKey: "name", attrValue: "ramjet-request-trace"}: compileMetaTagRegexp("name", "ramjet-request-trace"),
+		{attrKey: "name", attrValue: "ramjet-site"}:          compileMetaTagRegexp("name", "ramjet-site"),
+		{attrKey: "name", attrValue: "ramjet-theme"}:         compileMetaTagRegexp("name", "ramjet-theme"),
+		{attrKey: "name", attrValue: "description"}:          compileMetaTagRegexp("name", "description"),
+		{attrKey: "name", attrValue: "theme-color"}:          compileMetaTagRegexp("name", "theme-color"),
+		{attrKey: "property", attrValue: "og:title"}:         compileMetaTagRegexp("property", "og:title"),
+		{attrKey: "property", attrValue: "og:description"}:   compileMetaTagRegexp("property", "og:description"),
+		{attrKey: "property", attrValue: "og:image"}:         compileMetaTagRegexp("property", "og:image"),
 	}
 )
 

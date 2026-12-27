@@ -33,6 +33,7 @@ export default defineConfig({
     'import.meta.env.VITE_SITE_ID': JSON.stringify('landing'),
     'import.meta.env.VITE_SITE_THEME': JSON.stringify('landing'),
     'import.meta.env.VITE_CHAT_SENTRY_ENABLED': JSON.stringify('false'),
+    'import.meta.env.VITE_LANDING_SENTRY_ENABLED': JSON.stringify('false'),
   },
   server: {
     host,

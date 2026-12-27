@@ -13,6 +13,7 @@ import (
 	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Laisky/go-ramjet/library/log"
 )
@@ -64,6 +65,15 @@ func RegisterSPA(r *gin.Engine, distDir string) error {
 
 		meta := getSiteMetadata(logger, c.Request.Host, c.Request.URL.Path)
 		content := applySiteMetadataToHTML(string(indexBytes), meta)
+		// For the landing site only, expose the already-recorded server span IDs
+		// without any user values, exporter configuration or synthetic requests.
+		if meta.ID == "landing" {
+			native, _ := c.Request.Context().Value(nativeTraceKey{}).(bool)
+			sc := trace.SpanContextFromContext(c.Request.Context())
+			if native && sc.IsValid() && sc.IsSampled() {
+				content = upsertMetaTag(content, "name", "ramjet-request-trace", "00-"+sc.TraceID().String()+"-"+sc.SpanID().String()+"-01")
+			}
+		}
 
 		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(content))
 	}

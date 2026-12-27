@@ -1,0 +1,44 @@
+[
+  {
+    "enabled": false,
+    "frames": 34,
+    "fps": 6.78764648352944,
+    "cpuP50": 3,
+    "cpuP95": 5,
+    "gpuP50": 112.406,
+    "gpuP95": 161.137,
+    "ordinaryEnvelopes": 0
+  },
+  {
+    "enabled": true,
+    "frames": 41,
+    "fps": 8.140735445799308,
+    "cpuP50": 3.4,
+    "cpuP95": 9.6,
+    "gpuP50": 103.456,
+    "gpuP95": 142.197,
+    "ordinaryEnvelopes": 0,
+    "errorEnvelope": 1
+  },
+  {
+    "enabled": false,
+    "frames": 50,
+    "fps": 9.98223162751263,
+    "cpuP50": 2.7,
+    "cpuP95": 4.6,
+    "gpuP50": 88.523,
+    "gpuP95": 112.53,
+    "ordinaryEnvelopes": 0
+  },
+  {
+    "enabled": true,
+    "frames": 54,
+    "fps": 10.784901138406232,
+    "cpuP50": 2.7,
+    "cpuP95": 4.2,
+    "gpuP50": 79.176,
+    "gpuP95": 104.892,
+    "ordinaryEnvelopes": 0,
+    "errorEnvelope": 1
+  }
+]

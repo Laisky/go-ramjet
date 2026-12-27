@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	gutils "github.com/Laisky/go-utils/v7"
@@ -111,4 +113,42 @@ func TestNativeRequestTracingPreservesLegacyCorrelation(t *testing.T) {
 	require.Len(t, all, 6)
 	require.Equal(t, codes.Unset, all[5].Status.Code)
 	require.ElementsMatch(t, []attribute.KeyValue{attribute.String("http.request.method", "GET"), attribute.String("http.route", "/cancel"), attribute.String("error.type", "canceled")}, all[5].Attributes)
+}
+
+// TestLandingSPARequestTraceCorrelation exercises the actual native middleware and
+// SPA host entry point with a memory-only sink, including disabled and other-host paths.
+func TestLandingSPARequestTraceCorrelation(t *testing.T) {
+	dist := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dist, "index.html"), []byte("<html><head><title>fixture</title></head><body><div id=root></div></body></html>"), 0600))
+	RegisterSiteMetadata([]string{"landing-trace.example.com"}, SiteMetadata{ID: "landing", Title: "Matrix Universe"})
+	exp := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exp))
+	t.Cleanup(func() { require.NoError(t, provider.Shutdown(context.Background())) })
+	logger, err := glog.NewConsoleWithName("landingtrace", glog.LevelInfo)
+	require.NoError(t, err)
+	router := gin.New()
+	installHTTPMiddlewareWithTracer(router, logger, func() trace.Tracer { return provider.Tracer("landing-test") })
+	require.NoError(t, RegisterSPA(router, dist))
+	req := httptest.NewRequest(http.MethodGet, "https://landing-trace.example.com/?query=private-fixture", nil)
+	req.Header.Set("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+	req.Header.Set("baggage", "private=fixture")
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	require.Equal(t, http.StatusOK, res.Code)
+	require.Equal(t, "no-store", res.Header().Get("Cache-Control"))
+	require.Len(t, exp.GetSpans(), 1)
+	span := exp.GetSpans()[0]
+	require.Equal(t, "GET /", span.Name)
+	require.Equal(t, "4bf92f3577b34da6a3ce929d0e0e4736", span.SpanContext.TraceID().String())
+	require.Contains(t, res.Body.String(), `name="ramjet-request-trace" content="00-`+span.SpanContext.TraceID().String()+"-"+span.SpanContext.SpanID().String()+`-01"`)
+	require.NotContains(t, res.Body.String(), "private-fixture")
+	other := httptest.NewRecorder()
+	router.ServeHTTP(other, httptest.NewRequest(http.MethodGet, "https://other-trace.example.com/", nil))
+	require.NotContains(t, other.Body.String(), "ramjet-request-trace")
+	disabled := gin.New()
+	installHTTPMiddlewareWithTracer(disabled, logger, func() trace.Tracer { return nil })
+	require.NoError(t, RegisterSPA(disabled, dist))
+	noTrace := httptest.NewRecorder()
+	disabled.ServeHTTP(noTrace, req.Clone(context.Background()))
+	require.NotContains(t, noTrace.Body.String(), "ramjet-request-trace")
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { orbitPoint } from './projection'
 
 /** curvedRoute creates a smooth spatial path between conceptual relationship endpoints. */
@@ -29,21 +30,22 @@ export function spacecraft(color: number): THREE.Group {
     roughness: 0.48,
     metalness: 0.68,
   })
-  const body = new THREE.Mesh(
+  // One opaque draw per spacecraft, preserving the original hull/fin geometry.
+  const hullShapes: THREE.BufferGeometry[] = [
     new THREE.CylinderGeometry(0.055, 0.055, 0.23, 12),
-    hull,
-  )
-  group.add(body)
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.1, 12), hull)
-  nose.position.y = 0.165
-  group.add(nose)
+    new THREE.ConeGeometry(0.055, 0.1, 12).translate(0, 0.165, 0),
+  ]
   for (let i = 0; i < 3; i++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.017), hull)
     const angle = (i * Math.PI * 2) / 3
-    fin.position.set(Math.cos(angle) * 0.055, -0.08, Math.sin(angle) * 0.055)
-    fin.rotation.y = -angle
-    group.add(fin)
+    hullShapes.push(
+      new THREE.BoxGeometry(0.08, 0.08, 0.017)
+        .rotateY(-angle)
+        .translate(Math.cos(angle) * 0.055, -0.08, Math.sin(angle) * 0.055),
+    )
   }
+  const merged = mergeGeometries(hullShapes)
+  group.add(new THREE.Mesh(merged, hull))
+  hullShapes.forEach((shape) => shape.dispose())
   const trailMaterial = new THREE.MeshBasicMaterial({
     color,
     transparent: true,
@@ -75,17 +77,15 @@ export function makeAsteroidBelt(
   seed: number,
 ) {
   const geometry = new THREE.IcosahedronGeometry(1, 0)
-  const material = new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshLambertMaterial({
     color,
-    roughness: 1,
-    metalness: 0,
     transparent: true,
     opacity: 0.36,
   })
   const mesh = new THREE.InstancedMesh(geometry, material, count)
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.frustumCulled = false
-  const dummy = new THREE.Object3D()
+  // Per-grain immutable parameters; the GPU supplies orbital translation, tumbling
+  // and correct inverse-scale normals. Animation changes a single uniform per belt.
   const profile = Array.from({ length: count }, (_, i) => {
     const s = seed + i * 9
     return {
@@ -100,22 +100,151 @@ export function makeAsteroidBelt(
       stretch: 0.65 + random(s + 8) * 0.65,
     }
   })
-  const update = (seconds: number) => {
-    for (const [i, p] of profile.entries()) {
-      dummy.position.set(
-        ...orbitPoint(
-          p.radius,
-          p.phase + p.speed * seconds,
-          p.inclination,
-          p.ascending,
-        ),
+  const basisX = new Float32Array(count * 3),
+    basisY = new Float32Array(count * 3),
+    motion = new Float32Array(count * 4),
+    scales = new Float32Array(count * 3)
+  profile.forEach((p, i) => {
+    basisX.set(orbitPoint(p.radius, 0, p.inclination, p.ascending), i * 3)
+    basisY.set(
+      orbitPoint(p.radius, Math.PI / 2, p.inclination, p.ascending),
+      i * 3,
+    )
+    motion.set([p.phase, p.speed, p.rx, p.ry], i * 4)
+    scales.set([p.size, p.size * p.stretch, p.size * 0.8], i * 3)
+  })
+  geometry.setAttribute(
+    'beltBasisX',
+    new THREE.InstancedBufferAttribute(basisX, 3),
+  )
+  geometry.setAttribute(
+    'beltBasisY',
+    new THREE.InstancedBufferAttribute(basisY, 3),
+  )
+  geometry.setAttribute(
+    'beltMotion',
+    new THREE.InstancedBufferAttribute(motion, 4),
+  )
+  geometry.setAttribute(
+    'beltScale',
+    new THREE.InstancedBufferAttribute(scales, 3),
+  )
+  const beltTime = { value: 0 }
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.beltTime = beltTime
+    shader.vertexShader =
+      `
+      uniform float beltTime;
+      attribute vec3 beltBasisX;
+      attribute vec3 beltBasisY;
+      attribute vec4 beltMotion;
+      attribute vec3 beltScale;
+      vec3 beltRotate(vec3 v){
+        float ax=beltMotion.z+beltTime*.015, ay=beltMotion.w+beltTime*.018;
+        float cx=cos(ax),sx=sin(ax),cy=cos(ay),sy=sin(ay);
+        vec3 w=vec3(cy*v.x+sy*v.z,v.y,-sy*v.x+cy*v.z);
+        return vec3(w.x,cx*w.y-sx*w.z,sx*w.y+cx*w.z);
+      }
+    ` + shader.vertexShader
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+      objectNormal=beltRotate(objectNormal/beltScale);
+    `,
       )
-      dummy.rotation.set(p.rx + seconds * 0.015, p.ry + seconds * 0.018, 0)
-      dummy.scale.set(p.size, p.size * p.stretch, p.size * 0.8)
-      dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
-    }
-    mesh.instanceMatrix.needsUpdate = true
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      float phase=beltMotion.x+beltMotion.y*beltTime;
+      transformed=beltRotate(position*beltScale)+beltBasisX*cos(phase)+beltBasisY*sin(phase);
+    `,
+      )
+  }
+  material.customProgramCacheKey = () => 'landing-belt-v1'
+  // At overview scale individual grains occupy only a few physical pixels.
+  // A shaded analytic sprite reproduces their small irregular silhouette; when
+  // inspecting close up, switch the entire belt back to the exact 3D mesh.
+  const pointGeometry = new THREE.BufferGeometry()
+  pointGeometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array(count * 3), 3),
+  )
+  pointGeometry.setAttribute('beltBasisX', new THREE.BufferAttribute(basisX, 3))
+  pointGeometry.setAttribute('beltBasisY', new THREE.BufferAttribute(basisY, 3))
+  pointGeometry.setAttribute('beltMotion', new THREE.BufferAttribute(motion, 4))
+  pointGeometry.setAttribute('beltScale', new THREE.BufferAttribute(scales, 3))
+  const pointUniforms = {
+    beltTime,
+    pixelScale: { value: 1 },
+    beltColor: { value: new THREE.Color(color) },
+    beltOpacity: { value: 0.36 },
+    ambient: { value: 0.37 },
+  }
+  const pointMaterial = new THREE.ShaderMaterial({
+    uniforms: pointUniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      attribute vec3 beltBasisX;
+      attribute vec3 beltBasisY;
+      attribute vec4 beltMotion;
+      attribute vec3 beltScale;
+      uniform float beltTime;
+      uniform float pixelScale;
+      varying vec3 lightDirection;
+      varying float angle;
+      varying float aspect;
+      void main(){
+        float phase=beltMotion.x+beltMotion.y*beltTime;
+        vec3 center=beltBasisX*cos(phase)+beltBasisY*sin(phase);
+        vec4 view=modelViewMatrix*vec4(center,1.0);
+        gl_Position=projectionMatrix*view;
+        gl_PointSize=max(1.0,2.0*max(max(beltScale.x,beltScale.y),beltScale.z)*pixelScale/max(.03,-view.z));
+        lightDirection=normalize((viewMatrix*vec4(-center,0.0)).xyz);
+        angle=beltMotion.z+beltTime*.015;
+        aspect=clamp(beltScale.y/max(beltScale.x,beltScale.y),.65,1.);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 beltColor;
+      uniform float beltOpacity;
+      uniform float ambient;
+      varying vec3 lightDirection;
+      varying float angle;
+      varying float aspect;
+      void main(){
+        vec2 q=gl_PointCoord*2.0-1.0;
+        float c=cos(angle),s=sin(angle);
+        q=mat2(c,-s,s,c)*q;
+        q.y/=aspect;
+        float d=length(q),a=atan(q.y,q.x);
+        float edge=.78+.15*cos(a*5.0);
+        float coverage=1.-smoothstep(edge-.15,edge+.10,d);
+        if(coverage<.02)discard;
+        vec3 norm=normalize(vec3(q.x,-q.y,sqrt(max(0.,1.-d*d))));
+        float lit=ambient+.98*max(0.,dot(norm,lightDirection));
+        gl_FragColor=vec4(beltColor*lit,beltOpacity*coverage);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+  const sprites = new THREE.Points(pointGeometry, pointMaterial)
+  sprites.frustumCulled = false
+  const update = (seconds: number) => {
+    beltTime.value = seconds
+  }
+  const setLOD = (camera: THREE.PerspectiveCamera, deviceHeight: number) => {
+    const scale =
+      deviceHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
+    pointUniforms.pixelScale.value = scale
+    const nearest = Math.max(0.03, camera.position.length() - radius - 0.5)
+    // Hysteresis prevents visible switching at the inspection threshold.
+    const pixels = (0.092 * scale) / nearest
+    const useMesh = mesh.visible ? pixels > 7.0 : pixels > 8.0
+    mesh.visible = useMesh
+    sprites.visible = !useMesh
   }
   /** hitDistance samples the actual drifting belt in projected screen space for aggregate zone selection. */
   const hitDistance = (
@@ -130,14 +259,14 @@ export function makeAsteroidBelt(
     const point = new THREE.Vector3()
     for (let i = 0; i < profile.length; i += 4) {
       const p = profile[i]
+      const phase = p.phase + p.speed * seconds,
+        c = Math.cos(phase),
+        s = Math.sin(phase)
       point
         .set(
-          ...orbitPoint(
-            p.radius,
-            p.phase + p.speed * seconds,
-            p.inclination,
-            p.ascending,
-          ),
+          basisX[i * 3] * c + basisY[i * 3] * s,
+          basisX[i * 3 + 1] * c + basisY[i * 3 + 1] * s,
+          basisX[i * 3 + 2] * c + basisY[i * 3 + 2] * s,
         )
         .project(camera)
       if (point.z < -1 || point.z > 1) continue
@@ -152,12 +281,15 @@ export function makeAsteroidBelt(
   const setTheme = (light: boolean) => {
     lightTheme = light
     material.color.set(light ? (radius < 3 ? 0x607991 : 0x64768c) : color)
+    pointUniforms.beltColor.value.copy(material.color)
+    pointUniforms.ambient.value = light ? 0.5 : 0.37
   }
   const highlight = (selected: boolean) => {
     material.opacity = selected ? 0.76 : lightTheme ? 0.48 : 0.36
+    pointUniforms.beltOpacity.value = material.opacity
   }
   update(0)
-  return { mesh, update, hitDistance, highlight, setTheme }
+  return { mesh, sprites, update, hitDistance, highlight, setTheme, setLOD }
 }
 
 /** solarWind draws a sparse, gently expanding point field from the symbolic creator. */
@@ -240,7 +372,8 @@ export function solarWind() {
 
 /** solarCorona sketches a few fine magnetic plasma loops just above the visible limb. */
 export function solarCorona(radius: number) {
-  const group = new THREE.Group()
+  const coords: number[] = [],
+    colors: number[] = []
   for (let i = 0; i < 9; i++) {
     const azimuth = i * 2.39996323,
       polar = 0.65 + (i % 4) * 0.65
@@ -250,28 +383,36 @@ export function solarCorona(radius: number) {
       Math.sin(polar) * Math.sin(azimuth),
     )
     const tangent = new THREE.Vector3(-Math.sin(azimuth), 0, Math.cos(azimuth))
-    const points = Array.from({ length: 24 }, (_, j) => {
+    const color = new THREE.Color(i % 3 === 0 ? 0xff8b25 : 0xffd36a)
+    let previous: THREE.Vector3 | null = null
+    for (let j = 0; j < 24; j++) {
       const t = j / 23,
         theta = (t - 0.5) * 0.59,
         altitude = Math.sin(t * Math.PI) * radius * (0.12 + (i % 3) * 0.08)
-      return normal
+      const point = normal
         .clone()
         .multiplyScalar(Math.cos(theta) * (radius + altitude))
         .addScaledVector(tangent, Math.sin(theta) * (radius + altitude))
-    })
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(points),
-      new THREE.LineBasicMaterial({
-        color: i % 3 === 0 ? 0xff8b25 : 0xffd36a,
-        transparent: true,
-        opacity: 0.48,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    )
-    group.add(line)
+      if (previous) {
+        coords.push(...previous.toArray(), ...point.toArray())
+        colors.push(color.r, color.g, color.b, color.r, color.g, color.b)
+      }
+      previous = point
+    }
   }
-  return group
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(coords, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  return new THREE.LineSegments(
+    geometry,
+    new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  )
 }
 
 /** voyagerProbe creates a tiny original dish-and-boom silhouette for the NASA homage. */
