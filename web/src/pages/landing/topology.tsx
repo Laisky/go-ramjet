@@ -1,38 +1,114 @@
-import { useState, useRef } from 'react'
-import { colors, nodes, edges } from './data'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import {
+  zones,
+  nodes,
+  edges,
+  isPrivateInterZone,
+  type ZoneId,
+} from './orbit-data'
+import type { SceneControls } from './planet-scene'
 
-import { project } from './projection'
+const PlanetScene = lazy(() =>
+  import('./planet-scene').then((module) => ({ default: module.PlanetScene })),
+)
 
-/** Topology renders a truly projected 3D scene with orbit, zoom and keyboard-accessible 2D mode. */
-export function Topology() {
+/** Topology renders a conceptual volumetric host universe with an accessible grouped service list. */
+export function Topology({ light }: { light: boolean }) {
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
   const [mode, setMode] = useState<'3D' | '2D'>(() =>
-    window.matchMedia('(max-width: 680px)').matches ? '2D' : '3D',
+    window.matchMedia('(max-width: 680px)').matches ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? '2D'
+      : '3D',
   )
-  const [active, setActive] = useState<string>('edge')
-  const [yaw, setYaw] = useState(-0.16),
-    [pitch, setPitch] = useState(0.16),
-    [zoom, setZoom] = useState(1)
-  const dragging = useRef<{
-    x: number
-    y: number
-    yaw: number
-    pitch: number
-  } | null>(null)
+  const [active, setActive] = useState('hosted')
+  const [engaged, setEngaged] = useState(false)
+  const [route, setRoute] = useState<string | null>(null)
+  const [zoneSelected, setZoneSelected] = useState<ZoneId | null>(null)
+  const [zoneFocused, setZoneFocused] = useState<ZoneId | null>(null)
+  const chosenRoute = edges.find(([a, b]) => a + ':' + b === route)
+  const [focused, setFocused] = useState<string | null>(null)
+  const select = (id: string) => {
+    setRoute(null)
+    setZoneSelected(null)
+    setActive(id)
+    setEngaged(true)
+  }
+  const chooseZone = (id: ZoneId) => {
+    setZoneSelected(id)
+    setRoute(null)
+    setEngaged(false)
+    setFocused(null)
+  }
+  const chooseRoute = (id: string) => {
+    setRoute(id)
+    setZoneSelected(null)
+    setEngaged(false)
+    setFocused(null)
+    setZoneFocused(null)
+  }
+  const clearSelection = () => {
+    setActive('')
+    setEngaged(false)
+    setFocused(null)
+    setRoute(null)
+    setZoneSelected(null)
+    setZoneFocused(null)
+  }
+  const [playing, setPlaying] = useState(true)
+  const [unavailable, setUnavailable] = useState(false)
+  const scene = useRef<SceneControls | null>(null)
   const node = nodes.find((n) => n.id === active) ?? nodes[0]
-  const positions = Object.fromEntries(
-    nodes.map((n) => [n.id, project(n.pos, yaw, pitch, zoom)]),
-  )
-  const sorted = [...nodes].sort(
-    (a, b) => positions[a.id].depth - positions[b.id].depth,
+  const parent = node.parent
+    ? nodes.find((n) => n.id === node.parent)
+    : undefined
+  const host = parent ?? node
+  const satellites = nodes.filter((n) => n.parent === host.id)
+  const roots = nodes.filter((n) => !n.parent)
+  const zone = zones.find((z) => z.id === node.zone)
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const change = () => setReduced(query.matches)
+    query.addEventListener('change', change)
+    return () => query.removeEventListener('change', change)
+  }, [])
+  const renderNodeButton = (n: typeof node) => (
+    <button
+      key={n.id}
+      aria-pressed={!!active && !zoneSelected && !route && active === n.id}
+      onClick={() => select(n.id)}
+    >
+      <span className={'landing-node-dot ' + n.type.toLowerCase()} />
+      <small>
+        {n.kind === 'planet'
+          ? 'Host planet'
+          : n.kind === 'moon'
+            ? 'Service moon'
+            : n.type}
+      </small>
+      <strong>{n.label}</strong>
+    </button>
   )
   return (
-    <div className="landing-map">
+    <div
+      className="landing-map"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault()
+          clearSelection()
+        }
+      }}
+    >
       <div className="landing-map-top">
-        <b>
-          <span className="landing-dot" /> Infrastructure explorer
-        </b>
+        <b>Infrastructure explorer</b>
         <div className="landing-view-buttons">
-          <button aria-pressed={mode === '3D'} onClick={() => setMode('3D')}>
+          <button
+            aria-pressed={mode === '3D'}
+            disabled={unavailable}
+            onClick={() => setMode('3D')}
+          >
             3D
           </button>
           <button aria-pressed={mode === '2D'} onClick={() => setMode('2D')}>
@@ -41,225 +117,296 @@ export function Topology() {
           {mode === '3D' && (
             <>
               <button
+                disabled={reduced}
+                aria-label={
+                  playing ? 'Pause orbital animation' : 'Play orbital animation'
+                }
+                onClick={() => setPlaying(!playing)}
+              >
+                {reduced ? 'Reduced motion' : playing ? 'Pause' : 'Play'}
+              </button>
+              <button
                 aria-label="Orbit left"
-                onClick={() => setYaw((v) => v - 0.24)}
+                onClick={() => scene.current?.orbit(-0.24)}
               >
                 ←
               </button>
               <button
                 aria-label="Orbit right"
-                onClick={() => setYaw((v) => v + 0.24)}
+                onClick={() => scene.current?.orbit(0.24)}
               >
                 →
               </button>
               <button
                 aria-label="Zoom out"
-                onClick={() => setZoom((v) => Math.max(0.65, v - 0.12))}
+                onClick={() => scene.current?.zoom(1.12)}
               >
                 −
               </button>
               <button
                 aria-label="Zoom in"
-                onClick={() => setZoom((v) => Math.min(1.5, v + 0.12))}
+                onClick={() => scene.current?.zoom(0.89)}
               >
                 +
               </button>
               <button
-                onClick={() => {
-                  setYaw(-0.16)
-                  setPitch(0.16)
-                  setZoom(1)
-                }}
+                disabled={!active || !!route || !!zoneSelected}
+                aria-label="Focus selected body"
+                onClick={() => scene.current?.focus(active)}
               >
-                Reset
+                Focus
               </button>
+              <button onClick={() => scene.current?.reset()}>Reset</button>
             </>
           )}
         </div>
       </div>
+      <div
+        className="landing-zone-legend"
+        aria-label="Trust zones and network boundaries"
+      >
+        <button
+          className="landing-zone-key hosted"
+          aria-label="Inspect Hosted VPS trust zone"
+          aria-pressed={zoneSelected === 'hosted'}
+          onFocus={() => setZoneFocused('hosted')}
+          onBlur={() => setZoneFocused(null)}
+          onClick={() => chooseZone('hosted')}
+        >
+          Hosted VPS / outer belt
+        </button>
+        <button
+          className="landing-zone-key homelab"
+          aria-label="Inspect Homelab trust zone"
+          aria-pressed={zoneSelected === 'homelab'}
+          onFocus={() => setZoneFocused('homelab')}
+          onBlur={() => setZoneFocused(null)}
+          onClick={() => chooseZone('homelab')}
+        >
+          Homelab / inner belt
+        </button>
+        <span>
+          <i className="landing-link-key public" />
+          Public HTTPS ingress
+        </span>
+        <span>
+          <i className="landing-link-key private" />
+          Private routes (Tailscale)
+        </span>
+      </div>
       <div className="landing-map-grid">
         <div className="landing-visual">
           {mode === '3D' ? (
-            <svg
-              viewBox="0 0 800 470"
-              className="landing-scene"
-              role="img"
-              aria-label="Interactive 3D topology. Orbit and zoom with controls; choose a node using the buttons below."
-              onPointerDown={(e) => {
-                if ((e.target as Element).closest('[data-node]')) return
-                dragging.current = { x: e.clientX, y: e.clientY, yaw, pitch }
-                e.currentTarget.setPointerCapture(e.pointerId)
-              }}
-              onPointerMove={(e) => {
-                const d = dragging.current
-                if (d) {
-                  setYaw(d.yaw + (e.clientX - d.x) * 0.008)
-                  setPitch(
-                    Math.max(
-                      -1.2,
-                      Math.min(1.2, d.pitch + (e.clientY - d.y) * 0.008),
-                    ),
-                  )
-                }
-              }}
-              onPointerUp={() => {
-                dragging.current = null
-              }}
-              onPointerCancel={() => {
-                dragging.current = null
-              }}
+            <Suspense
+              fallback={
+                <div className="landing-map-loading">Loading 3D universe…</div>
+              }
             >
-              <defs>
-                <radialGradient id="landingGlow">
-                  <stop stopColor="#285451" />
-                  <stop offset="1" stopColor="#111a24" />
-                </radialGradient>
-              </defs>
-              <rect width="800" height="470" fill="url(#landingGlow)" />
-              {Array.from({ length: 13 }, (_, i) => i - 6).flatMap((i) => {
-                const a = project([i, -3.4, -6], yaw, pitch, zoom),
-                  b = project([i, -3.4, 6], yaw, pitch, zoom),
-                  c = project([-6, -3.4, i], yaw, pitch, zoom),
-                  d = project([6, -3.4, i], yaw, pitch, zoom)
-                return [
-                  <line
-                    key={'x' + i}
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
-                    stroke="#2d4b51"
-                  />,
-                  <line
-                    key={'y' + i}
-                    x1={c.x}
-                    y1={c.y}
-                    x2={d.x}
-                    y2={d.y}
-                    stroke="#2d4b51"
-                  />,
-                ]
-              })}
-              {edges.map(([a, b]) => (
-                <line
-                  key={a + b}
-                  x1={positions[a].x}
-                  y1={positions[a].y}
-                  x2={positions[b].x}
-                  y2={positions[b].y}
-                  stroke={active === a || active === b ? '#8ae2c7' : '#537982'}
-                  strokeOpacity={active === a || active === b ? 1 : 0.55}
-                  strokeWidth={active === a || active === b ? 2.2 : 1.4}
-                />
-              ))}
-              {sorted.map((n) => {
-                const p = positions[n.id],
-                  selected = active === n.id
-                return (
-                  <g
-                    key={n.id}
-                    data-node={n.id}
-                    className="landing-graph-node"
-                    onClick={() => setActive(n.id)}
-                    transform={
-                      'translate(' +
-                      p.x +
-                      ' ' +
-                      p.y +
-                      ') scale(' +
-                      p.scale +
-                      ')'
-                    }
-                  >
-                    <ellipse
-                      rx={selected ? 30 : 24}
-                      ry="11"
-                      cy="20"
-                      fill="none"
-                      stroke={colors[n.type]}
-                      strokeOpacity=".8"
-                    />
-                    <path
-                      d="M-20 -10 0 -22 20 -10 0 2Z"
-                      fill={colors[n.type]}
-                      fillOpacity=".95"
-                    />
-                    <path
-                      d="M-20 -10 0 2 0 24 -20 12Z"
-                      fill={colors[n.type]}
-                      fillOpacity=".55"
-                    />
-                    <path
-                      d="M20 -10 0 2 0 24 20 12Z"
-                      fill={colors[n.type]}
-                      fillOpacity=".72"
-                    />
-                    <rect
-                      x="-66"
-                      y="-47"
-                      width="132"
-                      height="23"
-                      rx="6"
-                      fill="#13242d"
-                      stroke={selected ? colors[n.type] : '#42636a'}
-                    />
-                    <text
-                      y="-31"
-                      textAnchor="middle"
-                      fontSize="12"
-                      fill="#effaf6"
-                      fontWeight={selected ? 700 : 500}
-                    >
-                      {n.label}
-                    </text>
-                  </g>
-                )
-              })}
-            </svg>
+              <PlanetScene
+                selected={active}
+                light={light}
+                showSelected={engaged}
+                focused={focused}
+                selectedRoute={route}
+                selectedZone={zoneSelected}
+                focusedZone={zoneFocused}
+                onZoneSelect={chooseZone}
+                onRouteSelect={chooseRoute}
+                running={playing && !reduced}
+                controllerRef={scene}
+                onSelect={select}
+                onUnavailable={() => {
+                  setUnavailable(true)
+                  setMode('2D')
+                }}
+              />
+            </Suspense>
           ) : (
             <div className="landing-flat">
-              {nodes.map((n) => (
-                <button
-                  key={n.id}
-                  aria-pressed={active === n.id}
-                  onClick={() => setActive(n.id)}
+              {unavailable && (
+                <p className="landing-map-loading">
+                  Interactive 3D is unavailable; all host and service details
+                  remain accessible here.
+                </p>
+              )}
+              {zones.map((z) => (
+                <section
+                  className={'landing-flat-zone ' + z.id}
+                  key={z.id}
+                  data-zone={z.id}
+                  aria-label={z.label}
                 >
-                  <span
-                    className={'landing-node-dot ' + n.type.toLowerCase()}
-                  />
-                  <small>{n.type}</small>
-                  <strong>{n.label}</strong>
-                </button>
+                  <div className="landing-flat-zone-head">
+                    <strong>{z.label}</strong>
+                    <small>{z.description}</small>
+                  </div>
+                  {roots
+                    .filter((n) => n.zone === z.id)
+                    .map((n) => (
+                      <div key={n.id} className="landing-flat-planet">
+                        {renderNodeButton(n)}
+                        {nodes.some((child) => child.parent === n.id) && (
+                          <div className="landing-flat-nodes">
+                            {nodes
+                              .filter((child) => child.parent === n.id)
+                              .map(renderNodeButton)}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  {z.id === 'hosted' && (
+                    <div className="landing-flat-boundary">
+                      Public HTTPS ends at ingress · private Tailscale link to
+                      Homelab
+                    </div>
+                  )}
+                </section>
               ))}
             </div>
           )}
           <div className="landing-map-hint">
             {mode === '3D'
-              ? 'Drag to orbit · controls to zoom · select a node'
-              : 'Select a node · relationships appear in the detail panel'}
+              ? 'Planets: hosts · moons: services · shuttles: conceptual routes · drag to orbit · scroll to inspect'
+              : 'Select a host or service · relationships appear in the detail panel'}
           </div>
         </div>
         <aside className="landing-detail" aria-live="polite">
-          <div className="landing-kicker">Selected node</div>
-          <span className={'landing-type ' + node.type.toLowerCase()}>
-            {node.type}
-          </span>
-          <h3>{node.label}</h3>
-          <p>{node.description}</p>
-          <div className="landing-kicker">Connections</div>
-          <div className="landing-connections">
-            {edges
-              .filter((e) => e[0] === active || e[1] === active)
-              .map(([a, b, relation]) => {
-                const id = a === active ? b : a
-                return (
-                  <button key={a + b} onClick={() => setActive(id)}>
+          {zoneSelected ? (
+            <>
+              <div className="landing-kicker">Selected trust zone</div>
+              <h3>
+                {zones.find((z) => z.id === zoneSelected)?.label} trust zone
+              </h3>
+              <p>
+                {zoneSelected === 'hosted'
+                  ? 'Outer hosted boundary contains public VPS ingress, applications and storage roles. The public HTTPS edge is the only internet entry represented.'
+                  : 'Inner private Homelab boundary contains local tools, storage and centralized telemetry. Public requests reach the lab only through the hosted edge and private network.'}
+              </p>
+              <p>
+                The asteroid band marks the conceptual trust radius, not
+                physical objects, addresses, or live network data.
+              </p>
+              <div className="landing-kicker">Hosts in this zone</div>
+              <div className="landing-connections">
+                {roots
+                  .filter((n) => n.zone === zoneSelected)
+                  .map((n) => (
+                    <button key={n.id} onClick={() => select(n.id)}>
+                      {n.label}
+                      <small>Host planet</small>
+                    </button>
+                  ))}
+              </div>
+            </>
+          ) : chosenRoute ? (
+            <>
+              <div className="landing-kicker">Selected spacecraft route</div>
+              <h3>{chosenRoute[2]}</h3>
+              <p>
+                Conceptual relationship between these endpoints; spacecraft
+                animation is illustrative, not observed traffic or flow
+                direction.
+              </p>
+              <div className="landing-connections">
+                {chosenRoute.slice(0, 2).map((id) => (
+                  <button key={id} onClick={() => select(id)}>
                     {nodes.find((n) => n.id === id)?.label}
-                    <small>{relation}</small>
+                    <small>Endpoint</small>
                   </button>
-                )
-              })}
-          </div>
+                ))}
+              </div>
+            </>
+          ) : !active ? (
+            <>
+              <div className="landing-kicker">Explore the universe</div>
+              <h3>No selection</h3>
+              <p>
+                Select a planet, service moon, spacecraft route, or trust-zone
+                belt. Use Escape to clear your selection.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="landing-kicker">
+                Selected{' '}
+                {node.id === 'owner'
+                  ? 'creator'
+                  : node.zone === 'exploration'
+                    ? 'mission'
+                    : node.kind === 'moon'
+                      ? 'service'
+                      : node.kind === 'planet'
+                        ? 'host'
+                        : 'external link'}
+              </div>
+              <span className={'landing-type ' + node.type.toLowerCase()}>
+                {node.type}
+              </span>
+              <h3>{node.label}</h3>
+              <div className={'landing-detail-zone ' + node.zone}>
+                {zone?.label}
+              </div>
+              <p>{node.description}</p>
+              {node.source && (
+                <p>
+                  <a href={node.source} target="_blank" rel="noreferrer">
+                    NASA mission distance table ↗
+                  </a>
+                </p>
+              )}
+              {parent && (
+                <div className="landing-connections">
+                  <button onClick={() => select(parent.id)}>
+                    {parent.label}
+                    <small>Parent host</small>
+                  </button>
+                </div>
+              )}
+              {!parent && satellites.length > 0 && (
+                <>
+                  <div className="landing-kicker">Service moons</div>
+                  <div className="landing-connections">
+                    {satellites.map((n) => (
+                      <button key={n.id} onClick={() => select(n.id)}>
+                        {n.label}
+                        <small>{n.type}</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {edges.some((e) => e[0] === active || e[1] === active) && (
+                <>
+                  <div className="landing-kicker landing-link-heading">
+                    Network relationships
+                  </div>
+                  <div className="landing-connections">
+                    {edges
+                      .filter((e) => e[0] === active || e[1] === active)
+                      .map(([a, b, relation]) => {
+                        const id = a === active ? b : a
+                        return (
+                          <button
+                            key={a + b}
+                            onClick={() => {
+                              setRoute(a + ':' + b)
+                              setEngaged(false)
+                              setFocused(null)
+                            }}
+                          >
+                            {nodes.find((n) => n.id === id)?.label}
+                            <small>
+                              {isPrivateInterZone(a, b) ? 'Private / ' : ''}
+                              {relation}
+                            </small>
+                          </button>
+                        )
+                      })}
+                  </div>
+                </>
+              )}
+            </>
+          )}
         </aside>
       </div>
       <div
@@ -267,16 +414,63 @@ export function Topology() {
         role="group"
         aria-label="Select infrastructure node"
       >
-        {nodes.map((n) => (
+        {roots.map((n) => (
           <button
             key={n.id}
-            aria-pressed={active === n.id}
-            onClick={() => setActive(n.id)}
+            aria-pressed={
+              !!active && !zoneSelected && !route && host.id === n.id
+            }
+            onFocus={() => setFocused(n.id)}
+            onBlur={() => setFocused(null)}
+            onClick={() => select(n.id)}
           >
             {n.label}
           </button>
         ))}
       </div>
+      {!zoneSelected && !route && !!active && satellites.length > 0 && (
+        <div
+          className="landing-node-buttons landing-moon-buttons"
+          role="group"
+          aria-label={'Select ' + host.label + ' service'}
+        >
+          {satellites.map((n) => (
+            <button
+              key={n.id}
+              aria-pressed={
+                !!active && !zoneSelected && !route && active === n.id
+              }
+              onFocus={() => setFocused(n.id)}
+              onBlur={() => setFocused(null)}
+              onClick={() => select(n.id)}
+            >
+              {n.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <details className="landing-route-list">
+        <summary>Conceptual network routes</summary>
+        <div>
+          {edges
+            .filter(([a, b]) => {
+              const source = nodes.find((n) => n.id === a)!,
+                dest = nodes.find((n) => n.id === b)!
+              return (source.parent ?? source.id) !== (dest.parent ?? dest.id)
+            })
+            .map(([a, b, relation]) => (
+              <button
+                key={a + b}
+                aria-pressed={route === a + ':' + b}
+                onClick={() => chooseRoute(a + ':' + b)}
+              >
+                {nodes.find((n) => n.id === a)?.label} →{' '}
+                {nodes.find((n) => n.id === b)?.label}
+                <small>{relation}</small>
+              </button>
+            ))}
+        </div>
+      </details>
     </div>
   )
 }

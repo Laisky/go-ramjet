@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, Fragment } from 'react'
 import {
   ArrowUpRight,
   ArrowDownRight,
@@ -22,12 +22,18 @@ import {
   Sparkles,
   Terminal,
   Wrench,
-  Sun,
-  Moon,
 } from 'lucide-react'
 import { sites, categories } from './data'
 import { Topology } from './topology'
+import { useLandingTheme } from './theme'
+import { LandingThemeMenu } from './theme-menu'
+import { NeuralInterface } from './neural-interface'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-sans/latin-700.css'
 import './landing.css'
+import './interface.css'
 
 const icons = {
   pen: PenLine,
@@ -54,13 +60,7 @@ const icons = {
 export function LandingPage() {
   const [category, setCategory] = useState<string>('All sites'),
     [query, setQuery] = useState('')
-  const [light, setLight] = useState(() => {
-    try {
-      return localStorage.getItem('laisky-landing-theme') === 'light'
-    } catch {
-      return false
-    }
-  })
+  const { mode, light, selectMode } = useLandingTheme()
   const search = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
@@ -109,113 +109,59 @@ export function LandingPage() {
             GitHub ↗
           </a>
         </nav>
-        <button
-          className="landing-theme"
-          aria-label="Toggle light and dark theme"
-          aria-pressed={light}
-          onClick={() => {
-            setLight(!light)
-            try {
-              localStorage.setItem(
-                'laisky-landing-theme',
-                light ? 'dark' : 'light',
-              )
-            } catch {
-              /* storage unavailable */
-            }
-          }}
-        >
-          {light ? <Moon size={19} /> : <Sun size={19} />}
-        </button>
+        <LandingThemeMenu mode={mode} onChange={selectMode} />
       </header>
       <main className="landing-shell">
         <section className="landing-hero">
+          <div className="landing-ambient" aria-hidden="true">
+            <div className="landing-ambient-grid" />
+            <span className="landing-data-pulse pulse-one" />
+            <span className="landing-data-pulse pulse-two" />
+            <span className="landing-data-pulse pulse-three" />
+          </div>
           <div>
             <div className="landing-kicker">
-              <span className="landing-dot" /> A personal internet
+              <span className="landing-dot" /> Laisky’s Matrix Universe
             </div>
             <h1>
-              Built to be
+              Hi, I’m Laisky.
               <br />
-              <em>explored.</em>
+              <em>Always building.</em>
             </h1>
             <p>
-              My corner of the internet. Writing, experiments, developer tools,
-              and the infrastructure that connects them.
+              Software engineer and open-source builder. I work with Go, Python,
+              JavaScript, Linux, and trusted computing.
+            </p>
+            <p className="landing-vision">
+              I care about making useful software safer, simpler, and easier to
+              share. This is where I keep the things I build and learn.
             </p>
             <div className="landing-hero-actions">
               <a className="landing-primary" href="#directory">
-                Explore the directory <ArrowDownRight size={18} />
+                Explore my projects <ArrowDownRight size={18} />
               </a>
               <a className="landing-secondary" href="#infrastructure">
-                See how it works <ArrowRight size={18} />
+                See how they connect <ArrowRight size={18} />
               </a>
             </div>
           </div>
-          <div className="landing-art" aria-hidden="true">
-            <svg viewBox="0 0 400 400">
-              <defs>
-                <radialGradient id="landingFade">
-                  <stop stopColor="#78e9c6" stopOpacity=".32" />
-                  <stop offset="1" stopColor="#78e9c6" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              <circle cx="200" cy="200" r="154" fill="url(#landingFade)" />
-              <g fill="none" stroke="currentColor">
-                <circle cx="200" cy="200" r="76" />
-                <circle cx="200" cy="200" r="115" strokeDasharray="2 8" />
-                <circle cx="200" cy="200" r="149" />
-                <ellipse
-                  cx="200"
-                  cy="200"
-                  rx="149"
-                  ry="57"
-                  transform="rotate(38 200 200)"
-                />
-                <ellipse
-                  cx="200"
-                  cy="200"
-                  rx="149"
-                  ry="57"
-                  transform="rotate(-38 200 200)"
-                />
-                <path d="M200 35v330M35 200h330" strokeDasharray="3 7" />
-              </g>
-              <g fill="#8be7c9">
-                <circle cx="200" cy="51" r="5" />
-                <circle cx="315" cy="200" r="5" />
-                <circle cx="144" cy="249" r="5" />
-                <circle cx="91" cy="302" r="5" />
-                <circle cx="268" cy="141" r="5" />
-              </g>
-              <circle
-                cx="200"
-                cy="200"
-                r="34"
-                fill="#173b35"
-                stroke="#8ae2c7"
-                strokeWidth="1.5"
-              />
-              <text
-                x="200"
-                y="211"
-                textAnchor="middle"
-                fill="#e4f9f2"
-                fontSize="32"
-                fontWeight="650"
-              >
-                L.
-              </text>
-            </svg>
-            <span>01 / CONSTELLATION</span>
-          </div>
+          <NeuralInterface
+            onExplore={(next) => {
+              setCategory(next)
+              setQuery('')
+              document.getElementById('landing-directory-title')?.focus()
+            }}
+          />
         </section>
         <section id="directory" className="landing-section">
-          <div className="landing-kicker">01 / Directory</div>
           <div className="landing-section-head">
             <div>
-              <h2>Find your next stop.</h2>
-              <p>All the public-facing projects in one place.</p>
+              <h2 id="landing-directory-title" tabIndex={-1}>
+                My projects & tools.
+              </h2>
+              <p>
+                My writing, projects, tools, and the places where they live.
+              </p>
             </div>
             <span className="landing-count" aria-live="polite">
               {list.length} / {sites.length} sites
@@ -251,38 +197,50 @@ export function LandingPage() {
             </label>
           </div>
           <div className="landing-site-grid">
-            {list.map((s) => {
-              const Icon = icons[s.icon as keyof typeof icons] ?? Grid2X2
+            {categories.slice(1).map((group) => {
+              const groupSites = list.filter((site) => site.category === group)
+              if (!groupSites.length) return null
               return (
-                <a
-                  key={s.url}
-                  className="landing-card"
-                  href={'https://' + s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <div className="landing-card-top">
-                    <span className="landing-icon">
-                      <Icon size={23} strokeWidth={1.7} />
-                    </span>
-                    <ArrowUpRight size={20} />
+                <Fragment key={group}>
+                  <div className="landing-group-heading">
+                    <h3>{group}</h3>
+                    <span>{groupSites.length} sites</span>
                   </div>
-                  <span className="landing-card-category">{s.category}</span>
-                  <h3>{s.name}</h3>
-                  <p>{s.description}</p>
-                  <div className="landing-card-bottom">
-                    <span>{s.url.split('/')[0]}</span>
-                    <small
-                      className={
-                        s.status === 'Reachable'
-                          ? 'landing-status good'
-                          : 'landing-status'
-                      }
-                    >
-                      {s.status}
-                    </small>
-                  </div>
-                </a>
+                  {groupSites.map((s) => {
+                    const Icon = icons[s.icon as keyof typeof icons] ?? Grid2X2
+                    return (
+                      <a
+                        key={s.url}
+                        className="landing-card"
+                        href={'https://' + s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <div className="landing-card-top">
+                          <span className="landing-icon">
+                            <Icon size={23} strokeWidth={1.7} />
+                          </span>
+                          <ArrowUpRight size={20} />
+                        </div>
+
+                        <h4>{s.name}</h4>
+                        <p>{s.description}</p>
+                        <div className="landing-card-bottom">
+                          <span>{s.url.split('/')[0]}</span>
+                          <small
+                            className={
+                              s.status === 'Reachable'
+                                ? 'landing-status good'
+                                : 'landing-status'
+                            }
+                          >
+                            {s.status}
+                          </small>
+                        </div>
+                      </a>
+                    )
+                  })}
+                </Fragment>
               )
             })}
             {!list.length && (
@@ -298,18 +256,17 @@ export function LandingPage() {
           </p>
         </section>
         <section id="infrastructure" className="landing-section">
-          <div className="landing-kicker">02 / System map</div>
           <div className="landing-section-head">
             <div>
               <h2>Behind the scenes.</h2>
               <p>
-                Explore the architecture behind the constellation. Select a node
-                to learn what it does.
+                Explore the hosts and their service moons. Select a planet or
+                satellite to see its role.
               </p>
             </div>
             <span className="landing-outline-badge">CONCEPTUAL TOPOLOGY</span>
           </div>
-          <Topology />
+          <Topology light={light} />
           <p className="landing-fineprint">
             Conceptual view of the versioned VPS configuration and verified
             service roles, not a live network scanner. Addresses, credentials,
@@ -323,7 +280,7 @@ export function LandingPage() {
           <span className="landing-mark small">
             L<span>.</span>
           </span>{' '}
-          Laisky · Made to connect.
+          Laisky Cai · Made to connect.
         </div>
         <span>Independent projects / 2026</span>
         <a href="#">Back to top ↑</a>

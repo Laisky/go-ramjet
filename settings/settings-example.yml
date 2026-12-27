@@ -157,8 +157,8 @@ web:
       hosts:
         - 'laisky.com'
       theme: landing
-      title: 'Laisky | Personal internet'
-      description: 'Explore my websites, developer tools, and infrastructure.'
+      title: 'Laisky | Matrix Universe'
+      description: 'Meet Laisky and explore my writing, projects, tools, and infrastructure.'
       theme_color: '#111820'
     - id: chat
       hosts:
