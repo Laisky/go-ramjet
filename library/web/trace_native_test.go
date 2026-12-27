@@ -110,5 +110,5 @@ func TestNativeRequestTracingPreservesLegacyCorrelation(t *testing.T) {
 	all = exp.GetSpans()
 	require.Len(t, all, 6)
 	require.Equal(t, codes.Unset, all[5].Status.Code)
-	require.ElementsMatch(t, []attribute.KeyValue{attribute.String("http.request.method", "GET"), attribute.String("http.route", "/cancel"), attribute.String("error.type", "cancelled")}, all[5].Attributes)
+	require.ElementsMatch(t, []attribute.KeyValue{attribute.String("http.request.method", "GET"), attribute.String("http.route", "/cancel"), attribute.String("error.type", "canceled")}, all[5].Attributes)
 }

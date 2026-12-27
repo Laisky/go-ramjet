@@ -43,7 +43,7 @@ func nativeRequestTracing(tracer func() trace.Tracer) gin.HandlerFunc {
 			if !c.Writer.Written() {
 				switch c.Request.Context().Err() {
 				case context.Canceled:
-					span.SetAttributes(attribute.String("error.type", "cancelled"))
+					span.SetAttributes(attribute.String("error.type", "canceled"))
 					return
 				case context.DeadlineExceeded:
 					span.SetAttributes(attribute.String("error.type", "timeout"))
