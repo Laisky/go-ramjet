@@ -14,6 +14,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 EXPECTED_WRITE_GRANTS = {
     "bolt-verify.yml": {("report", "statuses")},
     "ci.yml": set(),
+    "mongo-archive.yml": set(),
     "pr-validation.yml": set(),
 }
 
@@ -84,6 +85,31 @@ class WorkflowTokenPermissionContract(unittest.TestCase):
     def test_release_workflow_grants_only_checkout_reads(self):
         """test_release_workflow_grants_only_checkout_reads checks the release jobs' exact token scopes."""
         self.assert_release_permissions(read_workflow(WORKFLOWS / "ci.yml"))
+
+    def assert_mongo_archive_permissions(self, workflow):
+        """The native fixture job may only read the checkout."""
+        self.assertEqual(workflow.get("permissions"), {"contents": "read"})
+        self.assertEqual(set(workflow["jobs"]), {"native-archive"})
+        self.assertEqual(write_grants(workflow), set())
+        self.assertEqual(effective_permissions(workflow, "native-archive"), {"contents": "read"})
+        checkout = [step for step in workflow["jobs"]["native-archive"]["steps"]
+                    if step.get("uses", "").startswith("actions/checkout@")]
+        self.assertEqual(len(checkout), 1)
+        self.assertIs(checkout[0].get("with", {}).get("persist-credentials"), False)
+
+    def test_mongo_archive_workflow_minimum_token(self):
+        """Reject extra scopes or persisted checkout credentials in the fixture workflow."""
+        workflow = read_workflow(WORKFLOWS / "mongo-archive.yml")
+        self.assert_mongo_archive_permissions(workflow)
+        for mutate in (
+            lambda model: model["permissions"].update(packages="read"),
+            lambda model: model["jobs"]["native-archive"].update(permissions={"contents": "write"}),
+            lambda model: model["jobs"]["native-archive"]["steps"][0]["with"].update({"persist-credentials": True}),
+        ):
+            candidate = copy.deepcopy(workflow)
+            mutate(candidate)
+            with self.assertRaises(AssertionError):
+                self.assert_mongo_archive_permissions(candidate)
 
     def test_broad_or_unreviewed_grants_are_rejected(self):
         """test_broad_or_unreviewed_grants_are_rejected proves the contracts fail on real permission regressions."""
