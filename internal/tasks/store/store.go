@@ -144,7 +144,7 @@ func (s *taskStoreType) runTrigger(ctx context.Context) {
 			}
 		}()
 
-		f()
+		runObservedTask(ctx, log.JobTracer(), observeJobDuration, f)
 	}
 
 	// forever loop to run each task func
@@ -156,7 +156,7 @@ func (s *taskStoreType) runTrigger(ctx context.Context) {
 		case task = <-s.runChan:
 			_, _, _ = runnerSG.Do(utils.GetFuncName(task), func() (interface{}, error) {
 				if gconfig.Shared.GetBool("debug") {
-					go task()
+					go runObservedTask(ctx, log.JobTracer(), observeJobDuration, task)
 				} else {
 					go runner(task)
 				}

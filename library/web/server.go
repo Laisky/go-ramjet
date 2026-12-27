@@ -14,6 +14,7 @@ import (
 	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/zap"
 	"github.com/gin-gonic/gin"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Laisky/go-ramjet/library/log"
 )
@@ -29,7 +30,12 @@ func init() {
 
 // installHTTPMiddleware installs the app-owned logging, tracing, and request policies.
 func installHTTPMiddleware(router *gin.Engine, logger glog.Logger) {
+	installHTTPMiddlewareWithTracer(router, logger, log.RequestTracer)
+}
+
+func installHTTPMiddlewareWithTracer(router *gin.Engine, logger glog.Logger, tracer func() trace.Tracer) {
 	router.Use(
+		nativeRequestTracing(tracer),
 		gin.Recovery(),
 		requestTraceMiddleware(logger),
 		gmw.NewLoggerMiddleware(

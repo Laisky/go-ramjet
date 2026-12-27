@@ -24,6 +24,7 @@ import (
 	otellog "go.opentelemetry.io/otel/log"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/resource"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
 const otlpQueueSize = 512
@@ -41,14 +42,15 @@ var otlpState struct {
 
 // otlpPipeline owns one private provider and its delivery counters.
 type otlpPipeline struct {
-	provider  *sdklog.LoggerProvider
-	logger    otellog.Logger
-	admission sync.RWMutex
-	stopped   bool
-	emitted   atomic.Uint64
-	exported  atomic.Uint64
-	failed    atomic.Uint64
-	rejected  atomic.Uint64
+	provider      *sdklog.LoggerProvider
+	traceProvider *sdktrace.TracerProvider
+	logger        otellog.Logger
+	admission     sync.RWMutex
+	stopped       bool
+	emitted       atomic.Uint64
+	exported      atomic.Uint64
+	failed        atomic.Uint64
+	rejected      atomic.Uint64
 }
 
 // OTLPStats reports process-local attempts and outcomes, not durable acceptance.
@@ -92,6 +94,13 @@ func configureOTLP(ctx context.Context, lookup privateOTLPLookup, dial privateOT
 		return ShutdownOTLP, nil
 	}
 	endpoint := os.Getenv("APP_LOG_OTLP_ENDPOINT")
+	traceEnabled := os.Getenv("APP_TRACE_OTLP_ENABLED")
+	if traceEnabled != "" && traceEnabled != "false" && traceEnabled != "true" {
+		return nil, errors.New("invalid application OTLP trace opt-in")
+	}
+	if endpoint == "" && traceEnabled == "true" {
+		return nil, errors.New("application OTLP traces require the configured log endpoint")
+	}
 	if endpoint == "" {
 		return ShutdownOTLP, nil
 	}
@@ -161,6 +170,14 @@ func configureOTLP(ctx context.Context, lookup privateOTLPLookup, dial privateOT
 		return nil, errors.New("create OTLP log exporter")
 	}
 	p := newOTLPPipeline(exporter, host, env, otlpQueueSize, 128, time.Second)
+	if traceEnabled == "true" {
+		p.traceProvider, err = newPrivateTraceProvider(ctx, strings.TrimRight(endpoint, "/")+"/v1/traces", bearer, client, explicitOTLPResource(host, env))
+		if err != nil {
+			_ = p.provider.Shutdown(ctx)
+			client.CloseIdleConnections()
+			return nil, err
+		}
+	}
 	otlpState.retained = p
 	otlpState.current.Store(p)
 	return ShutdownOTLP, nil
@@ -271,8 +288,18 @@ func ShutdownOTLP(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if err := p.provider.Shutdown(ctx); err != nil {
+	var traceErr error
+	var drains sync.WaitGroup
+	if p.traceProvider != nil {
+		drains.Go(func() { traceErr = p.traceProvider.Shutdown(ctx) })
+	}
+	logErr := p.provider.Shutdown(ctx)
+	drains.Wait()
+	if logErr != nil {
 		return errors.New("OTLP log shutdown did not complete")
+	}
+	if traceErr != nil {
+		return errors.New("OTLP trace shutdown did not complete")
 	}
 	return nil
 }
