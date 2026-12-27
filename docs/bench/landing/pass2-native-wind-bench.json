@@ -1,0 +1,474 @@
+[
+  {
+    "round": 1,
+    "variant": "baseline",
+    "mobile": false,
+    "uncapped": false,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 135,
+    "drawFPS": 29.91,
+    "rafFPS": 60.04,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 135,
+      "p50": 0.368,
+      "p95": 0.413
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.8,
+        "p95": 0.9
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.5,
+        "p95": 0.6
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  },
+  {
+    "round": 1,
+    "variant": "candidate",
+    "mobile": false,
+    "uncapped": false,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 135,
+    "drawFPS": 29.95,
+    "rafFPS": 59.9,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 135,
+      "p50": 0.322,
+      "p95": 0.344
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.7,
+        "p95": 0.8
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.5,
+        "p95": 0.6
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  },
+  {
+    "round": 1,
+    "variant": "baseline",
+    "mobile": false,
+    "uncapped": true,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 270,
+    "drawFPS": 59.98,
+    "rafFPS": 59.98,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 270,
+      "p50": 0.368,
+      "p95": 0.386
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.7,
+        "p95": 0.8
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.5,
+        "p95": 0.6
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  },
+  {
+    "round": 1,
+    "variant": "candidate",
+    "mobile": false,
+    "uncapped": true,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 270,
+    "drawFPS": 59.83,
+    "rafFPS": 59.83,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 270,
+      "p50": 0.318,
+      "p95": 0.338
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.7,
+        "p95": 0.8
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.5,
+        "p95": 0.6
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  },
+  {
+    "round": 2,
+    "variant": "candidate",
+    "mobile": false,
+    "uncapped": false,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 135,
+    "drawFPS": 29.98,
+    "rafFPS": 59.97,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 135,
+      "p50": 0.325,
+      "p95": 0.356
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.7,
+        "p95": 0.9
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.5,
+        "p95": 0.6
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  },
+  {
+    "round": 2,
+    "variant": "baseline",
+    "mobile": false,
+    "uncapped": false,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 135,
+    "drawFPS": 29.98,
+    "rafFPS": 59.96,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 135,
+      "p50": 0.374,
+      "p95": 1.319
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.9,
+        "p95": 1.4
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.6,
+        "p95": 0.9
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.3
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  },
+  {
+    "round": 2,
+    "variant": "candidate",
+    "mobile": false,
+    "uncapped": true,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 271,
+    "drawFPS": 60.17,
+    "rafFPS": 60.17,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 271,
+      "p50": 0.327,
+      "p95": 1.196
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.8,
+        "p95": 1.3
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.5,
+        "p95": 0.9
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  },
+  {
+    "round": 2,
+    "variant": "baseline",
+    "mobile": false,
+    "uncapped": true,
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 271,
+    "drawFPS": 60.02,
+    "rafFPS": 60.02,
+    "rafInterval": {
+      "p50": 16.7,
+      "p95": 16.8
+    },
+    "gpuMs": {
+      "samples": 271,
+      "p50": 0.371,
+      "p95": 0.402
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 0.7,
+        "p95": 0.8
+      },
+      "bodies": {
+        "p50": 0.1,
+        "p95": 0.1
+      },
+      "belts": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "links": {
+        "p50": 0,
+        "p95": 0.1
+      },
+      "submit": {
+        "p50": 0.5,
+        "p95": 0.6
+      },
+      "labels": {
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "calls": {
+        "p50": 41,
+        "p95": 41
+      },
+      "triangles": {
+        "p50": 6404,
+        "p95": 6404
+      }
+    }
+  }
+]

@@ -65,3 +65,11 @@ All 16 desktop/mobile capped/uncapped cases completed under the identical curren
 | Native uncapped actual display cadence | ~60 FPS | ~60 FPS |
 
 Exact final full frontend test suite: 133 files, 1,336 passed; lint and normal TypeScript/Vite build passed. Existing Sentry/tracing integration unchanged.
+
+## Targeted procedural solar wind follow-up
+
+The 44 original line segments use immutable direction/phase/speed/endpoint attributes and one GPU time uniform. The original radial length/decay and theme blending are evaluated in the vertex shader; no per-frame position/color buffer uploads. Actual frozen time-zero desktop screenshots (dark/light) with identical physical pixels had mean absolute RGBA channel differences 0.000163/0.000258 across 1,745,068 channels; only 18/24 channels differed by more than two byte levels, and no shader error. Both the original and new animation use identical conceptual radial wind.
+
+Two native interleaved runs vs known-good 7c61: desktop capped GPU p50 .368/.374→.322/.325ms; uncapped .368/.371→.318/.327ms (~14.6% median improvement). Mobile capped .314/.322→.268/.276ms, uncapped .316/.333→.324/.274ms (improved median, variable p95). Software uncapped desktop median 8.85→8.855 FPS and mobile 9.42→10.185 FPS; capped measurements noisy, including mobile slowdown in one run. No shader geometry/count reductions and same ~60 native FPS.
+
+A **new direct** original 544e996b vs wind candidate comparison, all 16 native cases with same harness and physical pixels: desktop uncapped GPU p50 3.084/2.929→.324/.325ms (9.26× median), p95 6.242/6.212→1.679/.357ms (~6.12× median), CPU p50 2.7→.95ms (~2.84×). Original mobile capped GPU p50 1.321/1.430→.271/.275ms (~5× median). Native display cadence remains ~60 FPS. This is not a claim of 10× overall rendering or FPS. The actual 88 endpoints/no buffer version increments/theme behavioral test is part of the regression suite.

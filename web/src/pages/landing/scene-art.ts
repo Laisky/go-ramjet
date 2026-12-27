@@ -298,74 +298,73 @@ export function solarWind() {
   const geometry = new THREE.BufferGeometry()
   const positions = new THREE.BufferAttribute(new Float32Array(count * 6), 3)
   const colors = new THREE.BufferAttribute(new Float32Array(count * 6), 3)
-  geometry.setAttribute('position', positions)
-  geometry.setAttribute('color', colors)
-  const points = new THREE.LineSegments(
-    geometry,
-    new THREE.LineBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  )
-  points.frustumCulled = false
-  const profiles = Array.from({ length: count }, (_, i) => {
+  // Each line has two static endpoint records sharing direction and phase.
+  // The GPU evaluates the original radius, decay and theme at the draw time;
+  // no per-frame position/color buffer uploads.
+  const direction = new Float32Array(count * 6)
+  const motion = new Float32Array(count * 6)
+  for (let i = 0; i < count; i++) {
     const z = 1 - (2 * (i + 0.5)) / count,
       a = i * 2.39996323
-    return {
-      direction: new THREE.Vector3(
-        Math.sqrt(1 - z * z) * Math.cos(a),
-        z,
-        Math.sqrt(1 - z * z) * Math.sin(a),
-      ),
-      phase: (i * 0.61803399) % 1,
-      speed: 0.09 + (i % 5) * 0.006,
+    const x = Math.sqrt(1 - z * z) * Math.cos(a),
+      horizontalZ = Math.sqrt(1 - z * z) * Math.sin(a)
+    for (let j = 0; j < 2; j++) {
+      const k = (i * 2 + j) * 3
+      direction.set([x, z, horizontalZ], k)
+      motion.set([(i * 0.61803399) % 1, 0.09 + (i % 5) * 0.006, j], k)
     }
-  })
-  let lightTheme = false
-  const background = new THREE.Color(0xe3e9f0),
-    gold = new THREE.Color(0xa47528),
-    head = new THREE.Color()
-  const update = (seconds: number) => {
-    profiles.forEach(({ direction, phase, speed }, i) => {
-      const t = (phase + seconds * speed) % 1,
-        radius = 0.48 + t * 8.25,
-        glow = Math.sin(t * Math.PI) ** 0.65
-      const tail = Math.max(0.45, radius - (0.1 + t * 0.24))
-      positions.setXYZ(
-        i * 2,
-        direction.x * tail,
-        direction.y * tail,
-        direction.z * tail,
-      )
-      positions.setXYZ(
-        i * 2 + 1,
-        direction.x * radius,
-        direction.y * radius,
-        direction.z * radius,
-      )
-      if (lightTheme) {
-        head.copy(background).lerp(gold, glow * 0.83)
-        colors.setXYZ(i * 2, background.r, background.g, background.b)
-        colors.setXYZ(i * 2 + 1, head.r, head.g, head.b)
-      } else {
-        colors.setXYZ(i * 2, glow * 0.08, glow * 0.05, glow * 0.01)
-        colors.setXYZ(i * 2 + 1, glow * 0.78, glow * 0.51, glow * 0.1)
-      }
-    })
-    positions.needsUpdate = true
-    colors.needsUpdate = true
   }
-  update(0)
+  geometry.setAttribute('position', positions)
+  geometry.setAttribute('color', colors)
+  geometry.setAttribute(
+    'windDirection',
+    new THREE.BufferAttribute(direction, 3),
+  )
+  geometry.setAttribute('windMotion', new THREE.BufferAttribute(motion, 3))
+  const material = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const points = new THREE.LineSegments(geometry, material)
+  points.frustumCulled = false
+  const windTime = { value: 0 },
+    windLight = { value: 0 }
+  const background = new THREE.Color(0xe3e9f0),
+    gold = new THREE.Color(0xa47528)
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = windTime
+    shader.uniforms.windLight = windLight
+    shader.uniforms.windBackground = { value: background }
+    shader.uniforms.windGold = { value: gold }
+    shader.vertexShader =
+      'uniform float windTime;uniform float windLight;uniform vec3 windBackground;uniform vec3 windGold;attribute vec3 windDirection;attribute vec3 windMotion;\n' +
+      shader.vertexShader
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `#include <color_vertex>
+      float windT=fract(windMotion.x+windTime*windMotion.y);
+      float glow=pow(max(0.0,sin(windT*3.14159265358979)),.65);
+      vColor.rgb=windLight>.5?mix(windBackground,windGold,glow*.83*windMotion.z):mix(vec3(.08,.05,.01),vec3(.78,.51,.1),windMotion.z)*glow;`,
+    )
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float radius=.48+windT*8.25;
+      float tail=max(.45,radius-(.1+windT*.24));
+      transformed=windDirection*mix(tail,radius,windMotion.z);`,
+    )
+  }
+  const update = (seconds: number) => {
+    windTime.value = seconds
+  }
   const setTheme = (light: boolean) => {
-    lightTheme = light
-    points.material.blending = light
-      ? THREE.NormalBlending
-      : THREE.AdditiveBlending
-    points.material.opacity = light ? 0.72 : 0.58
-    points.material.needsUpdate = true
+    windLight.value = light ? 1 : 0
+    material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending
+    material.opacity = light ? 0.72 : 0.58
+    material.needsUpdate = true
   }
   return { points, update, setTheme }
 }

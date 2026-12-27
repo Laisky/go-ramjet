@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { makeAsteroidBelt, solarCorona, spacecraft } from './scene-art'
+import {
+  makeAsteroidBelt,
+  solarCorona,
+  solarWind,
+  spacecraft,
+} from './scene-art'
 import { orbitPoint } from './projection'
 
 describe('GPU-accelerated scene art', () => {
@@ -54,6 +59,43 @@ describe('GPU-accelerated scene art', () => {
     belt.setLOD(camera, 480)
     expect(belt.mesh.visible).toBe(true)
     expect(belt.sprites.visible).toBe(false)
+  })
+  it('keeps all wind endpoints immutable, updates only time and preserves theme', () => {
+    const wind = solarWind()
+    const direction = wind.points.geometry.getAttribute('windDirection')
+    const motion = wind.points.geometry.getAttribute('windMotion')
+    expect(direction.count).toBe(88)
+    expect(motion.count).toBe(88)
+    expect(
+      new THREE.Vector3().fromBufferAttribute(direction, 0).length(),
+    ).toBeCloseTo(1, 6)
+    expect(new THREE.Vector3().fromBufferAttribute(direction, 0)).toEqual(
+      new THREE.Vector3().fromBufferAttribute(direction, 1),
+    )
+    expect(motion.getX(0)).toEqual(motion.getX(1))
+    expect(motion.getY(0)).toEqual(motion.getY(1))
+    expect(motion.getZ(0)).toBe(0)
+    expect(motion.getZ(1)).toBe(1)
+    const before = direction.array.slice()
+    const initial = motion.array.slice()
+    const pos = wind.points.geometry.getAttribute(
+      'position',
+    ) as THREE.BufferAttribute
+    const color = wind.points.geometry.getAttribute(
+      'color',
+    ) as THREE.BufferAttribute
+    const versions = [pos.version, color.version]
+    wind.update(18)
+    wind.update(100)
+    wind.setTheme(true)
+    expect(wind.points.material.blending).toBe(THREE.NormalBlending)
+    expect(wind.points.material.opacity).toBe(0.72)
+    wind.setTheme(false)
+    expect(wind.points.material.blending).toBe(THREE.AdditiveBlending)
+    expect(wind.points.material.opacity).toBe(0.58)
+    expect(direction.array).toEqual(before)
+    expect(motion.array).toEqual(initial)
+    expect([pos.version, color.version]).toEqual(versions)
   })
   it('batches identical hull and corona geometry without omitting segments', () => {
     const craft = spacecraft(0x123456)
