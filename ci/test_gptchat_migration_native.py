@@ -4,6 +4,7 @@ import os
 import datetime
 import tempfile
 import subprocess
+import struct
 import time
 import uuid
 from postgres_migration_roles import MigrationRoles
@@ -38,6 +39,20 @@ def main():
         # Actual explicit schema CLI and separate importer/runtime identities.
         roles=MigrationRoles(PG,pg,"fixture","audit")
         roles.bootstrap()
+        # Real pre-codec schema + raw historical row. prepare must extend it
+        # without rewriting bytes, changing identity or silently dropping data.
+        legacy_elements = (b"\x07_id\0" + bytes(12) + b"\x0aprompt\0" +
+                           b"\x02model\0" + struct.pack("<i", 1) + b"\0" +
+                           b"\x09legacy_date\0" + struct.pack("<q", -1234567890))
+        legacy_raw = struct.pack("<i", len(legacy_elements) + 5) + legacy_elements + b"\0"
+        roles._query(roles.schema_login, f"""CREATE SCHEMA ramjet_gptchat;
+CREATE TABLE ramjet_gptchat.conversations (
+ object_id bytea PRIMARY KEY CHECK (octet_length(object_id)=12),
+ objectid_timestamp timestamptz NOT NULL,
+ payload_bson bytea NOT NULL CHECK (octet_length(payload_bson)>=5)
+);
+INSERT INTO ramjet_gptchat.conversations VALUES(decode(repeat('00',12),'hex'),
+ '1970-01-01 00:00:00+00',decode('{legacy_raw.hex()}','hex'));""")
         with tempfile.TemporaryDirectory() as td:
             binary=td+"/gptchat-audit-migration"
             run(["go","build","-o",binary,"./cmd/gptchat-audit-migration"],env=base_env)
@@ -48,7 +63,7 @@ def main():
                  RAMJET_CHAT_SCHEMA_PG_DSN=roles.dsn(roles.schema_login),RAMJET_CHAT_IMPORT_PG_DSN=roles.dsn(roles.importer))
         run(["go","test","./internal/tasks/gptchat/http","-run","TestConversationNativeAuthority","-count=1","-v"],env=env)
         # Exercise the actual operator CLI in separate synthetic namespaces.
-        run(mongosh+["db.getSiblingDB('cli_fixture').conservations.insertMany([{model:'a'},{model:'b'}])"],stdout=subprocess.DEVNULL)
+        run(mongosh+["db.getSiblingDB('cli_fixture').conservations.insertMany([{model:'a'},{model:'b',text:'neutral synthetic CLI compression. '.repeat(300)}])"],stdout=subprocess.DEVNULL)
         run(["docker","exec",PG,"createdb","-U","fixture","cli_fixture"])
         cli_roles=MigrationRoles(PG,pg,"cli_fixture","audit")
         cli_roles.bootstrap()
@@ -74,6 +89,10 @@ def main():
                      "SELECT source_count FROM ramjet_gptchat.migration_seal WHERE source_db='cli_fixture'"],capture_output=True,text=True)
             if out.stdout.strip()!="2":
                 raise RuntimeError("actual CLI seal count mismatch")
+            codecs=run(["docker","exec",PG,"psql","-X","-At","-U","fixture","-d","cli_fixture","-c",
+                        "SELECT count(*) FILTER(WHERE storage_codec=0),count(*) FILTER(WHERE storage_codec=1) FROM ramjet_gptchat.conversations"],capture_output=True,text=True)
+            if codecs.stdout.strip()!="1|1":
+                raise RuntimeError("actual CLI did not exercise both storage codecs")
 
     finally:
         for n in (MONGO,PG):

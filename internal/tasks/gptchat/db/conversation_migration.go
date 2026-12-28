@@ -121,7 +121,7 @@ func scanMongo(ctx context.Context, col *mongo.Collection, consume func(bson.Raw
 
 func (s *PostgresConversationStore) Snapshot(ctx context.Context) (ConversationSnapshot, error) {
 	var zero ConversationSnapshot
-	rows, e := s.pool.Query(ctx, "SELECT object_id,objectid_timestamp,payload_bson FROM ramjet_gptchat.conversations ORDER BY object_id")
+	rows, e := s.pool.Query(ctx, "SELECT object_id,objectid_timestamp,payload_bson,storage_codec,raw_len FROM ramjet_gptchat.conversations ORDER BY object_id")
 	if e != nil {
 		return zero, errors.New("cannot scan PostgreSQL conversations")
 	}
@@ -129,10 +129,16 @@ func (s *PostgresConversationStore) Snapshot(ctx context.Context) (ConversationS
 	h := sha256.New()
 	var count int64
 	for rows.Next() {
-		var storedID, raw []byte
+		var storedID, payload []byte
 		var stamp time.Time
-		if e = rows.Scan(&storedID, &stamp, &raw); e != nil {
+		var codec int16
+		var rawLen *int32
+		if e = rows.Scan(&storedID, &stamp, &payload, &codec, &rawLen); e != nil {
 			return zero, errors.New("cannot decode PostgreSQL conversation")
+		}
+		raw, e := s.codec.decode(payload, codec, rawLen)
+		if e != nil {
+			return zero, e
 		}
 		id, e := rawID(raw)
 		if e != nil || !bytes.Equal(storedID, id[:]) || !stamp.Equal(id.Timestamp()) {

@@ -72,7 +72,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE {self.owner} REVOKE USAGE ON TYPES FROM PUBLIC
             records, seal = self.schema + ".conversations", self.schema + ".migration_seal"
             seal_insert = f"INSERT INTO {seal}(schema_version,source_db,source_count,source_sha256) VALUES(1,'fixture',0,decode(repeat('00',32),'hex'))"
             records_update = f"UPDATE {records} SET payload_bson=decode('0500000000','hex')"
-            runtime_grants = f"""GRANT INSERT(object_id,objectid_timestamp,payload_bson) ON {records} TO {servers};
+            runtime_grants = f"""GRANT INSERT(object_id,objectid_timestamp,payload_bson,storage_codec,raw_len) ON {records} TO {servers};
 GRANT SELECT(singleton,schema_version,source_db) ON {seal} TO {servers};"""
             forbidden = [f"SELECT payload_bson FROM {records}", f"SELECT source_sha256 FROM {seal}",
                          f"UPDATE {records} SET payload_bson=decode('0500000000','hex')"]

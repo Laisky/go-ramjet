@@ -19,6 +19,7 @@ import (
 
 // The audit has no server-side query consumers. Store the exact BSON
 // document, including unknown legacy fields, not an approximated JSON model.
+// Storage encoding is independently versioned; the decoded BSON remains authoritative.
 // objectid_timestamp is explicitly derived from the ObjectID, not a separately
 // claimed creation event. No implicit retention or cleanup is introduced.
 const conversationDDL = `CREATE SCHEMA IF NOT EXISTS ramjet_gptchat;
@@ -27,6 +28,10 @@ CREATE TABLE IF NOT EXISTS ramjet_gptchat.conversations (
  objectid_timestamp timestamptz NOT NULL,
  payload_bson bytea NOT NULL CHECK (octet_length(payload_bson)>=5)
 );
+ALTER TABLE ramjet_gptchat.conversations ADD COLUMN IF NOT EXISTS storage_codec smallint NOT NULL DEFAULT 0 CHECK (storage_codec IN (0,1));
+ALTER TABLE ramjet_gptchat.conversations ADD COLUMN IF NOT EXISTS raw_len integer CHECK ((raw_len IS NULL AND storage_codec=0) OR (raw_len IS NOT NULL AND raw_len BETWEEN 5 AND 16777216));
+ALTER TABLE ramjet_gptchat.conversations ALTER COLUMN payload_bson SET STORAGE EXTERNAL;
+ALTER TABLE ramjet_gptchat.conversations SET (toast_tuple_target=4096);
 CREATE TABLE IF NOT EXISTS ramjet_gptchat.migration_seal (
  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
  schema_version integer NOT NULL CHECK (schema_version=1),
@@ -35,7 +40,10 @@ CREATE TABLE IF NOT EXISTS ramjet_gptchat.migration_seal (
  source_sha256 bytea NOT NULL CHECK (octet_length(source_sha256)=32)
 );`
 
-type PostgresConversationStore struct{ pool *pgxpool.Pool }
+type PostgresConversationStore struct {
+	pool  *pgxpool.Pool
+	codec *conversationPayloadCodec
+}
 
 func OpenPostgresConversationStore(ctx context.Context, dsn string) (*PostgresConversationStore, error) {
 	if dsn == "" {
@@ -56,13 +64,24 @@ func OpenPostgresConversationStore(ctx context.Context, dsn string) (*PostgresCo
 		pool.Close()
 		return nil, errors.New("cannot connect conversation PostgreSQL")
 	}
-	return &PostgresConversationStore{pool: pool}, nil
+	codec, e := newConversationPayloadCodec()
+	if e != nil {
+		pool.Close()
+		return nil, e
+	}
+	return &PostgresConversationStore{pool: pool, codec: codec}, nil
 }
 
-func (s *PostgresConversationStore) Close() { s.pool.Close() }
+func (s *PostgresConversationStore) Close() { s.pool.Close(); s.codec.close() }
+
+// DecodePayload returns exact original BSON for authorized migration/recovery
+// readers. It does not query data or grant serving roles read access.
+func (s *PostgresConversationStore) DecodePayload(payload []byte, codec int16, rawLen *int32) (bson.Raw, error) {
+	return s.codec.decode(payload, codec, rawLen)
+}
 
 // PrepareSchema is only called by the explicit migration command, never the
-// serving process. Existing schema/data are not dropped or altered.
+// serving process. Additive codec columns and storage policy preserve all existing payload bytes.
 func (s *PostgresConversationStore) PrepareSchema(ctx context.Context) error {
 	tx, e := s.pool.Begin(ctx)
 	if e != nil {
@@ -83,11 +102,28 @@ func (s *PostgresConversationStore) CheckSeal(ctx context.Context, sourceDB stri
 	if e := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM ramjet_gptchat.migration_seal WHERE singleton AND schema_version=1 AND source_db=$1)", sourceDB).Scan(&sealed); e != nil || !sealed {
 		return errors.New("conversation PostgreSQL migration seal missing")
 	}
+	// Fail at selected-authority startup if an old prepared table or stale
+	// column grants cannot write the versioned payload. No serving DDL/read.
+	var columns int
+	if e := s.pool.QueryRow(ctx, `SELECT count(*) FROM pg_attribute
+ WHERE attrelid='ramjet_gptchat.conversations'::regclass AND NOT attisdropped AND
+ ((attname='storage_codec' AND atttypid='smallint'::regtype AND attnotnull) OR
+  (attname='raw_len' AND atttypid='integer'::regtype))`).Scan(&columns); e != nil || columns != 2 {
+		return errors.New("conversation PostgreSQL storage codec schema not prepared")
+	}
+	var writable bool
+	if e := s.pool.QueryRow(ctx, `SELECT has_column_privilege(current_user,'ramjet_gptchat.conversations','storage_codec','INSERT')
+ AND has_column_privilege(current_user,'ramjet_gptchat.conversations','raw_len','INSERT')
+ AND has_column_privilege(current_user,'ramjet_gptchat.conversations','object_id','INSERT')
+ AND has_column_privilege(current_user,'ramjet_gptchat.conversations','objectid_timestamp','INSERT')
+ AND has_column_privilege(current_user,'ramjet_gptchat.conversations','payload_bson','INSERT')`).Scan(&writable); e != nil || !writable {
+		return errors.New("conversation PostgreSQL storage codec grants missing")
+	}
 	return nil
 }
 
 func rawID(raw bson.Raw) (primitive.ObjectID, error) {
-	if e := raw.Validate(); e != nil {
+	if e := validateConversationRaw(raw); e != nil {
 		return primitive.NilObjectID, errors.New("invalid conversation BSON")
 	}
 	id, ok := raw.Lookup("_id").ObjectIDOK()
@@ -111,7 +147,11 @@ func (s *PostgresConversationStore) Insert(ctx context.Context, doc *OpenaiConse
 	if e != nil {
 		return primitive.NilObjectID, errors.New("cannot encode conversation")
 	}
-	if _, e = s.pool.Exec(ctx, "INSERT INTO ramjet_gptchat.conversations(object_id,objectid_timestamp,payload_bson) VALUES($1,$2,$3)", copyDoc.ID[:], copyDoc.ID.Timestamp(), raw); e != nil {
+	payload, codec, rawLen, e := s.codec.encode(raw)
+	if e != nil {
+		return primitive.NilObjectID, e
+	}
+	if _, e = s.pool.Exec(ctx, "INSERT INTO ramjet_gptchat.conversations(object_id,objectid_timestamp,payload_bson,storage_codec,raw_len) VALUES($1,$2,$3,$4,$5)", copyDoc.ID[:], copyDoc.ID.Timestamp(), payload, codec, rawLen); e != nil {
 		return primitive.NilObjectID, errors.New("cannot insert PostgreSQL conversation")
 	}
 	return copyDoc.ID, nil
@@ -124,7 +164,11 @@ func (s *PostgresConversationStore) ImportRaw(ctx context.Context, raw bson.Raw)
 	if e != nil {
 		return e
 	}
-	tag, e := s.pool.Exec(ctx, "INSERT INTO ramjet_gptchat.conversations(object_id,objectid_timestamp,payload_bson) VALUES($1,$2,$3) ON CONFLICT(object_id) DO NOTHING", id[:], id.Timestamp(), []byte(raw))
+	payload, codec, rawLen, e := s.codec.encode(raw)
+	if e != nil {
+		return e
+	}
+	tag, e := s.pool.Exec(ctx, "INSERT INTO ramjet_gptchat.conversations(object_id,objectid_timestamp,payload_bson,storage_codec,raw_len) VALUES($1,$2,$3,$4,$5) ON CONFLICT(object_id) DO NOTHING", id[:], id.Timestamp(), payload, codec, rawLen)
 	if e != nil {
 		return errors.New("cannot import conversation")
 	}
@@ -132,7 +176,14 @@ func (s *PostgresConversationStore) ImportRaw(ctx context.Context, raw bson.Raw)
 		return nil
 	}
 	var existing []byte
-	if e = s.pool.QueryRow(ctx, "SELECT payload_bson FROM ramjet_gptchat.conversations WHERE object_id=$1", id[:]).Scan(&existing); e != nil || !bytes.Equal(existing, raw) {
+	var existingCodec int16
+	var existingLen *int32
+	var existingTimestamp time.Time
+	if e = s.pool.QueryRow(ctx, "SELECT payload_bson,storage_codec,raw_len,objectid_timestamp FROM ramjet_gptchat.conversations WHERE object_id=$1", id[:]).Scan(&existing, &existingCodec, &existingLen, &existingTimestamp); e != nil || !existingTimestamp.Equal(id.Timestamp()) {
+		return errors.New("conversation import content conflict")
+	}
+	decoded, e := s.codec.decode(existing, existingCodec, existingLen)
+	if e != nil || !bytes.Equal(decoded, raw) {
 		return errors.New("conversation import content conflict")
 	}
 	return nil
