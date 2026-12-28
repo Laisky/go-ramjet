@@ -31,14 +31,12 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { installAblations, parseVariant } from './frame-cost-options.mjs'
 
 const env = process.env
 const number = (name, fallback) => Number(env[name] ?? fallback)
 const [out, ...args] = process.argv.slice(2)
-const variants = args.map((arg) => {
-  const split = arg.indexOf('=')
-  return { name: arg.slice(0, split), url: arg.slice(split + 1) }
-})
+const variants = args.map(parseVariant)
 if (!env.SHELL_BIN || !out || !variants.length) {
   console.error('Set SHELL_BIN and pass: result.json name=url [name=url ...]')
   process.exit(2)
@@ -55,29 +53,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const quantile = (values, p) => {
   const sorted = [...values].sort((a, b) => a - b)
   return Number(sorted[Math.floor((sorted.length - 1) * p)].toFixed(2))
-}
-
-const style = (css) =>
-  `addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.append(s)});`
-const wrapDraws = (body) =>
-  `{const P=WebGL2RenderingContext.prototype;for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){const f=P[k],indexed=k.includes('Elements');P[k]=function(...a){${body}}}};`
-/** Diagnostic ablations. They change the picture and are never shipped. */
-const ablations = {
-  nodraw: wrapDraws(''),
-  nomesh: wrapDraws('if(!(a[0]===4&&indexed))f.apply(this,a)'),
-  // The smoothing pass is the only draw that follows a copy of the canvas.
-  nosmooth: `{const P=WebGL2RenderingContext.prototype;let after=false;for(const k of ['copyTexSubImage2D','copyTexImage2D']){const f=P[k];P[k]=function(...a){after=true;f.apply(this,a)}}const d=P.drawElements;P.drawElements=function(...a){if(after)after=false;else d.apply(this,a)}};`,
-  nocopy: `for(const k of ['copyTexSubImage2D','copyTexImage2D'])WebGL2RenderingContext.prototype[k]=()=>{};`,
-  nopoints: wrapDraws('if(a[0]!==0)f.apply(this,a)'),
-  nolines: wrapDraws('if(a[0]<1||a[0]>3)f.apply(this,a)'),
-  // Two extra one-triangle draws per mesh isolate the fixed cost of a draw call.
-  extradraws: wrapDraws('f.apply(this,a);if(a[0]===4&&k==="drawElements"){f.call(this,4,3,a[2],a[3]);f.call(this,4,3,a[2],a[3])}'),
-  halftris: wrapDraws('if(a[0]===4&&k==="drawElements")a[1]=Math.floor(a[1]/6)*3;f.apply(this,a)'),
-  // Meshes keep their vertices and triangle setup but fill no pixels.
-  nofill: wrapDraws(
-    'if(a[0]===4&&k==="drawElements"){this.enable(3089);this.scissor(0,0,1,1);f.apply(this,a);this.disable(3089)}else f.apply(this,a)'
-  ),
-  nolabels: style('.planet-label-layer{display:none!important}'),
 }
 
 /** The page clock advances 33.34 ms per animation frame, so application frame
@@ -157,8 +132,7 @@ async function connect(child) {
 }
 
 /** open starts a browser for one variant and returns its measure and close functions. */
-async function open({ name, url: target }) {
-  const [url, ablation] = target.split('#')
+async function open({ name, url }) {
   const profile = mkdtempSync(path.join(tmpdir(), 'frame-cost-'))
   const flags = [
     '--no-sandbox',
@@ -239,14 +213,10 @@ async function open({ name, url: target }) {
         { name: 'prefers-reduced-motion', value: 'no-preference' },
       ],
     })
-    const extra = (ablation ? ablation.split('+') : []).map((key) => {
-      const [, indices] = /^skip(\d+)$/.exec(key) ?? []
-      if (indices) return wrapDraws(`if(a[1]!==${indices})f.apply(this,a)`)
-      if (!ablations[key]) throw new Error('unknown ablation ' + key)
-      return ablations[key]
-    })
     await page('Page.addScriptToEvaluateOnNewDocument', {
-      source: inject + extra.join(''),
+      // Both scripts are static, authored functions. Variant options remain URL
+      // fragment data consumed and validated by the browser-side diagnostic.
+      source: inject + '(' + installAblations.toString() + ')();',
     })
     page('Page.navigate', { url }).catch(() => {})
     await until(`!!document.querySelector('#infrastructure')`, 'page')

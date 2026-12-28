@@ -94,3 +94,11 @@ Check that the `renderer` field in the result names the GPU.
 - three.js: [CSS2DRenderer source](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/renderers/CSS2DRenderer.js), [WebGPURenderer manual](https://github.com/mrdoob/three.js/blob/dev/manual/pages/webgpurenderer.html), [WebGPURenderer CPU cost report](https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904)
 - Chromium: [SwiftShader fallback removal](https://chromestatus.com/feature/5166674414927872)
 - Apple: [frame pacing on variable refresh displays](https://developer.apple.com/videos/play/wwdc2021/10147/)
+
+### Benchmark input boundary
+
+The diagnostic harness accepts only named loopback HTTP(S) variants. Ablations are bounded, allowlisted URL fragment data interpreted by a fixed authored browser function, not dynamically constructed JavaScript. The fragment is removed before app initialization. The ordinary and diagnostic draw semantics remain unchanged. Run the standalone parser/draw regression with
+\`node --test docs/bench/landing/frame-cost-options.test.mjs\`
+and the actual local WebGL fixture with
+\`node docs/bench/landing/frame-cost-browser-check.mjs\`
+(setting PLAYWRIGHT_MODULE and CHROME_BIN if needed). The fixture verifies normal draws, a bounded index filter, suppressed draws, extra draws, and preservation of ordinary URL state. Neither test visits an external site. The previous paired measurements and source renderer are untouched.
