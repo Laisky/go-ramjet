@@ -153,6 +153,14 @@ tasks:
 web:
   # optional multi-site metadata used by the SPA index renderer
   sites:
+    - id: landing
+      hosts:
+        - 'laisky.com'
+      theme: landing
+      title: 'Laisky | Matrix Universe'
+      favicon: '/landing-icon.png'
+      description: 'Meet Laisky and explore my writing, projects, tools, and infrastructure.'
+      theme_color: '#111820'
     - id: chat
       hosts:
         - 'chat.laisky.com'

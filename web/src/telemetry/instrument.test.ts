@@ -29,3 +29,16 @@ it.each(['https://chat.laisky.com/', 'https://chat.laisky.com:443/'])(
     expect(telemetry.initialize.mock.calls[0][1]).toBe('chat.laisky.com')
   },
 )
+
+it('initializes exactly the landing apex using its own explicit deployment variables', async () => {
+  vi.stubGlobal('window', { location: new URL('https://laisky.com/') })
+  vi.stubEnv('VITE_LANDING_SENTRY_ENABLED', 'true')
+  vi.stubEnv('VITE_LANDING_SENTRY_DSN', 'fixture-landing')
+  await import('./instrument')
+  expect(telemetry.initialize).toHaveBeenCalledTimes(1)
+  expect(telemetry.initialize).toHaveBeenCalledWith(
+    expect.objectContaining({ enabled: 'true', dsn: 'fixture-landing' }),
+    'laisky.com',
+  )
+  vi.unstubAllEnvs()
+})

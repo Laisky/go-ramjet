@@ -1,0 +1,274 @@
+[
+  {
+    "aa": true,
+    "mode": "normal",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.931904916359883,
+    "gpuP50": 0.366,
+    "gpuP95": 0.39,
+    "cpuP50": 0.8,
+    "calls": 41,
+    "triangles": 6404,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "sun",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.88568724619424,
+    "gpuP50": 0.36,
+    "gpuP95": 0.387,
+    "cpuP50": 0.8,
+    "calls": 38,
+    "triangles": 5332,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "belts",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.964043148132944,
+    "gpuP50": 0.34,
+    "gpuP95": 0.358,
+    "cpuP50": 0.8,
+    "calls": 39,
+    "triangles": 6404,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "wind",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 121,
+    "fps": 30.152757357477203,
+    "gpuP50": 0.319,
+    "gpuP95": 0.333,
+    "cpuP50": 0.7,
+    "calls": 40,
+    "triangles": 6404,
+    "samples": 121
+  },
+  {
+    "aa": true,
+    "mode": "bodies",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.940119760479043,
+    "gpuP50": 0.299,
+    "gpuP95": 0.313,
+    "cpuP50": 0.5,
+    "calls": 14,
+    "triangles": 1576,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "routes",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.984258264232558,
+    "gpuP50": 0.358,
+    "gpuP95": 0.378,
+    "cpuP50": 0.7,
+    "calls": 33,
+    "triangles": 5900,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "all",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.990253167631142,
+    "gpuP50": 0,
+    "gpuP95": 0,
+    "cpuP50": 0.5,
+    "calls": 0,
+    "triangles": 0,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "normal",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.940866788048986,
+    "gpuP50": 0.362,
+    "gpuP95": 1.252,
+    "cpuP50": 1.1,
+    "calls": 41,
+    "triangles": 6404,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "routes",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.92593331500078,
+    "gpuP50": 0.357,
+    "gpuP95": 0.581,
+    "cpuP50": 1,
+    "calls": 33,
+    "triangles": 5900,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "bodies",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.991752268170945,
+    "gpuP50": 0.301,
+    "gpuP95": 1.176,
+    "cpuP50": 0.8,
+    "calls": 14,
+    "triangles": 1576,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "wind",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.943108094664755,
+    "gpuP50": 0.316,
+    "gpuP95": 1.723,
+    "cpuP50": 1.1,
+    "calls": 40,
+    "triangles": 6404,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "belts",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.947591714499627,
+    "gpuP50": 0.337,
+    "gpuP95": 0.443,
+    "cpuP50": 1,
+    "calls": 39,
+    "triangles": 6404,
+    "samples": 120
+  },
+  {
+    "aa": true,
+    "mode": "sun",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 121,
+    "fps": 30.150503338847024,
+    "gpuP50": 0.359,
+    "gpuP95": 1.409,
+    "cpuP50": 1.1,
+    "calls": 38,
+    "triangles": 5332,
+    "samples": 121
+  },
+  {
+    "aa": true,
+    "mode": "normal",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 121,
+    "fps": 30.152757357477203,
+    "gpuP50": 0.368,
+    "gpuP95": 1.85,
+    "cpuP50": 1.1,
+    "calls": 41,
+    "triangles": 6404,
+    "samples": 121
+  },
+  {
+    "aa": false,
+    "mode": "normal",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.927425992058446,
+    "gpuP50": 0.266,
+    "gpuP95": 2.225,
+    "cpuP50": 1.3,
+    "calls": 41,
+    "triangles": 6404,
+    "samples": 120
+  },
+  {
+    "aa": false,
+    "mode": "all",
+    "size": [
+      907,
+      480
+    ],
+    "context": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "frames": 120,
+    "fps": 29.976019184518382,
+    "gpuP50": 0.065,
+    "gpuP95": 0.07,
+    "cpuP50": 0.6,
+    "calls": 0,
+    "triangles": 0,
+    "samples": 120
+  }
+]

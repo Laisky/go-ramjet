@@ -1,0 +1,639 @@
+.landing-zone-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--l-line);
+  font-size: 12px;
+  color: var(--l-muted);
+  align-items: center;
+}
+.landing-zone-key {
+  border: 1px dashed currentColor;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-weight: 650;
+}
+.landing-zone-key.hosted {
+  color: var(--l-accent);
+}
+.landing-zone-key.homelab {
+  color: #8eb8ff;
+}
+.landing-link-key {
+  display: inline-block;
+  width: 19px;
+  vertical-align: middle;
+  margin-right: 5px;
+  border-top: 2px solid #eabf76;
+}
+.landing-link-key.private {
+  border-color: #b6c8ff;
+  border-top-style: dashed;
+}
+.landing-detail-zone {
+  color: var(--l-muted);
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0 0 9px;
+}
+.landing-flat {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.landing-flat-zone {
+  border: 1px dashed #677b89;
+  border-radius: 9px;
+  padding: 11px;
+  min-width: 0;
+}
+.landing-flat-zone.hosted {
+  border-color: #9cb6ca;
+  background: #27374b66;
+}
+.landing-flat-zone.homelab {
+  border-color: #8eb8ff;
+  background: #25385a55;
+}
+.landing-flat-zone.delivery {
+  border-color: #b7a995;
+}
+.landing-flat-zone-head {
+  color: #eff3f8;
+  display: grid;
+  gap: 2px;
+  margin-bottom: 9px;
+}
+.landing-flat-zone-head strong {
+  font-size: 14px;
+}
+.landing-flat-zone-head small {
+  color: #b7ccd1;
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.landing-flat-nodes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.landing-flat-boundary {
+  color: #afc4ca;
+  font-size: 11px;
+  line-height: 1.45;
+  border-top: 1px dashed #b6c8ff;
+  margin-top: 9px;
+  padding-top: 7px;
+}
+@media (max-width: 680px) {
+  .landing-zone-legend {
+    padding: 8px 12px;
+    font-size: 11px;
+    gap: 5px 10px;
+  }
+  .landing-flat {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding-bottom: 40px;
+  }
+}
+
+.landing-hero p.landing-vision {
+  margin-top: -14px;
+  margin-bottom: 24px;
+  color: var(--l-text);
+  font-size: 16px;
+}
+@media (max-width: 680px) {
+  .landing-hero p.landing-vision {
+    font-size: 15px;
+    margin-top: -11px;
+  }
+}
+
+/* Original, low-key futuristic ambient motion: decorative only. */
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.landing-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  background: transparent;
+}
+.landing-ambient-grid {
+  position: absolute;
+  right: -9%;
+  bottom: -50%;
+  width: 75%;
+  height: 100%;
+  background-image:
+    linear-gradient(#799cbc26 1px, transparent 1px),
+    linear-gradient(90deg, #799cbc26 1px, transparent 1px);
+  background-size: 52px 52px;
+  transform: perspective(340px) rotateX(57deg);
+  transform-origin: center top;
+  mask-image: radial-gradient(
+    ellipse at center top,
+    #0008 10%,
+    transparent 68%
+  );
+  animation: landing-grid-drift 24s ease-in-out infinite alternate;
+}
+.landing-data-pulse {
+  position: absolute;
+  width: 70px;
+  height: 1px;
+  right: 8%;
+  top: 24%;
+  background: linear-gradient(90deg, transparent, #99c3ed, transparent);
+  box-shadow: 0 0 12px #90bce844;
+  opacity: 0.34;
+  animation: landing-pulse-drift 16s ease-in-out infinite alternate;
+}
+.landing-data-pulse.pulse-two {
+  top: 68%;
+  right: 24%;
+  width: 105px;
+  background: linear-gradient(90deg, transparent, #a3b9d4, transparent);
+  animation-delay: -6s;
+  animation-duration: 20s;
+}
+.landing-data-pulse.pulse-three {
+  top: 82%;
+  right: 4%;
+  background: linear-gradient(90deg, transparent, #f3ba72, transparent);
+  animation-delay: -11s;
+  animation-duration: 23s;
+}
+.landing-light .landing-ambient {
+  background: transparent;
+}
+.landing-light .landing-ambient-grid {
+  background-image:
+    linear-gradient(#647f9c20 1px, transparent 1px),
+    linear-gradient(90deg, #647f9c20 1px, transparent 1px);
+}
+.landing-light .landing-data-pulse {
+  opacity: 0.22;
+  box-shadow: none;
+}
+@keyframes landing-grid-drift {
+  from {
+    transform: perspective(340px) rotateX(57deg) translateY(0);
+  }
+  to {
+    transform: perspective(340px) rotateX(57deg) translateY(20px);
+  }
+}
+@keyframes landing-pulse-drift {
+  from {
+    transform: translateX(-24px);
+    opacity: 0.12;
+  }
+  to {
+    transform: translateX(28px);
+    opacity: 0.42;
+  }
+}
+@media (max-width: 680px) {
+  .landing-ambient-grid {
+    right: -28%;
+    bottom: -29%;
+    width: 110%;
+    height: 70%;
+    animation: none;
+  }
+  .landing-data-pulse {
+    top: 73%;
+    opacity: 0.18;
+    animation-duration: 27s;
+  }
+  .landing-data-pulse.pulse-two,
+  .landing-data-pulse.pulse-three {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-ambient-grid,
+  .landing-data-pulse {
+    animation: none;
+  }
+}
+
+.landing-theme-menu {
+  z-index: 50;
+  min-width: 135px;
+  padding: 5px;
+  background: var(--l-card);
+  color: var(--l-text);
+  border: 1px solid var(--l-line);
+  border-radius: 9px;
+  box-shadow: var(--l-shadow);
+}
+.landing-theme-item {
+  display: grid;
+  grid-template-columns: 18px 1fr 15px;
+  gap: 9px;
+  align-items: center;
+  padding: 8px 9px;
+  font-size: 13px;
+  outline: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.landing-theme-item[data-highlighted] {
+  background: var(--l-surface);
+  color: var(--l-accent);
+}
+.landing-theme-item[data-state='checked'] {
+  color: var(--l-accent);
+}
+.landing-neural {
+  color: #709bc6;
+  aspect-ratio: auto;
+}
+.landing-light .landing-neural {
+  color: #416691;
+}
+.neural-orbit,
+.neural-orbit-inner {
+  transform-origin: 210px 194px;
+}
+.neural-orbit {
+  animation: neural-rotate 48s linear infinite;
+}
+.neural-orbit-inner {
+  animation: neural-rotate 31s linear infinite reverse;
+}
+.neural-signals {
+  stroke-dasharray: 13 120;
+  stroke-dashoffset: 0;
+  animation: neural-signal 17s linear infinite;
+  opacity: 0.75;
+}
+.neural-signals path:nth-child(2n) {
+  stroke-dasharray: 10 150;
+  opacity: 0.6;
+}
+.landing-neural:hover .neural-signals {
+  opacity: 1;
+}
+@keyframes neural-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes neural-signal {
+  to {
+    stroke-dashoffset: -266;
+  }
+}
+@media (max-width: 680px) {
+  .landing-neural {
+    max-width: 260px;
+  }
+  .neural-orbit-inner,
+  .neural-signals {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neural-orbit,
+  .neural-orbit-inner,
+  .neural-signals {
+    animation: none;
+  }
+}
+
+.landing-scanner {
+  transform-origin: 0 0;
+  transform-box: view-box;
+  animation: scanner-rotation 30s linear infinite;
+}
+@keyframes scanner-rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-scanner {
+    animation: none;
+  }
+}
+
+.neural-target {
+  cursor: pointer;
+}
+.neural-target-label {
+  pointer-events: none;
+}
+.neural-target-scan {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: neural-target-scan 12s linear infinite;
+}
+@keyframes neural-target-scan {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.neural-choices {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  margin: -7px 0 9px;
+}
+.laisky-landing .neural-choices button {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 5px 7px;
+  border-radius: 4px;
+  min-height: 29px;
+  color: var(--l-muted);
+  background: var(--l-card);
+}
+.laisky-landing .neural-choices button[aria-pressed='true'] {
+  color: var(--l-accent);
+  border-color: var(--l-accent);
+}
+.neural-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  align-items: center;
+  padding: 10px 12px;
+  min-height: 80px;
+  background: var(--l-card);
+  border: 1px solid var(--l-line);
+  border-left: 2px solid var(--l-accent);
+  border-radius: 5px;
+  color: var(--l-text);
+}
+.neural-readout-kicker {
+  display: block;
+  color: var(--l-accent);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.neural-readout strong {
+  font-size: 14px;
+}
+.landing-hero .neural-readout p {
+  font-size: 12px;
+  color: var(--l-muted);
+  margin: 1px 0 0;
+}
+.laisky-landing .neural-readout button {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--l-surface);
+  color: var(--l-accent);
+}
+.landing-neural {
+  max-width: 438px;
+}
+@media (max-width: 680px) {
+  .landing-neural {
+    max-width: 310px;
+    width: 100%;
+  }
+  .neural-choices {
+    gap: 3px;
+  }
+  .laisky-landing .neural-choices button {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .neural-target-scan {
+    animation: none;
+  }
+}
+
+.landing-planet-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #161d29;
+}
+.landing-planet-scene canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.planet-label-layer {
+  position: absolute;
+  inset: 0;
+  contain: strict;
+  pointer-events: none;
+  overflow: hidden;
+}
+.planet-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: #253144e8;
+  color: #e9eef5;
+  border: 1px solid #7d90a8;
+  padding: 3px 6px;
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1.15;
+  white-space: nowrap;
+  /* A moving caption must not repaint the page tiles above the canvas. */
+  will-change: transform;
+  /* The global reduced-motion rule gives every element a 0.01 ms transition, which
+     would hold each move back until the next painted frame. */
+  transition: none;
+}
+.planet-label.planet {
+  font-size: 12px;
+  font-weight: 650;
+}
+.planet-label.selected {
+  border-color: #e3bd75;
+  color: #f0d8a5;
+}
+.planet-label.moon {
+  font-size: 10px;
+}
+.landing-map-loading {
+  width: 100%;
+  padding: 30px;
+  color: #c0cbd9;
+  font-size: 14px;
+  text-align: center;
+}
+.landing-flat-planet {
+  display: grid;
+  gap: 6px;
+  margin-top: 9px;
+}
+.landing-flat-planet > button {
+  border-color: #8fa5bf;
+}
+.landing-flat-nodes {
+  border-left: 1px solid #7f94ad;
+  padding-left: 6px;
+  margin-left: 7px;
+}
+.landing-moon-buttons {
+  box-sizing: border-box;
+  height: 58px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  align-items: center;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  border-top: 0;
+}
+.landing-moon-buttons button {
+  flex: 0 0 auto;
+}
+.landing-moon-placeholder {
+  color: var(--l-muted);
+  font-size: 12px;
+}
+.landing-detail:focus-visible,
+.landing-flat:focus-visible {
+  outline: 2px solid var(--l-accent);
+  outline-offset: -2px;
+}
+.landing-link-heading {
+  margin-top: 17px;
+}
+@media (max-width: 680px) {
+  .planet-label {
+    font-size: 10px;
+  }
+}
+
+.neural-field {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.25;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.landing-neural {
+  aspect-ratio: auto;
+}
+@media (max-width: 680px) {
+  .neural-field {
+    aspect-ratio: 1.4;
+  }
+}
+
+.planet-label.zone-belt {
+  border-style: dashed;
+  color: #d7e1ee;
+  background: #2a374be8;
+}
+.landing-planet-scene canvas:focus-visible {
+  outline: 2px solid var(--l-accent);
+  outline-offset: -3px;
+}
+.laisky-landing .landing-zone-key {
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.laisky-landing .landing-zone-key[aria-pressed='true'] {
+  background: var(--l-surface);
+  border-color: var(--l-accent);
+}
+.landing-route-list {
+  border-top: 1px solid var(--l-line);
+  padding: 10px 15px;
+  font-size: 13px;
+  color: var(--l-muted);
+}
+.landing-route-list summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.landing-route-list > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
+.laisky-landing .landing-route-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 6px;
+  font-size: 12px;
+  padding: 7px 9px;
+}
+.landing-route-list small {
+  font-size: 11px;
+  color: var(--l-muted);
+}
+.laisky-landing .landing-route-list button[aria-pressed='true'] {
+  border-color: var(--l-accent);
+}
+@media (max-width: 680px) {
+  .landing-route-list > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+.planet-label.zone-belt {
+  opacity: 0.82;
+  font-size: 11px;
+  pointer-events: none;
+}
+.planet-label.zone-belt.highlighted {
+  opacity: 1;
+  border-color: #e5b879;
+  color: #fff;
+  background: #2a374b;
+}
+
+/* The solar-system visualization stays deep-space dark in every page theme. */
+.landing-visual {
+  background: #161d29;
+}
+
+/* The GPU filament field is an optional layer beneath the original pointer/label canvas. */
+.neural-gpu-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  aspect-ratio: 1.25;
+  pointer-events: none;
+}
+.neural-field {
+  position: relative;
+}
+@media (max-width: 680px) {
+  .neural-gpu-field {
+    aspect-ratio: 1.4;
+  }
+}
+
+.landing-map-loading-3d {
+  height: 100%;
+  display: grid;
+  place-content: center;
+}

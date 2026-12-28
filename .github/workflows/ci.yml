@@ -49,13 +49,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare public chat browser build arguments
+      - name: Prepare public browser build arguments
         id: chat_sentry
         env:
           CHAT_SENTRY_ENABLED: ${{ vars.CHAT_SENTRY_ENABLED }}
           CHAT_SENTRY_DSN: ${{ vars.CHAT_SENTRY_DSN }}
           CHAT_SENTRY_ENVIRONMENT: ${{ vars.CHAT_SENTRY_ENVIRONMENT }}
           CHAT_SENTRY_SOURCE_SHA: ${{ github.sha }}
+          LANDING_SENTRY_ENABLED: ${{ vars.LANDING_SENTRY_ENABLED }}
+          LANDING_SENTRY_DSN: ${{ vars.LANDING_SENTRY_DSN }}
+          LANDING_SENTRY_ENVIRONMENT: ${{ vars.LANDING_SENTRY_ENVIRONMENT }}
+          LANDING_SENTRY_SOURCE_SHA: ${{ github.sha }}
         run: python3 ci/browser_sentry_build_args.py
 
       - name: Set up QEMU
@@ -99,13 +103,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare public chat browser build arguments
+      - name: Prepare public browser build arguments
         id: chat_sentry
         env:
           CHAT_SENTRY_ENABLED: ${{ vars.CHAT_SENTRY_ENABLED }}
           CHAT_SENTRY_DSN: ${{ vars.CHAT_SENTRY_DSN }}
           CHAT_SENTRY_ENVIRONMENT: ${{ vars.CHAT_SENTRY_ENVIRONMENT }}
           CHAT_SENTRY_SOURCE_SHA: ${{ github.sha }}
+          LANDING_SENTRY_ENABLED: ${{ vars.LANDING_SENTRY_ENABLED }}
+          LANDING_SENTRY_DSN: ${{ vars.LANDING_SENTRY_DSN }}
+          LANDING_SENTRY_ENVIRONMENT: ${{ vars.LANDING_SENTRY_ENVIRONMENT }}
+          LANDING_SENTRY_SOURCE_SHA: ${{ github.sha }}
         run: python3 ci/browser_sentry_build_args.py
 
       - name: Set up QEMU

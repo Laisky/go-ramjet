@@ -1,0 +1,230 @@
+[
+  {
+    "mobile": false,
+    "uncapped": false,
+    "context": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 23,
+    "drawFPS": 5.1,
+    "rafFPS": 9.53,
+    "rafInterval": {
+      "p50": 133.3,
+      "p95": 216.7
+    },
+    "gpuMs": {
+      "samples": 22,
+      "p50": 184.944,
+      "p95": 225.322
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 6.2,
+        "p95": 7.9
+      },
+      "bodies": {
+        "p50": 1.4,
+        "p95": 2.1
+      },
+      "belts": {
+        "p50": 0.7,
+        "p95": 1
+      },
+      "links": {
+        "p50": 0.6,
+        "p95": 1
+      },
+      "submit": {
+        "p50": 2.5,
+        "p95": 3.4
+      },
+      "labels": {
+        "p50": 0.5,
+        "p95": 0.8
+      },
+      "calls": {
+        "p50": 89,
+        "p95": 89
+      },
+      "triangles": {
+        "p50": 40132,
+        "p95": 40132
+      }
+    }
+  },
+  {
+    "mobile": false,
+    "uncapped": true,
+    "context": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "gpuSupported": true,
+    "canvas": [
+      907,
+      480
+    ],
+    "dpr": 1,
+    "frames": 23,
+    "drawFPS": 5.1,
+    "rafFPS": 5.1,
+    "rafInterval": {
+      "p50": 183.4,
+      "p95": 233.3
+    },
+    "gpuMs": {
+      "samples": 23,
+      "p50": 179.513,
+      "p95": 208.999
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 6.5,
+        "p95": 8.4
+      },
+      "bodies": {
+        "p50": 1.4,
+        "p95": 2
+      },
+      "belts": {
+        "p50": 0.6,
+        "p95": 1.2
+      },
+      "links": {
+        "p50": 0.5,
+        "p95": 0.7
+      },
+      "submit": {
+        "p50": 3,
+        "p95": 4.3
+      },
+      "labels": {
+        "p50": 0.6,
+        "p95": 1.1
+      },
+      "calls": {
+        "p50": 89,
+        "p95": 89
+      },
+      "triangles": {
+        "p50": 40132,
+        "p95": 40132
+      }
+    }
+  },
+  {
+    "mobile": true,
+    "uncapped": false,
+    "context": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "gpuSupported": true,
+    "canvas": [
+      528,
+      525
+    ],
+    "dpr": 2,
+    "frames": 24,
+    "drawFPS": 5.32,
+    "rafFPS": 5.32,
+    "rafInterval": {
+      "p50": 183.3,
+      "p95": 216.7
+    },
+    "gpuMs": {
+      "samples": 24,
+      "p50": 180.677,
+      "p95": 207.187
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 6,
+        "p95": 7.8
+      },
+      "bodies": {
+        "p50": 1.5,
+        "p95": 2.1
+      },
+      "belts": {
+        "p50": 0.6,
+        "p95": 0.9
+      },
+      "links": {
+        "p50": 0.6,
+        "p95": 1.2
+      },
+      "submit": {
+        "p50": 2.2,
+        "p95": 3.6
+      },
+      "labels": {
+        "p50": 0.6,
+        "p95": 0.9
+      },
+      "calls": {
+        "p50": 87,
+        "p95": 89
+      },
+      "triangles": {
+        "p50": 40102,
+        "p95": 40132
+      }
+    }
+  },
+  {
+    "mobile": true,
+    "uncapped": true,
+    "context": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "gpuSupported": true,
+    "canvas": [
+      528,
+      525
+    ],
+    "dpr": 2,
+    "frames": 23,
+    "drawFPS": 5.1,
+    "rafFPS": 5.1,
+    "rafInterval": {
+      "p50": 183.4,
+      "p95": 200.1
+    },
+    "gpuMs": {
+      "samples": 23,
+      "p50": 181.175,
+      "p95": 199.272
+    },
+    "metrics": {
+      "cpu": {
+        "p50": 6.3,
+        "p95": 16.1
+      },
+      "bodies": {
+        "p50": 1.7,
+        "p95": 2.2
+      },
+      "belts": {
+        "p50": 0.9,
+        "p95": 1.6
+      },
+      "links": {
+        "p50": 0.7,
+        "p95": 1.7
+      },
+      "submit": {
+        "p50": 2.4,
+        "p95": 3.9
+      },
+      "labels": {
+        "p50": 0.5,
+        "p95": 1.1
+      },
+      "calls": {
+        "p50": 89,
+        "p95": 89
+      },
+      "triangles": {
+        "p50": 40132,
+        "p95": 40132
+      }
+    }
+  }
+]

@@ -419,3 +419,34 @@ func TestRegisterSPAPrefixFallback(t *testing.T) {
 		require.Contains(t, w.Body.String(), "<html>index</html>")
 	})
 }
+
+// TestLandingFaviconIsolation exercises the actual host-resolved HTML and local
+// public asset route without changing the Chat or operator-specified icon.
+func TestLandingFaviconIsolation(t *testing.T) {
+	dist := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dist, "index.html"), []byte(`<html><head><title>Shared</title><link rel="icon" type="image/svg+xml" href="/shared.ico"></head><body><div id="root"></div></body></html>`), 0600))
+	icon := []byte{137, 80, 78, 71, 13, 10, 26, 10}
+	require.NoError(t, os.WriteFile(filepath.Join(dist, "landing-icon.png"), icon, 0600))
+	router := gin.New()
+	require.NoError(t, RegisterSPA(router, dist))
+	RegisterSiteMetadata([]string{"landing-icon-test.example.com"}, SiteMetadata{ID: "landing"})
+	RegisterSiteMetadata([]string{"landing-custom-icon-test.example.com"}, SiteMetadata{ID: "landing", Favicon: "/operator.ico"})
+	RegisterSiteMetadata([]string{"chat-icon-test.example.com"}, SiteMetadata{ID: "chat", Favicon: "/gptchat/favicon.ico"})
+	for _, tt := range []struct{ host, want, absent string }{
+		{"landing-icon-test.example.com", `type="image/png" href="/landing-icon.png"`, "/gptchat/favicon.ico"},
+		{"landing-custom-icon-test.example.com", `href="/operator.ico"`, "/landing-icon.png"},
+		{"chat-icon-test.example.com", `href="/gptchat/favicon.ico"`, "/landing-icon.png"},
+	} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "https://"+tt.host+"/", nil)
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Contains(t, w.Body.String(), tt.want)
+		require.NotContains(t, w.Body.String(), tt.absent)
+	}
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://landing-icon-test.example.com/landing-icon.png", nil))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, icon, w.Body.Bytes())
+	require.Contains(t, w.Header().Get("Content-Type"), "image/png")
+}

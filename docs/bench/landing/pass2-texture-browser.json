@@ -1,0 +1,37 @@
+[
+  {
+    "scenario": "normal",
+    "requests": 1,
+    "source": "atlas",
+    "pixels": 16,
+    "errors": []
+  },
+  {
+    "scenario": "slow",
+    "requests": 1,
+    "source": "fallback",
+    "pixels": 16,
+    "errors": []
+  },
+  {
+    "scenario": "failed",
+    "requests": 1,
+    "source": "fallback",
+    "pixels": 16,
+    "errors": []
+  },
+  {
+    "scenario": "normal-mobile",
+    "requests": 1,
+    "source": "atlas",
+    "pixels": 16,
+    "errors": []
+  },
+  {
+    "scenario": "saved-data",
+    "requests": 0,
+    "source": "fallback",
+    "pixels": 16,
+    "errors": []
+  }
+]

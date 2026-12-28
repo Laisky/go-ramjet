@@ -1,4 +1,5 @@
 import type { Breadcrumb, EventHint, ErrorEvent } from '@sentry/react'
+import { landingRenderDiagnostic } from './landing-diagnostics'
 
 const privateErrors = new WeakMap<
   object,
@@ -245,4 +246,89 @@ export function sanitizeBrowserBreadcrumb(
       .replace(/#(?:chat-message|search-result)-[A-Za-z0-9_-]+/g, '')
   }
   return result
+}
+
+/** landingServerTrace returns only valid W3C IDs emitted from the native Go page span. */
+export function landingServerTrace() {
+  const content =
+    typeof document === 'undefined'
+      ? ''
+      : (document
+          .querySelector('meta[name="ramjet-request-trace"]')
+          ?.getAttribute('content') ?? '')
+  const match = /^00-([a-f0-9]{32})-([a-f0-9]{16})-01$/.exec(content)
+  if (!match || /^0+$/.test(match[1]) || /^0+$/.test(match[2])) return undefined
+  return { trace_id: match[1], span_id: match[2], op: 'http.server' }
+}
+
+function landingAsset(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  try {
+    const url = new URL(value, 'https://laisky.com/')
+    return url.origin === 'https://laisky.com' &&
+      /^\/assets\/[A-Za-z0-9_.-]+\.js$/.test(url.pathname)
+      ? url.pathname
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Landing errors retain bounded technical stack locations and native request correlation,
+ * not search text, UI/scene state, raw URLs, error payloads, breadcrumbs, or identity. */
+export function sanitizeLandingBrowserEvent(event: ErrorEvent): ErrorEvent {
+  const trace = landingServerTrace()
+  const exceptions = event.exception?.values?.map((item) => ({
+    type: /^(Error|TypeError|RangeError|ReferenceError|SyntaxError|URIError|EvalError|AggregateError)$/.test(
+      item.type ?? '',
+    )
+      ? item.type
+      : 'Error',
+    value: 'Landing runtime error',
+    stacktrace: {
+      frames:
+        item.stacktrace?.frames
+          ?.map((frame) => ({
+            filename: landingAsset(frame.filename),
+            lineno: frame.lineno,
+            colno: frame.colno,
+            in_app: frame.in_app,
+          }))
+          .filter((frame) => frame.filename) ?? [],
+    },
+  }))
+  return {
+    type: event.type,
+    event_id: event.event_id,
+    timestamp: event.timestamp,
+    platform: event.platform,
+    release: event.release,
+    environment: event.environment,
+    sdk: event.sdk,
+    level: 'error',
+    tags: { site: 'landing' },
+    exception: exceptions ? { values: exceptions } : undefined,
+    contexts: {
+      ...(trace ? { trace } : {}),
+      landing_render: landingRenderDiagnostic(),
+    },
+    debug_meta: event.debug_meta?.images
+      ? {
+          images: event.debug_meta.images.flatMap((image) => {
+            const codeFile = landingAsset(image.code_file)
+            return image.type === 'sourcemap' &&
+              codeFile &&
+              /^[a-f0-9-]{16,64}$/i.test(image.debug_id)
+              ? [
+                  {
+                    type: 'sourcemap' as const,
+                    debug_id: image.debug_id,
+                    code_file: codeFile,
+                  },
+                ]
+              : []
+          }),
+        }
+      : undefined,
+  }
 }

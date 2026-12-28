@@ -1,0 +1,106 @@
+[
+  {
+    "variant": "baseline",
+    "mobile": false,
+    "size": [
+      438,
+      350
+    ],
+    "gpu": false,
+    "frames": 32,
+    "p50": 1.700000286102295,
+    "p95": 2.6000003814697266,
+    "errors": []
+  },
+  {
+    "variant": "baseline",
+    "mobile": true,
+    "size": [
+      465,
+      332
+    ],
+    "gpu": false,
+    "frames": 42,
+    "p50": 1.299999713897705,
+    "p95": 1.6999998092651367,
+    "errors": []
+  },
+  {
+    "variant": "gpu",
+    "mobile": false,
+    "size": [
+      438,
+      350
+    ],
+    "gpu": true,
+    "frames": 34,
+    "p50": 0.5999999046325684,
+    "p95": 1.1000003814697266,
+    "errors": []
+  },
+  {
+    "variant": "gpu",
+    "mobile": true,
+    "size": [
+      465,
+      332
+    ],
+    "gpu": true,
+    "frames": 36,
+    "p50": 0.19999980926513672,
+    "p95": 0.40000009536743164,
+    "errors": []
+  },
+  {
+    "variant": "gpu",
+    "mobile": false,
+    "size": [
+      438,
+      350
+    ],
+    "gpu": true,
+    "frames": 28,
+    "p50": 0.6999998092651367,
+    "p95": 1.1999998092651367,
+    "errors": []
+  },
+  {
+    "variant": "gpu",
+    "mobile": true,
+    "size": [
+      465,
+      332
+    ],
+    "gpu": true,
+    "frames": 23,
+    "p50": 0.20000028610229492,
+    "p95": 0.5,
+    "errors": []
+  },
+  {
+    "variant": "baseline",
+    "mobile": false,
+    "size": [
+      438,
+      350
+    ],
+    "gpu": false,
+    "frames": 15,
+    "p50": 2.8000001907348633,
+    "p95": 7.099999904632568,
+    "errors": []
+  },
+  {
+    "variant": "baseline",
+    "mobile": true,
+    "size": [
+      465,
+      332
+    ],
+    "gpu": false,
+    "frames": 28,
+    "p50": 1.4000000953674316,
+    "p95": 3.9000000953674316,
+    "errors": []
+  }
+]

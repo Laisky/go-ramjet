@@ -1,0 +1,11 @@
+# Public network neutron-star visual
+
+The public internet node's existing ID, role, orbit, position, physical radius, selection/hit geometry, network routes and public/hosted trust boundary remain unchanged. Only the visual surface and two tilted magnetic polar beams change. The original blue-white emissive procedural surface is computed in the existing body shader. Opposite tapered fading cones share a single transparent draw, use the established body rotation (not telemetry), pause with the scene, and are disposed by the existing traversal. No image asset, dependency, per-frame buffer upload, additional light, flash, or production setting. The accessible node description explains the analogy.
+
+## Qualification
+
+Baseline exact draft head 24e6b8c8088d605f0342af7d1c73bb0342e24fcc vs this candidate: two interleaved native RTX 3060 desktop/mobile capped and uncapped pairs (16 cases); two interleaved SwiftShader pairs, same canvas physical pixels: 907×480 desktop and 528×525 mobile. The effect adds one draw (41→42) and 40 triangles (6404→6444). Desktop native uncapped GPU p50 median .3285→.3275ms, ~60 FPS unchanged; mobile capped p50 .2775→.2775ms, mobile uncapped p50 .303→.3605ms (variable sub-ms measurement), p95 median 2.196→1.7105ms, actual 60 FPS unchanged. SwiftShader desktop uncapped median 9.735→9.17 FPS, mobile 9.75→10.505 FPS; software values noisy. No reduction of resolution or other art; no broad performance regression established.
+
+Actual private HMR browser screenshots and tests in dark/light at overview and focused public node. Mobile default accessible 2D description, forced reduced-motion 3D shows the same star and frozen time. Existing orbit/hover/route/zone/zoom/keyboard/mobile behavior passed. Unit regression checks the public node identity, 44 immutable beam vertices, symmetric beam extent and transparent depth-write properties. The 16 existing atlas textures remain unchanged and all exact hashes passed.
+
+Reproduce the static benchmark with the existing isolated worktree instrumentation and `render-benchmark.cjs` / `render-benchmark-cdp.cjs`; raw data `neutron-native.json` and `neutron-sw-*.json`. Reproduce actual browser acceptance with `neutron-star-check.cjs` pointed at the private local HMR endpoint. No production changes.

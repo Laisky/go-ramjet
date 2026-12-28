@@ -186,3 +186,116 @@ it('drops only malformed breadcrumbs without interrupting logging or ordinary br
     ),
   ).toMatchObject({ message: 'Ordinary safe diagnostic' })
 })
+
+describe('landing error-only observability', () => {
+  it.each([
+    'https://laisky.com:8443/',
+    'http://laisky.com/',
+    'http://127.0.0.1:18727/',
+    'https://www.laisky.com/',
+  ])('leaves %s disabled', (url) => {
+    vi.stubGlobal('window', { location: new URL(url) })
+    const { telemetry, sdk } = fixture()
+    expect(telemetry.initialize(config, new URL(url).hostname)).toBe(false)
+    expect(sdk.init).not.toHaveBeenCalled()
+  })
+  it('captures error-only, with native request IDs and no ordinary-use telemetry or private payload', () => {
+    vi.stubGlobal('window', { location: new URL('https://laisky.com/') })
+    const meta = document.createElement('meta')
+    meta.name = 'ramjet-request-trace'
+    meta.content = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
+    document.head.append(meta)
+    try {
+      const { telemetry, sdk, options } = fixture()
+      expect(telemetry.initialize(config, 'laisky.com')).toBe(true)
+      const opts = options()
+      expect(opts).toMatchObject({
+        sampleRate: 1,
+        tracesSampleRate: 0,
+        replaysSessionSampleRate: 0,
+        replaysOnErrorSampleRate: 0,
+        tracePropagationTargets: [],
+        initialScope: { tags: { site: 'landing' } },
+      })
+      expect(
+        opts.beforeBreadcrumb?.(
+          { category: 'ui.click', message: 'private search value' },
+          {},
+        ),
+      ).toBeNull()
+      const defs = [
+        { name: 'BrowserSession' },
+        { name: 'BrowserTracing' },
+        { name: 'Replay' },
+        { name: 'GlobalHandlers' },
+      ]
+      expect(
+        (opts.integrations as (input: typeof defs) => typeof defs)(defs).map(
+          (i) => i.name,
+        ),
+      ).toEqual(['GlobalHandlers'])
+      telemetry.capture(new Error('private search value'))
+      expect(sdk.captureException).toHaveBeenCalledTimes(1)
+      const event = {
+        type: undefined,
+        user: { email: 'secret@example.org' },
+        request: { url: 'https://laisky.com/?q=private' },
+        breadcrumbs: [{ message: 'secret scene' }],
+        extra: { scene: 'secret data' },
+        transaction: 'private transaction',
+        exception: {
+          values: [
+            {
+              type: 'TypeError',
+              value: 'raw user input',
+              stacktrace: {
+                frames: [
+                  {
+                    filename:
+                      'https://laisky.com/assets/index-AB12.js?private=1',
+                    lineno: 5,
+                    colno: 6,
+                  },
+                  { filename: 'https://evil.example/secret.js' },
+                ],
+              },
+            },
+          ],
+        },
+      } as Sentry.ErrorEvent
+      const safe = opts.beforeSend?.(event, {
+        originalException: new Error('raw user input'),
+      })
+      expect(safe).toMatchObject({
+        tags: { site: 'landing' },
+        contexts: {
+          trace: {
+            trace_id: '4bf92f3577b34da6a3ce929d0e0e4736',
+            span_id: '00f067aa0ba902b7',
+            op: 'http.server',
+          },
+        },
+        exception: {
+          values: [
+            {
+              type: 'TypeError',
+              value: 'Landing runtime error',
+              stacktrace: {
+                frames: [
+                  { filename: '/assets/index-AB12.js', lineno: 5, colno: 6 },
+                ],
+              },
+            },
+          ],
+        },
+      })
+      expect(JSON.stringify(safe)).not.toMatch(
+        /secret|private|raw user|https:\/\//,
+      )
+      meta.content = '00-00000000000000000000000000000000-00f067aa0ba902b7-01'
+      expect(opts.beforeSend?.(event, {})?.contexts?.trace).toBeUndefined()
+    } finally {
+      meta.remove()
+    }
+  })
+})

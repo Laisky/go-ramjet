@@ -584,7 +584,7 @@ class BrowserSentryBuildArgsContract(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             self.assertEqual(result.stdout, "")
             self.assertEqual(result.stderr, "")
-            self.assertEqual("\n".join(output_path.read_text().splitlines()[1:-1]), self.disabled_arguments())
+            self.assertEqual("\n".join(output_path.read_text().splitlines()[1:-1]), self.disabled_arguments() + "\n" + self.disabled_arguments().replace("CHAT", "LANDING"))
             self.assertNotIn("synthetic-private-value", output_path.read_text())
 
     def test_explicit_opt_in_rejects_missing_or_unsafe_public_values(self):
@@ -639,8 +639,8 @@ class BrowserSentryBuildArgsContract(unittest.TestCase):
             lines = output_path.read_text().splitlines()
             self.assertEqual(lines[0], "build_args<<" + OUTPUT_DELIMITER)
             self.assertEqual(lines[-1], OUTPUT_DELIMITER)
-            self.assertEqual(len(lines), 6)
-            self.assertEqual("\n".join(lines[1:-1]), prepare_browser_build_args(self.enabled_environment()))
+            self.assertEqual(len(lines), 10)
+            self.assertEqual("\n".join(lines[1:-1]), prepare_browser_build_args(self.enabled_environment()) + "\n" + self.disabled_arguments().replace("CHAT", "LANDING"))
 
     def test_real_helper_invalid_opt_in_does_not_write_or_echo_submitted_data(self):
         """test_real_helper_invalid_opt_in_does_not_write_or_echo_submitted_data proves a publishing job cannot consume invalid outputs."""
@@ -653,6 +653,21 @@ class BrowserSentryBuildArgsContract(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertEqual(result.stderr, INVALID_MESSAGE + "\n")
             self.assertFalse(output_path.exists())
+
+    def test_landing_public_config_independent_of_chat(self):
+        """Landing uses the same validation and cannot accidentally enable chat."""
+        landing = {key.replace("CHAT", "LANDING"): value for key, value in self.enabled_environment().items()}
+        self.assertEqual(prepare_browser_build_args(landing), self.disabled_arguments())
+        self.assertIn("VITE_LANDING_SENTRY_ENABLED=true", prepare_browser_build_args(landing, "LANDING"))
+        self.assertIn("VITE_LANDING_SENTRY_RELEASE=go-ramjet@" + self.FIXTURE_SHA, prepare_browser_build_args(landing, "LANDING"))
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_preparation(landing, Path(directory) / "output")
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("VITE_CHAT_SENTRY_ENABLED=false", (Path(directory) / "output").read_text())
+            self.assertIn("VITE_LANDING_SENTRY_ENABLED=true", (Path(directory) / "output").read_text())
+        landing["LANDING_SENTRY_DSN"] = "synthetic-private-value"
+        with self.assertRaises(PublicConfigurationError):
+            prepare_browser_build_args(landing, "LANDING")
 
     def test_real_helper_output_failure_is_static(self):
         """test_real_helper_output_failure_is_static contains runner file errors without exposing paths or configuration."""
@@ -692,6 +707,10 @@ class ReleaseWorkflowWiringContract(unittest.TestCase):
                 "CHAT_SENTRY_DSN": "${{ vars.CHAT_SENTRY_DSN }}",
                 "CHAT_SENTRY_ENVIRONMENT": "${{ vars.CHAT_SENTRY_ENVIRONMENT }}",
                 "CHAT_SENTRY_SOURCE_SHA": "${{ github.sha }}",
+                "LANDING_SENTRY_ENABLED": "${{ vars.LANDING_SENTRY_ENABLED }}",
+                "LANDING_SENTRY_DSN": "${{ vars.LANDING_SENTRY_DSN }}",
+                "LANDING_SENTRY_ENVIRONMENT": "${{ vars.LANDING_SENTRY_ENVIRONMENT }}",
+                "LANDING_SENTRY_SOURCE_SHA": "${{ github.sha }}",
             })
             self.assertTrue(runs_python_script(helper["run"], "ci/browser_sentry_build_args.py"))
             inputs = build["with"]

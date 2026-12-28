@@ -1,0 +1,17 @@
+const { chromium }=require(process.env.PLAYWRIGHT_MODULE||'playwright')
+const assert=require('node:assert/strict')
+const {createHash}=require('node:crypto')
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']})
+ const p=await b.newPage()
+ const url=process.argv[2]||'http://127.0.0.1:18727/'
+ await p.goto(url)
+ const info=await p.locator('link[rel="icon"]').evaluate(e=>({href:e.href,type:e.type}))
+ assert.equal(info.href,new URL('/landing-icon.png',url).href)
+ assert.equal(info.type,'image/png')
+ const res=await p.request.get(info.href)
+ assert.equal(res.status(),200)
+ assert.match(res.headers()['content-type'],/^image\/png/)
+ assert.equal(createHash('sha256').update(await res.body()).digest('hex'),'60d3fba59f1856fd65524e4c318e4ef0dc4d79604c7a5d4f833cc21be5c90d98')
+ await b.close();console.log('PASS landing-only local PNG, exact public SSO icon')
+})().catch(e=>{console.error(e);process.exit(1)})

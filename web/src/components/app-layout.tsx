@@ -13,6 +13,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const isChatPage =
     location.pathname.startsWith('/gptchat') || siteId === 'chat'
   const isCvPage = location.pathname.startsWith('/cv') || siteId === 'cv'
+  const isLandingPage = siteId === 'landing' && location.pathname === '/'
+  if (isLandingPage) {
+    return <>{children}</>
+  }
   const isSpecialPage = isChatPage || isCvPage
   const containerClass = isSpecialPage
     ? 'w-full px-0'
