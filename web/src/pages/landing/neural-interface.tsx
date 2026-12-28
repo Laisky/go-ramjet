@@ -75,6 +75,28 @@ function signalPoint(
   return { x: width * 0.5 + a * scale, y: height * 0.51 + c * scale, depth }
 }
 
+/** Follow the exact piecewise-linear curve drawn by the GPU/Canvas2D. Screen
+ * Y increases downwards, so decreasing phase travels counterclockwise. */
+function markerPoint(
+  angle: number,
+  strand: number,
+  time: number,
+  width: number,
+  height: number,
+): Point {
+  const segment = (Math.PI * 2) / 78
+  const phase = angle - time * 0.36
+  const lower = Math.floor(phase / segment) * segment
+  const t = (phase - lower) / segment
+  const a = signalPoint(lower, strand, time, width, height)
+  const b = signalPoint(lower + segment, strand, time, width, height)
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    depth: a.depth + (b.depth - a.depth) * t,
+  }
+}
+
 /** NeuralInterface draws an original living projected signal field linked to real directory categories. */
 export function NeuralInterface({
   onExplore,
@@ -105,6 +127,9 @@ export function NeuralInterface({
     }
     if (!ctx) return
     const context = ctx
+    const diagnostics =
+      import.meta.env.DEV &&
+      new URLSearchParams(location.search).has('landingDiagnostics')
     const gpuCanvas = document.createElement('canvas')
     gpuCanvas.className = 'neural-gpu-field'
     gpuCanvas.setAttribute('aria-hidden', 'true')
@@ -238,8 +263,19 @@ export function NeuralInterface({
       }
       // Real category anchors are attached to different points in the same living field.
       anchors.current = branches.map((branch, index) =>
-        signalPoint(branch.angle, index * 3, time, width, height),
+        index === selectedIndex
+          ? markerPoint(branch.angle, index * 3, time, width, height)
+          : signalPoint(branch.angle, index * 3, time, width, height),
       )
+      if (diagnostics) {
+        const chosen = anchors.current[selectedIndex]
+        element.dataset.selectedMarker = [
+          selectedIndex,
+          time,
+          chosen.x,
+          chosen.y,
+        ].join(',')
+      }
       for (const [index, point] of anchors.current.entries()) {
         const chosen = index === selectedIndex
         context.globalAlpha = chosen ? 1 : 0.56

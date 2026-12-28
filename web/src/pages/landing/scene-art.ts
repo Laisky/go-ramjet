@@ -211,8 +211,8 @@ export function curvedRoute(
   )
 }
 
-/** spacecraft creates an original silver spacecraft silhouette with tapered nose, fins and a subtle engine trail. */
-export function spacecraft(color: number): THREE.Group {
+/** spacecraft creates an original silver spacecraft with a bright axial blue exhaust. */
+export function spacecraft(): THREE.Group {
   const group = new THREE.Group()
   const hull = new THREE.MeshStandardMaterial({
     color: 0xd7ded8,
@@ -235,17 +235,36 @@ export function spacecraft(color: number): THREE.Group {
   const merged = mergeGeometries(hullShapes)
   group.add(new THREE.Mesh(merged, hull))
   hullShapes.forEach((shape) => shape.dispose())
-  const trailMaterial = new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.35,
-    depthWrite: false,
-  })
+  // One tapered exhaust draw, independent of route semantics. The local
+  // +Y nose follows the path tangent; the flame extends along -Y.
+  const length = 0.21
   const trail = new THREE.Mesh(
-    new THREE.ConeGeometry(0.036, 0.16, 9),
-    trailMaterial,
+    new THREE.ConeGeometry(0.043, length, 9),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { flameLength: { value: length } },
+      vertexShader: `
+        uniform float flameLength;
+        varying float axial;
+        void main(){
+          axial=clamp(position.y/flameLength+.5,0.0,1.0);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+        }`,
+      fragmentShader: `
+        varying float axial;
+        void main(){
+          // Linear-space white-blue nozzle, saturated cyan plume and blue tip.
+          vec3 core=vec3(.72,.96,1.0);
+          vec3 blue=mix(vec3(.015,.62,1.0),vec3(.008,.14,.92),axial);
+          vec3 color=mix(core,blue,smoothstep(.0,.36,axial));
+          float alpha=(1.0-smoothstep(.24,1.0,axial))*.98;
+          gl_FragColor=vec4(color,alpha);
+          #include <colorspace_fragment>
+        }`,
+    }),
   )
-  trail.position.y = -0.2
+  trail.position.y = -0.115 - length / 2
   trail.rotation.x = Math.PI
   group.add(trail)
   group.scale.setScalar(1.15)
@@ -582,6 +601,69 @@ export function solarCorona(radius: number) {
       blending: THREE.AdditiveBlending,
     }),
   )
+}
+
+/** An original ISS-inspired station: silver pressurized modules, a truss and
+ * four paired blue solar wings. Vertex colors batch the complete station into
+ * one draw. The supplied natural-body radius bounds all details and picking. */
+export function spaceStation(radius: number) {
+  const parts: THREE.BufferGeometry[] = []
+  function part(geometry: THREE.BufferGeometry, color: number) {
+    const rgb = new THREE.Color(color)
+    const colors = new Float32Array(geometry.getAttribute('position').count * 3)
+    for (let i = 0; i < colors.length; i += 3)
+      colors.set([rgb.r, rgb.g, rgb.b], i)
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    parts.push(geometry)
+  }
+  const silver = 0xd9e3eb,
+    truss = 0x81939d,
+    blue = 0x3976b8
+  part(new THREE.BoxGeometry(1.75, 0.065, 0.075), truss)
+  // Cylinder axes run along the modules' docking direction.
+  for (const z of [-0.26, 0, 0.26]) {
+    part(
+      new THREE.CylinderGeometry(0.11, 0.11, 0.25, 10)
+        .rotateX(Math.PI / 2)
+        .translate(0, 0, z),
+      silver,
+    )
+  }
+  for (const x of [-0.2, 0.2]) {
+    part(
+      new THREE.CylinderGeometry(0.075, 0.075, 0.23, 8)
+        .rotateZ(Math.PI / 2)
+        .translate(x, 0, 0),
+      silver,
+    )
+  }
+  for (const x of [-0.73, -0.44, 0.44, 0.73]) {
+    part(new THREE.BoxGeometry(0.045, 0.035, 1.02).translate(x, 0, 0), truss)
+    for (const z of [-0.28, 0.28]) {
+      part(new THREE.BoxGeometry(0.215, 0.025, 0.48).translate(x, 0, z), blue)
+      // Deliberate low-cost, contrasting module borders and cell divisions.
+      part(new THREE.BoxGeometry(0.012, 0.035, 0.48).translate(x, 0, z), silver)
+      for (const dz of [-0.12, 0, 0.12]) {
+        part(
+          new THREE.BoxGeometry(0.215, 0.035, 0.009).translate(x, 0, z + dz),
+          truss,
+        )
+      }
+    }
+  }
+  const geometry = mergeGeometries(parts)
+  parts.forEach((p) => p.dispose())
+  geometry.scale(radius, radius, radius)
+  const station = new THREE.Mesh(
+    geometry,
+    new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      emissive: 0x44566e,
+      emissiveIntensity: 0.35,
+    }),
+  )
+  station.rotation.set(0.48, 0.2, -0.24)
+  return station
 }
 
 /** voyagerProbe creates a tiny original dish-and-boom silhouette for the NASA homage. */

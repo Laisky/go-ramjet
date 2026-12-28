@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Info, Maximize2, Minimize2 } from 'lucide-react'
 import {
   zones,
   nodes,
@@ -30,6 +31,57 @@ export function Topology() {
   useEffect(() => {
     setLandingRenderMode(mode === '3D' ? 'webgl2' : '2d')
   }, [mode])
+  const map = useRef<HTMLDivElement>(null)
+  const expandButton = useRef<HTMLButtonElement>(null)
+  const [nativeExpanded, setNativeExpanded] = useState(false)
+  const [overlayExpanded, setOverlayExpanded] = useState(false)
+  const expanded = nativeExpanded || overlayExpanded
+  const [fullscreenDetails, setFullscreenDetails] = useState(false)
+  const detailsButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    let wasExpanded = false
+    const synchronize = () => {
+      const isExpanded = document.fullscreenElement === map.current
+      setNativeExpanded(isExpanded)
+      if (wasExpanded && !isExpanded) {
+        setFullscreenDetails(false)
+        expandButton.current?.focus({ preventScroll: true })
+      }
+      wasExpanded = isExpanded
+    }
+    document.addEventListener('fullscreenchange', synchronize)
+    return () => document.removeEventListener('fullscreenchange', synchronize)
+  }, [])
+  useEffect(() => {
+    if (!overlayExpanded) return
+    const saved = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = saved
+    }
+  }, [overlayExpanded])
+  async function toggleFullscreen() {
+    if (document.fullscreenElement === map.current) {
+      await document.exitFullscreen()
+      return
+    }
+    if (overlayExpanded) {
+      setOverlayExpanded(false)
+      setFullscreenDetails(false)
+      expandButton.current?.focus({ preventScroll: true })
+      return
+    }
+    setFullscreenDetails(false)
+    if (map.current?.requestFullscreen) {
+      try {
+        await map.current.requestFullscreen()
+        return
+      } catch {
+        // Unsupported/denied native fullscreen falls back to an in-page overlay.
+      }
+    }
+    setOverlayExpanded(true)
+  }
   const visual = useRef<HTMLDivElement>(null)
   const [sceneRequested, requestScene] = useState(
     () => typeof IntersectionObserver === 'undefined',
@@ -57,6 +109,10 @@ export function Topology() {
   const [zoneFocused, setZoneFocused] = useState<ZoneId | null>(null)
   const chosenRoute = edges.find(([a, b]) => a + ':' + b === route)
   const [focused, setFocused] = useState<string | null>(null)
+  const detail = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (detail.current) detail.current.scrollTop = 0
+  }, [active, route, zoneSelected])
   const select = (id: string) => {
     setRoute(null)
     setZoneSelected(null)
@@ -120,10 +176,46 @@ export function Topology() {
   )
   return (
     <div
-      className="landing-map"
+      ref={map}
+      role={overlayExpanded ? 'dialog' : undefined}
+      aria-modal={overlayExpanded || undefined}
+      aria-label={overlayExpanded ? 'Infrastructure explorer' : undefined}
+      className={
+        'landing-map' +
+        (overlayExpanded ? ' landing-map-expanded' : '') +
+        (expanded && fullscreenDetails ? ' landing-map-details-open' : '')
+      }
       onKeyDown={(event) => {
+        // Overlay fallback must keep keyboard focus inside the expanded explorer.
+        if (overlayExpanded && event.key === 'Tab') {
+          const items = Array.from(
+            map.current?.querySelectorAll<HTMLElement>(
+              'button:not(:disabled), a[href], summary, [tabindex="0"]',
+            ) ?? [],
+          ).filter((item) => item.getClientRects().length > 0)
+          const first = items[0],
+            last = items[items.length - 1]
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last?.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first?.focus()
+          }
+        }
         if (event.key === 'Escape' && !event.defaultPrevented) {
+          if (document.fullscreenElement === map.current) return
           event.preventDefault()
+          if (overlayExpanded) {
+            if (fullscreenDetails) {
+              setFullscreenDetails(false)
+              detailsButton.current?.focus({ preventScroll: true })
+            } else {
+              setOverlayExpanded(false)
+              expandButton.current?.focus({ preventScroll: true })
+            }
+            return
+          }
           clearSelection()
         }
       }}
@@ -189,6 +281,36 @@ export function Topology() {
               <button onClick={() => scene.current?.reset()}>Reset</button>
             </>
           )}
+          {expanded && (
+            <button
+              ref={detailsButton}
+              aria-label={
+                fullscreenDetails
+                  ? 'Hide infrastructure details'
+                  : 'Show infrastructure details'
+              }
+              title={fullscreenDetails ? 'Hide details' : 'Show details'}
+              aria-pressed={fullscreenDetails}
+              className="landing-fullscreen-button"
+              onClick={() => setFullscreenDetails(!fullscreenDetails)}
+            >
+              <Info size={16} aria-hidden="true" />
+            </button>
+          )}
+          <button
+            ref={expandButton}
+            aria-label={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
+            aria-pressed={expanded}
+            className="landing-fullscreen-button"
+            onClick={() => void toggleFullscreen()}
+          >
+            {expanded ? (
+              <Minimize2 size={16} aria-hidden="true" />
+            ) : (
+              <Maximize2 size={16} aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
       <div
@@ -257,7 +379,11 @@ export function Topology() {
               />
             </Suspense>
           ) : (
-            <div className="landing-flat">
+            <div
+              className="landing-flat"
+              tabIndex={0}
+              aria-label="Scrollable infrastructure map"
+            >
               {unavailable && (
                 <p className="landing-map-loading">
                   Interactive 3D is unavailable; all host and service details
@@ -305,7 +431,13 @@ export function Topology() {
               : 'Select a host or service · relationships appear in the detail panel'}
           </div>
         </div>
-        <aside className="landing-detail" aria-live="polite">
+        <aside
+          ref={detail}
+          className="landing-detail"
+          tabIndex={0}
+          aria-label="Infrastructure details"
+          aria-live="polite"
+        >
           {zoneSelected ? (
             <>
               <div className="landing-kicker">Selected trust zone</div>
@@ -442,6 +574,39 @@ export function Topology() {
               )}
             </>
           )}
+          {expanded && fullscreenDetails && (
+            <>
+              <div className="landing-kicker landing-link-heading">
+                Explore another body
+              </div>
+              <div
+                className="landing-connections"
+                role="group"
+                aria-label="Select infrastructure node"
+              >
+                {roots.map((n) => (
+                  <button
+                    key={n.id}
+                    aria-pressed={
+                      !!active && !zoneSelected && !route && host.id === n.id
+                    }
+                    onClick={() => select(n.id)}
+                  >
+                    {n.label}
+                  </button>
+                ))}
+                {satellites.map((n) => (
+                  <button
+                    key={n.id}
+                    aria-pressed={active === n.id}
+                    onClick={() => select(n.id)}
+                  >
+                    {n.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </aside>
       </div>
       <div
@@ -463,7 +628,7 @@ export function Topology() {
           </button>
         ))}
       </div>
-      {!zoneSelected && !route && !!active && satellites.length > 0 && (
+      {!zoneSelected && !route && !!active && satellites.length > 0 ? (
         <div
           className="landing-node-buttons landing-moon-buttons"
           role="group"
@@ -482,6 +647,12 @@ export function Topology() {
               {n.label}
             </button>
           ))}
+        </div>
+      ) : (
+        <div className="landing-node-buttons landing-moon-buttons">
+          <span className="landing-moon-placeholder">
+            Select a host to explore its service moons.
+          </span>
         </div>
       )}
       <details className="landing-route-list">

@@ -26,6 +26,7 @@ import {
   neutronFragments,
   neutronSpin,
   voyagerProbe,
+  spaceStation,
 } from './scene-art'
 import { worldTexture, worldStyle } from './world-texture'
 
@@ -183,6 +184,7 @@ export function PlanetScene({
         fullGeometry: THREE.SphereGeometry
         lowGeometry: THREE.SphereGeometry
         lowSegments: number
+        station?: ReturnType<typeof spaceStation>
       }
     >()
     const orbits = new Map<string, THREE.LineLoop>()
@@ -249,6 +251,11 @@ export function PlanetScene({
         ejecta = neutronFragments(n.size, sunTime)
         group.add(ejecta.points)
       }
+      const station = n.id === 'secrets' ? spaceStation(n.size) : undefined
+      if (station) {
+        mesh.visible = false
+        group.add(station)
+      }
       if (n.id.startsWith('voyager-')) {
         mesh.visible = false
         group.add(voyagerProbe())
@@ -301,7 +308,9 @@ export function PlanetScene({
       caption.dataset.node = n.id
       caption.dataset.kind = n.kind
       caption.dataset.zone = n.zone
-      caption.dataset.worldStyle = style
+      caption.dataset.worldStyle = station
+        ? 'International Space Station'
+        : style
       const label = new CSS2DObject(caption)
       label.position.set(
         0,
@@ -333,6 +342,7 @@ export function PlanetScene({
         fullGeometry,
         lowGeometry,
         lowSegments,
+        station,
       })
       if (n.orbit.speed !== 0) {
         const line = new THREE.LineLoop(
@@ -398,7 +408,7 @@ export function PlanetScene({
       curveLine.visible = false
       curveLine.frustumCulled = false
       scene.add(curveLine)
-      const craft = interPlanet ? spacecraft(color) : null
+      const craft = interPlanet ? spacecraft() : null
       let hit: THREE.Mesh | null = null,
         label: CSS2DObject | null = null
       if (craft) {
@@ -767,6 +777,7 @@ export function PlanetScene({
           id === 'web'
             ? neutronSpin(time)
             : time * (body.node.kind === 'planet' ? 0.22 : 0.45)
+        if (body.station) body.station.rotation.y = 0.2 + time * 0.22
         body.ring.visible = isSelected && !orbits.has(id)
         body.ring.rotation.y = time * 0.25
         const showLabel =

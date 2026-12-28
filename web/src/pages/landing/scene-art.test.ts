@@ -8,6 +8,7 @@ import {
   solarCorona,
   solarWind,
   spacecraft,
+  spaceStation,
 } from './scene-art'
 import { orbitPoint } from './projection'
 
@@ -139,8 +140,49 @@ describe('GPU-accelerated scene art', () => {
     g.dispose()
     effect.points.material.dispose()
   })
+  it('batches the ISS model into one color-vertex mesh within the node hit radius', () => {
+    const radius = 0.27
+    const station = spaceStation(radius)
+    const positions = station.geometry.getAttribute('position')
+    const colors = station.geometry.getAttribute('color')
+    expect(station.material.vertexColors).toBe(true)
+    expect(colors.count).toBe(positions.count)
+    let blue = 0,
+      metal = 0
+    for (let i = 0; i < positions.count; i++) {
+      expect(
+        new THREE.Vector3().fromBufferAttribute(positions, i).length(),
+      ).toBeLessThan(radius)
+      if (colors.getZ(i) > colors.getX(i) * 2) blue++
+      else metal++
+    }
+    expect(blue).toBeGreaterThan(0)
+    expect(metal).toBeGreaterThan(0)
+  })
+  it('places the single cyan exhaust draw behind the nose in both route directions', () => {
+    const craft = spacecraft()
+    const flame = craft.children[1] as THREE.Mesh<
+      THREE.ConeGeometry,
+      THREE.ShaderMaterial
+    >
+    expect(flame.material).toBeInstanceOf(THREE.ShaderMaterial)
+    expect(flame.material.depthWrite).toBe(false)
+    expect(flame.material.transparent).toBe(true)
+    const half = flame.geometry.parameters.height / 2
+    for (const direction of [
+      new THREE.Vector3(1, 2, 3).normalize(),
+      new THREE.Vector3(-1, -2, -3).normalize(),
+    ]) {
+      craft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction)
+      craft.updateMatrixWorld(true)
+      const tip = flame.localToWorld(new THREE.Vector3(0, half, 0))
+      const base = flame.localToWorld(new THREE.Vector3(0, -half, 0))
+      expect(base.dot(direction)).toBeCloseTo(-0.115 * craft.scale.y)
+      expect(tip.dot(direction)).toBeLessThan(base.dot(direction))
+    }
+  })
   it('batches identical hull and corona geometry without omitting segments', () => {
-    const craft = spacecraft(0x123456)
+    const craft = spacecraft()
     expect(craft.children).toHaveLength(2)
     const corona = solarCorona(0.4)
     expect(corona.geometry.getAttribute('position').count).toBe(9 * 23 * 2)

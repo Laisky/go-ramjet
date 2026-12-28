@@ -20,7 +20,18 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 // Deliberately separate from the full application's development proxy. The landing
 // profile is local-only and does not need access to application APIs or credentials.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'landing-favicon',
+      transformIndexHtml(html) {
+        return html.replace(
+          /<link[^>]*rel="icon"[^>]*>/i,
+          '<link rel="icon" type="image/png" href="/landing-icon.png" />',
+        )
+      },
+    },
+  ],
   envDir: false,
   resolve: {
     alias: {

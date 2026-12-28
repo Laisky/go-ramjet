@@ -158,6 +158,7 @@ web:
         - 'laisky.com'
       theme: landing
       title: 'Laisky | Matrix Universe'
+      favicon: '/landing-icon.png'
       description: 'Meet Laisky and explore my writing, projects, tools, and infrastructure.'
       theme_color: '#111820'
     - id: chat

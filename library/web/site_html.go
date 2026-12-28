@@ -83,6 +83,15 @@ func replaceOrInsertFavicon(htmlDoc string, favicon string) string {
 		return htmlDoc
 	}
 	escaped := html.EscapeString(favicon)
+	if favicon == landingFavicon {
+		// The shared index has a legacy icon MIME type. Only the local landing
+		// PNG gets this canonical metadata; other sites remain byte-compatible.
+		snippet := `<link rel="icon" type="image/png" href="/landing-icon.png">`
+		if reFavicon.MatchString(htmlDoc) {
+			return reFavicon.ReplaceAllString(htmlDoc, snippet)
+		}
+		return insertIntoHead(htmlDoc, snippet)
+	}
 
 	if reFavicon.MatchString(htmlDoc) {
 		return reFavicon.ReplaceAllStringFunc(htmlDoc, func(s string) string {

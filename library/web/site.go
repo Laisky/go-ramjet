@@ -11,6 +11,7 @@ import (
 const (
 	defaultSiteID    = "default"
 	defaultSiteTheme = "default"
+	landingFavicon   = "/landing-icon.png"
 )
 
 // SiteMetadata represents metadata for a specific site, including identity and SEO fields.
@@ -138,6 +139,8 @@ func mergeSiteMetadata(base, override SiteMetadata) SiteMetadata {
 	}
 	if override.Favicon != "" {
 		base.Favicon = override.Favicon
+	} else if overrideID == "landing" && (base.Favicon == "" || base.Favicon == defaultSiteMetadata().Favicon) {
+		base.Favicon = landingFavicon
 	}
 	if override.Description != "" {
 		base.Description = override.Description
