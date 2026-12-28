@@ -267,6 +267,9 @@ jobs:
           corepack enable
           pnpm -C web install --frozen-lockfile
 
+      - name: Audit locked frontend dependencies
+        run: pnpm -C web audit --json
+
       - name: Check changed frontend formatting
         shell: bash
         env:
