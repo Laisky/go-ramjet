@@ -181,6 +181,19 @@ func TestConversationNativeAuthority(t *testing.T) {
 	}
 	router := gin.New()
 	router.POST("/report", SaveLlmConservationHandler)
+	frozen, e := conservationDrain.Pause(time.Now().Add(time.Minute))
+	require.NoError(t, e)
+	t.Cleanup(func() { _, _ = conservationDrain.Resume(frozen.Lease) })
+	pausedRequest := httptest.NewRequest("POST", "/report", strings.NewReader("{}"))
+	pausedRecord := httptest.NewRecorder()
+	router.ServeHTTP(pausedRecord, pausedRequest)
+	require.Equal(t, 503, pausedRecord.Code)
+	require.Equal(t, 0, conservationDrain.Status().ActiveWrites)
+	beforeResume, e := store.Snapshot(ctx)
+	require.NoError(t, e)
+	require.Equal(t, snap, beforeResume)
+	_, e = conservationDrain.Resume(frozen.Lease)
+	require.NoError(t, e)
 	reqHTTP := httptest.NewRequest("POST", "/report", strings.NewReader(`{"model":"synthetic","max_tokens":1,"messages":[{"role":"user","content":"synthetic prompt"}],"response":"synthetic report","reasoning":""}`))
 	reqHTTP.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -215,7 +228,9 @@ func TestConversationNativeAuthority(t *testing.T) {
 		return e
 	}())
 	logger, entries := embeddingTestLogger(t)
+	failedBefore := conservationDrain.Status().FailedWrites
 	saveLLMConservation(logger, req, "synthetic fail", "")
+	require.Equal(t, failedBefore+1, conservationDrain.Status().FailedWrites)
 	require.Equal(t, 1, entries.FilterMessage("insert conservation").Len())
 	// Caller-reported endpoint retains historical fail-open HTTP behavior
 	// while its detached failure is still visible in the audit logger.
