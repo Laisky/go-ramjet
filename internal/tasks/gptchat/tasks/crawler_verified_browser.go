@@ -209,7 +209,11 @@ func renderVerifiedHTMLWithDependencies(ctx context.Context, task *rlibs.HTMLCra
 					responseHeaders = append(responseHeaders, &fetch.HeaderEntry{Name: name, Value: value})
 				}
 			}
-			if _, err := chromedp.Call(browserCtx, fetch.FulfillRequest, fetch.FulfillRequestParams{RequestID: event.RequestID, ResponseCode: int64(response.StatusCode), ResponseHeaders: responseHeaders, Body: body}); err != nil {
+			if _, err := chromedp.Call(browserCtx, fetch.FulfillRequest, fetch.FulfillRequestParams{
+				RequestID: event.RequestID, ResponseCode: int64(response.StatusCode),
+				ResponseHeaders: responseHeaders, Body: body,
+				ResponsePhrase: rendererResponsePhrase(response.StatusCode),
+			}); err != nil {
 				fail(errors.Wrap(err, "fulfill renderer request"))
 				return
 			}
@@ -297,6 +301,17 @@ func renderVerifiedHTMLWithDependencies(ctx context.Context, task *rlibs.HTMLCra
 	observedFailure := failure
 	failureMu.Unlock()
 	return finishRendererSnapshot(ctx, html, observedFailure, captureErr, f, blockedRequests.Load())
+}
+
+// rendererResponsePhrase returns a safe reason phrase for valid HTTP status
+// codes. CDP rejects a valid unregistered code when it has no default phrase.
+// Keep registered-code behavior unchanged, never forward an untrusted upstream
+// reason phrase, and do not manufacture phrases for invalid status codes.
+func rendererResponsePhrase(status int) string {
+	if status >= 100 && status <= 599 && http.StatusText(status) == "" {
+		return "Unknown Status"
+	}
+	return ""
 }
 
 // finishRendererSnapshot applies the existing terminal checks after snapshot observation.
