@@ -11,7 +11,6 @@ import (
 	gset "github.com/deckarep/golang-set/v3"
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo/options"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/Laisky/go-ramjet/internal/tasks/jav/dto"
@@ -52,7 +51,7 @@ func cloneMovieResults(movies []*dto.MovieResponse) []*dto.MovieResponse {
 // so a query longer than every stored word can never match anything; the bound
 // sits far above any plausible word yet far below MongoDB's ~32 KiB regex
 // limit, and it also caps the size of each searchCache key.
-const maxSearchQueryBytes = 512
+const maxSearchQueryBytes = model.MaxSearchQueryBytes
 
 // wordFilter builds the fulltext filter for the user-supplied search query.
 //
@@ -68,7 +67,7 @@ const maxSearchQueryBytes = 512
 // Returns:
 //   - bson.D: filter matching fulltext documents whose word contains query.
 func wordFilter(query string) bson.D {
-	return bson.D{{Key: "word", Value: mongosearch.LiteralSubstring(query)}}
+	return model.FulltextFilter(query)
 }
 
 // Search is a http handler to search movies
@@ -98,16 +97,7 @@ func Search(ctx *gin.Context) {
 		return
 	}
 
-	var docus []model.Fulltext
-	cur, err := model.GetColFulltext().
-		Find(gmw.Ctx(ctx),
-			wordFilter(query),
-			options.Find().SetLimit(30),
-		)
-	if web.AbortErr(ctx, errors.Wrap(err, "search fulltext")) {
-		return
-	}
-	err = cur.All(gmw.Ctx(ctx), &docus)
+	docus, err := model.SearchFulltext(gmw.Ctx(ctx), query)
 	if web.AbortErr(ctx, errors.Wrap(err, "search fulltext")) {
 		return
 	}
