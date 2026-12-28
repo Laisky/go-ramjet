@@ -78,6 +78,12 @@ func ChatHandler(ctx *gin.Context) {
 }
 
 func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
+	lease, ok := conservationDrain.Admit()
+	if !ok {
+		rejectConservationDrain(ctx)
+		return errConservationDrainPaused
+	}
+	defer lease.Done()
 	logger := ramjetlog.GetLogger(ctx)
 	frontendReq, user, responsesReq, err := convert2UpstreamResponsesRequest(ctx)
 	if errors.Is(err, errFreeTextOnly) {
@@ -262,7 +268,9 @@ func sendChatWithResponsesToolLoop(ctx *gin.Context) error {
 	}
 	if strings.ToLower(os.Getenv("DISABLE_LLM_CONSERVATION_AUDIT")) != "true" {
 		if frontendReq != nil && len(frontendReq.Messages) > 0 && finalText != "" {
-			go saveLLMConservation(conservationLogger(), frontendReq, finalText, fullReasoning)
+			auditLogger, persist := conservationLogger(), persistConservation
+			response, reasoning := finalText, fullReasoning
+			lease.Go(func() { persist(auditLogger, frontendReq, response, reasoning) })
 		}
 	}
 

@@ -2,6 +2,9 @@ package http
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"os"
 	"time"
 
 	glog "github.com/Laisky/go-utils/v7/log"
@@ -12,7 +15,48 @@ import (
 	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/db"
 	"github.com/Laisky/go-ramjet/library/log"
 	"github.com/Laisky/go-ramjet/library/web"
+	"github.com/Laisky/go-ramjet/library/writerdrain"
 )
+
+var (
+	conservationDrain          = writerdrain.New()
+	errConservationDrainPaused = errors.New("audit writer paused")
+)
+
+// StartConservationDrainControl opens an explicitly configured private Unix
+// socket. Unconfigured deployments do not expose a new control endpoint.
+func StartConservationDrainControl() error {
+	_, err := startConservationDrainControl(conservationDrain, os.Getenv("RAMJET_AUDIT_DRAIN_SOCKET"), os.Getenv("RAMJET_AUDIT_DRAIN_START_UNTIL"))
+	return err
+}
+
+func startConservationDrainControl(gate *writerdrain.Gate, path, startUntil string) (*writerdrain.Control, error) {
+	if path == "" {
+		if startUntil != "" {
+			return nil, errors.New("startup drain requires private control socket")
+		}
+		return nil, nil
+	}
+	if startUntil != "" {
+		until, err := time.Parse(time.RFC3339, startUntil)
+		if err != nil {
+			return nil, errors.New("invalid startup drain deadline")
+		}
+		// Expired operational settings must not strand a later restart. The
+		// operator observes the new process/lease and aborts stale migration.
+		if until.After(time.Now()) {
+			if _, err = gate.Pause(until); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return gate.ListenUnix(path)
+}
+
+func rejectConservationDrain(ctx *gin.Context) {
+	ctx.Header("Retry-After", "5")
+	ctx.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "audit_writer_paused"})
+}
 
 // SaveLlmConservationHandler records a caller-reported conversation in the audit
 // collection.
@@ -22,6 +66,12 @@ import (
 // which produced its answer itself, caches answers. The audit write runs in the
 // background; ctx is the gin context of the request.
 func SaveLlmConservationHandler(ctx *gin.Context) {
+	lease, ok := conservationDrain.Admit()
+	if !ok {
+		rejectConservationDrain(ctx)
+		return
+	}
+	defer lease.Done()
 	req := new(LLMConservationReq)
 	if err := ctx.BindJSON(req); web.AbortErr(ctx, err) {
 		return
@@ -32,11 +82,12 @@ func SaveLlmConservationHandler(ctx *gin.Context) {
 		return
 	}
 
-	go persistConservation(conservationLogger(), freq, req.Response, req.Reasoning)
+	logger, persist := conservationLogger(), persistConservation
+	lease.Go(func() { persist(logger, freq, req.Response, req.Reasoning) })
 }
 
-// persistConservation stores one conversation in the audit collection for
-// SaveLlmConservationHandler; it is a package variable so tests can observe the
+// persistConservation stores one conversation for both audit-producing paths.
+// It is a package variable so tests can observe the
 // write without a database or a goroutine that outlives them.
 var persistConservation = saveLLMConservation
 
@@ -69,6 +120,7 @@ func saveLLMConservation(logger glog.Logger, req *FrontendReq, respContent strin
 	// save to db
 	openaidb, err := db.GetOpenaiDB()
 	if err != nil {
+		conservationDrain.RecordFailure()
 		logger.Error("get openai db", zap.Error(err))
 		return
 	}
@@ -91,6 +143,7 @@ func saveLLMConservation(logger glog.Logger, req *FrontendReq, respContent strin
 
 	ret, err := openaidb.GetCol("conservations").InsertOne(ctx, docu)
 	if err != nil {
+		conservationDrain.RecordFailure()
 		logger.Error("insert conservation", zap.Error(err))
 		return
 	}

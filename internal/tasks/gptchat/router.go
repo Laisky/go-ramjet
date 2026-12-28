@@ -52,6 +52,9 @@ func globalRatelimitMw(ctx *gin.Context) {
 }
 
 func bindHTTP() {
+	if err := ihttp.StartConservationDrainControl(); err != nil {
+		log.Logger.Panic("setup audit drain control", zap.Error(err))
+	}
 	if err := ihttp.SetupHTTPCli(); err != nil {
 		log.Logger.Panic("setup http client", zap.Error(err))
 	}
