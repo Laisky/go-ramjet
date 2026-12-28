@@ -7,12 +7,10 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/Laisky/errors/v2"
 	glog "github.com/Laisky/go-utils/v7/log"
 	"github.com/Laisky/laisky-blog-graphql/library/db/mongo"
-	model "github.com/Laisky/laisky-blog-graphql/library/models/telegram"
 	"github.com/Laisky/zap"
 	"github.com/PuerkitoBio/goquery"
 	"go.mongodb.org/mongo-driver/bson"
@@ -47,14 +45,16 @@ func NewService(ctx context.Context, logger glog.Logger,
 
 // GetLatestPostID retrieves the latest post ID from the database.
 func (s *Service) GetLatestPostID(ctx context.Context) (int, error) {
-	var note model.TelegramNote
-	err := s.col.FindOne(ctx, bson.M{}, options.FindOne().SetSort(bson.M{"post_id": -1})).
+	var note struct {
+		PostID int `bson:"post_id"`
+	}
+	err := s.col.FindOne(ctx, bson.M{}, options.FindOne().SetSort(bson.M{"post_id": -1}).SetProjection(bson.M{"post_id": 1, "_id": 0})).
 		Decode(&note)
 	if err != nil {
 		if errors.Is(err, mongolib.ErrNoDocuments) {
 			return 0, nil
 		}
-		return 0, errors.Wrap(err, "get latest post id")
+		return 0, errors.New("get latest post id failed")
 	}
 
 	return note.PostID, nil
@@ -76,6 +76,15 @@ func (s *Service) FetchContent(ctx context.Context, postID int) error {
 		return errors.Wrap(err, "fetch content")
 	}
 	defer resp.Body.Close()
+	// The crawler probes past the newest post; absence is expected. Never
+	// persist metadata from an unsuccessful HTTP response.
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		s.logger.Info("skip unavailable note", zap.Int("post_id", postID))
+		return nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return errors.New("fetch note returned unsuccessful HTTP status")
+	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -93,30 +102,13 @@ func (s *Service) FetchContent(ctx context.Context, postID int) error {
 		return nil
 	}
 
-	note := model.TelegramNote{
-		Content:   content,
-		PostID:    postID,
-		UpdatedAt: time.Now(),
-	}
-	changed := note.UpdateNote(content)
-	if !changed {
-		return nil
-	}
-
-	_, err = s.col.UpdateOne(ctx,
-		bson.M{"post_id": postID},
-		bson.M{
-			"$set": note,
-			"$setOnInsert": bson.M{
-				"created_at": time.Now(),
-			},
-		},
-		options.Update().SetUpsert(true),
-	)
+	changed, err := s.persistNote(ctx, postID, content)
 	if err != nil {
-		return errors.Wrap(err, "update note")
+		return err
+	}
+	if changed {
+		s.logger.Info("updated content", zap.Int("post_id", postID))
 	}
 
-	s.logger.Info("updated content", zap.Int("post_id", postID))
 	return nil
 }
