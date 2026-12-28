@@ -1,5 +1,7 @@
 # Landing rendering and observability
 
+This file covers the first pass. Later passes: [PASS2.md](PASS2.md) and [PASS3.md](PASS3.md). To compare whole-page frame cost, use `frame-cost.mjs` from pass 3; the timers described below see only the work inside the scene.
+
 ## Renderer policy
 
 The original exact baseline is 544e996bf84c0301051dbdc7215b7d34ec807959 (the previous draft #138; hosted validation passed). This task changes only the existing draft, not production routing.

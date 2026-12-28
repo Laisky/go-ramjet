@@ -1,10 +1,11 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import {
-  CSS2DObject,
-  CSS2DRenderer,
-} from 'three/addons/renderers/CSS2DRenderer.js'
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js'
+import { edgeSmoothing } from './edge-smoothing'
+import { framePacer } from './frame-pacer'
+import { labelLayer } from './label-layer'
+import { sceneContext } from './scene-context'
 import {
   nodes,
   edges,
@@ -130,15 +131,19 @@ export function PlanetScene({
       import.meta.env.DEV &&
       new URLSearchParams(location.search).has('landingDiagnostics')
     let renderer: THREE.WebGLRenderer
+    const backing = sceneContext()
     try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        powerPreference: 'low-power',
-      })
+      if (!backing) throw new Error('WebGL2 is unavailable')
+      renderer = new THREE.WebGLRenderer(backing)
     } catch {
       unavailableRef.current()
       return
     }
+    // A CPU rasterizer keeps half the frame rate, so a decorative animation does
+    // not occupy every core.
+    const onCPU = backing?.tier === 'software'
+    const frameDue = framePacer(1000 / (onCPU ? 30 : 60))
+    element.dataset.tier = backing?.tier
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.setClearColor(0x161d29)
     element.dataset.theme = 'dark'
@@ -148,7 +153,9 @@ export function PlanetScene({
       '3D host planets and satellite services; select nodes with the controls below',
     )
     element.append(renderer.domElement)
-    const labels = new CSS2DRenderer()
+    const labels = labelLayer(() => {
+      dirty = true
+    })
     labels.domElement.className = 'planet-label-layer'
     element.append(labels.domElement)
     const scene = new THREE.Scene()
@@ -448,6 +455,22 @@ export function PlanetScene({
         offset: index * 0.193,
       }
     })
+    const smoothing = onCPU
+      ? edgeSmoothing([
+          ...[...bodies.values()].map((body) => ({
+            object: body.group,
+            // Only a visible, bare sphere hides everything inside its outline.
+            solid:
+              body.mesh.visible &&
+              !['Neutron Star', 'Saturn'].includes(worldStyle(body.node.id))
+                ? body.node.size
+                : 0,
+          })),
+          ...links.flatMap(({ craft }) =>
+            craft ? { object: craft, solid: 0 } : [],
+          ),
+        ])
+      : null
     let dirty = true,
       visible = true,
       time = 0,
@@ -732,7 +755,8 @@ export function PlanetScene({
       }
       controls.update()
       camera.updateMatrixWorld()
-      if (!dirty || now - lastDraw < 32) return
+      const due = frameDue(now)
+      if (!dirty || !due) return
       if (moving && lastDraw > 0) recordLandingFrame(now - lastDraw)
       lastDraw = now
       dirty = false
@@ -841,8 +865,19 @@ export function PlanetScene({
           b = positions.get(link.b)!
         const selectedLink = link.id === highlightedRoute
         const connected = link.a === highlight || link.b === highlight
-        const path = curvedRoute(a, b)
         link.curveLine.visible = selectedLink
+        const craftVisible =
+          selectedLink || connected || link.publicLink || link.privateLink
+        if (link.craft) link.craft.visible = craftVisible
+        // A hidden route needs no curve; diagnostics still report every position.
+        if (!craftVisible && !diagnostics) {
+          if (link.label) {
+            link.label.visible = false
+            link.label.element.dataset.shuttleVisible = 'false'
+          }
+          continue
+        }
+        const path = curvedRoute(a, b)
         if (selectedLink) {
           const data = link.curveLine.geometry.getAttribute(
             'position',
@@ -854,8 +889,6 @@ export function PlanetScene({
           data.needsUpdate = true
         }
         if (link.craft) {
-          link.craft.visible =
-            selectedLink || connected || link.publicLink || link.privateLink
           const cycle = (time * 0.14 + link.offset) % 2
           const forward = cycle <= 1,
             t = forward ? cycle : 2 - cycle
@@ -910,6 +943,7 @@ export function PlanetScene({
           hovered || hoveredRoute || hoveredZone ? 'pointer' : 'grab'
       }
       renderer.render(scene, camera)
+      smoothing?.apply(renderer, camera)
       labels.render(scene, camera)
       element.dataset.sceneTime = time.toFixed(2)
       element.dataset.lightPosition = solarLight.position.toArray().join(',')
@@ -970,9 +1004,10 @@ export function PlanetScene({
       geometries.forEach((geometry) => geometry.dispose())
       materials.forEach((material) => material.dispose())
       textureList.forEach((texture) => texture.dispose())
+      smoothing?.dispose()
       renderer.dispose()
       renderer.domElement.remove()
-      labels.domElement.remove()
+      labels.dispose()
       controllerRef.current = null
     }
   }, [controllerRef])

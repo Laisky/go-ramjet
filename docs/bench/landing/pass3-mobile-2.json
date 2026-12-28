@@ -1,0 +1,668 @@
+[
+  {
+    "round": 1,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 345.24,
+    "gpuProcessCpuMs": 1847.5,
+    "rendererCpuMs": 16.25,
+    "draws": 89,
+    "glCalls": 446.5,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 1,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 182.73,
+    "gpuProcessCpuMs": 1027.5,
+    "rendererCpuMs": 16.25,
+    "draws": 42,
+    "glCalls": 224.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 1,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 21.64,
+    "gpuProcessCpuMs": 108.75,
+    "rendererCpuMs": 15,
+    "draws": 43,
+    "glCalls": 242.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 1,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 12.79,
+    "gpuProcessCpuMs": 31.25,
+    "rendererCpuMs": 7.5,
+    "draws": 0,
+    "glCalls": 200.13,
+    "foreign": 0.079,
+    "errors": []
+  },
+  {
+    "round": 2,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 12.9,
+    "gpuProcessCpuMs": 28.75,
+    "rendererCpuMs": 7.5,
+    "draws": 0,
+    "glCalls": 202.13,
+    "foreign": 0.089,
+    "errors": []
+  },
+  {
+    "round": 2,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 23.2,
+    "gpuProcessCpuMs": 115,
+    "rendererCpuMs": 11.25,
+    "draws": 43,
+    "glCalls": 242.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 2,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 232.56,
+    "gpuProcessCpuMs": 1027.5,
+    "rendererCpuMs": 13.75,
+    "draws": 42,
+    "glCalls": 224.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 2,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 325.04,
+    "gpuProcessCpuMs": 1797.5,
+    "rendererCpuMs": 18.75,
+    "draws": 88.75,
+    "glCalls": 441.25,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 3,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 433.77,
+    "gpuProcessCpuMs": 1963.75,
+    "rendererCpuMs": 17.5,
+    "draws": 86.5,
+    "glCalls": 440.38,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 3,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 184.5,
+    "gpuProcessCpuMs": 1005,
+    "rendererCpuMs": 11.25,
+    "draws": 42,
+    "glCalls": 224.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 3,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 22,
+    "gpuProcessCpuMs": 113.75,
+    "rendererCpuMs": 11.25,
+    "draws": 43,
+    "glCalls": 242.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 3,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 12.56,
+    "gpuProcessCpuMs": 31.25,
+    "rendererCpuMs": 7.5,
+    "draws": 0,
+    "glCalls": 203.13,
+    "foreign": 0.095,
+    "errors": []
+  },
+  {
+    "round": 4,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 13.98,
+    "gpuProcessCpuMs": 28.75,
+    "rendererCpuMs": 7.5,
+    "draws": 0,
+    "glCalls": 203.13,
+    "foreign": 0.089,
+    "errors": []
+  },
+  {
+    "round": 4,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 21.95,
+    "gpuProcessCpuMs": 111.25,
+    "rendererCpuMs": 8.75,
+    "draws": 43.38,
+    "glCalls": 245.38,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 4,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 178.95,
+    "gpuProcessCpuMs": 971.25,
+    "rendererCpuMs": 13.75,
+    "draws": 42.38,
+    "glCalls": 227.38,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 4,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 346.26,
+    "gpuProcessCpuMs": 1851.25,
+    "rendererCpuMs": 17.5,
+    "draws": 83.38,
+    "glCalls": 428.38,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 5,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 356.16,
+    "gpuProcessCpuMs": 1892.5,
+    "rendererCpuMs": 16.25,
+    "draws": 83,
+    "glCalls": 420.5,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 5,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 216.71,
+    "gpuProcessCpuMs": 1096.25,
+    "rendererCpuMs": 11.25,
+    "draws": 43,
+    "glCalls": 227.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 5,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 24.35,
+    "gpuProcessCpuMs": 126.25,
+    "rendererCpuMs": 8.75,
+    "draws": 44,
+    "glCalls": 245.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 5,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 12.89,
+    "gpuProcessCpuMs": 31.25,
+    "rendererCpuMs": 8.75,
+    "draws": 0,
+    "glCalls": 203.13,
+    "foreign": 0.025,
+    "errors": []
+  },
+  {
+    "round": 6,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 12.22,
+    "gpuProcessCpuMs": 26.25,
+    "rendererCpuMs": 7.5,
+    "draws": 0,
+    "glCalls": 200.75,
+    "foreign": 0.069,
+    "errors": []
+  },
+  {
+    "round": 6,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 23.41,
+    "gpuProcessCpuMs": 115,
+    "rendererCpuMs": 8.75,
+    "draws": 44,
+    "glCalls": 245.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 6,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 193.87,
+    "gpuProcessCpuMs": 1006.25,
+    "rendererCpuMs": 11.25,
+    "draws": 43,
+    "glCalls": 227.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 6,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 497.68,
+    "gpuProcessCpuMs": 1977.5,
+    "rendererCpuMs": 20,
+    "draws": 83,
+    "glCalls": 428.75,
+    "foreign": 0.07,
+    "errors": []
+  },
+  {
+    "round": 7,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 445.04,
+    "gpuProcessCpuMs": 1971.25,
+    "rendererCpuMs": 18.75,
+    "draws": 83,
+    "glCalls": 428.75,
+    "foreign": 0.037,
+    "errors": []
+  },
+  {
+    "round": 7,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 204.78,
+    "gpuProcessCpuMs": 1010,
+    "rendererCpuMs": 11.25,
+    "draws": 43,
+    "glCalls": 227.63,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 7,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 27.65,
+    "gpuProcessCpuMs": 120,
+    "rendererCpuMs": 11.25,
+    "draws": 44,
+    "glCalls": 245.63,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 7,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 11.6,
+    "gpuProcessCpuMs": 30,
+    "rendererCpuMs": 6.25,
+    "draws": 0,
+    "glCalls": 204,
+    "foreign": 0.039,
+    "errors": []
+  },
+  {
+    "round": 8,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 11.78,
+    "gpuProcessCpuMs": 28.75,
+    "rendererCpuMs": 7.5,
+    "draws": 0,
+    "glCalls": 203.13,
+    "foreign": 0.029,
+    "errors": []
+  },
+  {
+    "round": 8,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 23.68,
+    "gpuProcessCpuMs": 115,
+    "rendererCpuMs": 10,
+    "draws": 44,
+    "glCalls": 245.13,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 8,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 245.51,
+    "gpuProcessCpuMs": 1031.25,
+    "rendererCpuMs": 8.75,
+    "draws": 43,
+    "glCalls": 227.13,
+    "foreign": 0.042,
+    "errors": []
+  },
+  {
+    "round": 8,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 366.42,
+    "gpuProcessCpuMs": 1863.75,
+    "rendererCpuMs": 22.5,
+    "draws": 83,
+    "glCalls": 429.88,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 9,
+    "name": "original",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 359.49,
+    "gpuProcessCpuMs": 1828.75,
+    "rendererCpuMs": 17.5,
+    "draws": 83,
+    "glCalls": 425.38,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 9,
+    "name": "pr-head",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 198.7,
+    "gpuProcessCpuMs": 960,
+    "rendererCpuMs": 12.5,
+    "draws": 43,
+    "glCalls": 226.25,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 9,
+    "name": "pass3",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 19.3,
+    "gpuProcessCpuMs": 108.75,
+    "rendererCpuMs": 12.5,
+    "draws": 44,
+    "glCalls": 244.25,
+    "foreign": 0,
+    "errors": []
+  },
+  {
+    "round": 9,
+    "name": "pass3-no-draws",
+    "mobile": true,
+    "size": [
+      528,
+      525
+    ],
+    "tier": "software",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "frames": 8,
+    "msPerFrame": 13.03,
+    "gpuProcessCpuMs": 31.25,
+    "rendererCpuMs": 6.25,
+    "draws": 0,
+    "glCalls": 201.75,
+    "foreign": 0,
+    "errors": []
+  }
+]

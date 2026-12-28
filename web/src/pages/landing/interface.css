@@ -443,10 +443,14 @@
 .planet-label-layer {
   position: absolute;
   inset: 0;
+  contain: strict;
   pointer-events: none;
   overflow: hidden;
 }
 .planet-label {
+  position: absolute;
+  top: 0;
+  left: 0;
   background: #253144e8;
   color: #e9eef5;
   border: 1px solid #7d90a8;
@@ -455,6 +459,11 @@
   font-size: 11px;
   line-height: 1.15;
   white-space: nowrap;
+  /* A moving caption must not repaint the page tiles above the canvas. */
+  will-change: transform;
+  /* The global reduced-motion rule gives every element a 0.01 ms transition, which
+     would hold each move back until the next painted frame. */
+  transition: none;
 }
 .planet-label.planet {
   font-size: 12px;

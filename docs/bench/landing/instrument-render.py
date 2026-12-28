@@ -29,11 +29,17 @@ replace('    let previousActive =', '''    const perf = {
 replace('      const delta =', '''      if(perfLastRaf)perf.raf.push(now-perfLastRaf)
       perfLastRaf=now
       const delta =''')
-replace('      if (!dirty || now - lastDraw < 32) return','      if (!dirty || (!perfGlobal.__landingPerfUncap && now-lastDraw<32)) return')
+# Before pass 3 the frame limit was inline; since then a pacer decides it.
+if 'const due = frameDue(now)' in s:
+ replace('      if (!dirty || !due) return','      if (!dirty || (!perfGlobal.__landingPerfUncap && !due)) return')
+else:
+ replace('      if (!dirty || now - lastDraw < 32) return','      if (!dirty || (!perfGlobal.__landingPerfUncap && now-lastDraw<32)) return')
 replace('      const positions = new Map<string, THREE.Vector3>()','      const perfStart=performance.now()\n      const positions = new Map<string, THREE.Vector3>()')
 replace('      sunTime.value = time','      const perfAfterBodies=performance.now()\n      sunTime.value = time')
 replace('      for (const link of links) {\n        const a = positions.get(link.a)!','      const perfAfterBelts=performance.now()\n      for (const link of links) {\n        const a = positions.get(link.a)!')
-replace('      renderer.render(scene, camera)\n      labels.render(scene, camera)','''      const perfAfterUpdate=performance.now()
+smoothing='      smoothing?.apply(renderer, camera)\n'
+if smoothing not in s: smoothing=''
+replace('      renderer.render(scene, camera)\n'+smoothing+'      labels.render(scene, camera)','''      const perfAfterUpdate=performance.now()
       if(ext){
         for(let i=queries.length-1;i>=0;i--){
           const q=queries[i]
@@ -43,7 +49,7 @@ replace('      renderer.render(scene, camera)\n      labels.render(scene, camera
       const q=ext&&queries.length<8?gl.createQuery():null
       if(q&&ext)gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
       renderer.render(scene,camera)
-      if(q&&ext){gl.endQuery(ext.TIME_ELAPSED_EXT);queries.push(q)}
+'''+smoothing+'''      if(q&&ext){gl.endQuery(ext.TIME_ELAPSED_EXT);queries.push(q)}
       const perfAfterRender=performance.now()
       labels.render(scene,camera)
       const perfAfterLabels=performance.now()''')
