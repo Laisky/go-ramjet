@@ -35,11 +35,19 @@ func TestConversationNativeAuthority(t *testing.T) {
 	host, _, e := net.SplitHostPort(addr)
 	require.NoError(t, e)
 	require.Equal(t, "127.0.0.1", host)
-	pgCfg, e := pgxpool.ParseConfig(os.Getenv("RAMJET_CHAT_POSTGRES_DSN"))
+	pgCfg, e := pgxpool.ParseConfig(os.Getenv("RAMJET_CHAT_RUNTIME_PG_DSN"))
 	require.NoError(t, e)
 	require.Equal(t, "127.0.0.1", pgCfg.ConnConfig.Host)
 	require.Equal(t, "fixture", pgCfg.ConnConfig.Database)
-	require.Equal(t, "fixture", pgCfg.ConnConfig.User)
+	require.Equal(t, "fixture_audit_runtime", pgCfg.ConnConfig.User)
+	for key, user := range map[string]string{"RAMJET_CHAT_POSTGRES_DSN": "fixture", "RAMJET_CHAT_SCHEMA_PG_DSN": "fixture_audit_schema", "RAMJET_CHAT_IMPORT_PG_DSN": "fixture_audit_import", "RAMJET_CHAT_HOME_PG_DSN": "fixture_audit_home"} {
+		cfg, err := pgxpool.ParseConfig(os.Getenv(key))
+		require.NoError(t, err)
+		require.Equal(t, pgCfg.ConnConfig.Host, cfg.ConnConfig.Host)
+		require.Equal(t, pgCfg.ConnConfig.Port, cfg.ConnConfig.Port)
+		require.Equal(t, pgCfg.ConnConfig.Database, cfg.ConnConfig.Database)
+		require.Equal(t, user, cfg.ConnConfig.User)
+	}
 	for key, value := range map[string]string{
 		"db.openai.addr": addr, "db.openai.db": "fixture", "db.openai.user": "fixture_app", "db.openai.passwd": "fixture-mongo-password",
 		"db.openai.conversation_backend":           "mongo",
@@ -71,10 +79,14 @@ func TestConversationNativeAuthority(t *testing.T) {
 	require.NoError(t, e)
 	require.EqualValues(t, 1, count, "PostgreSQL selection must not write legacy Mongo")
 	dsn := os.Getenv("RAMJET_CHAT_POSTGRES_DSN")
-	store, e := db.OpenPostgresConversationStore(ctx, dsn)
+	store, e := db.OpenPostgresConversationStore(ctx, os.Getenv("RAMJET_CHAT_IMPORT_PG_DSN"))
 	require.NoError(t, e)
 	defer store.Close()
-	require.NoError(t, store.PrepareSchema(ctx))
+	schemaStore, e := db.OpenPostgresConversationStore(ctx, os.Getenv("RAMJET_CHAT_SCHEMA_PG_DSN"))
+	require.NoError(t, e)
+	require.NoError(t, schemaStore.PrepareSchema(ctx))
+	schemaStore.Close()
+	require.Error(t, store.PrepareSchema(ctx), "import identity cannot create schema")
 	require.Error(t, store.CheckSeal(ctx, "fixture"))
 	// PostgreSQL must reject unsealed startup; the legacy source is untouched.
 	require.Error(t, db.VerifyConversationBackend(ctx))
@@ -249,9 +261,13 @@ func TestConversationNativeAuthority(t *testing.T) {
 	// Serving writes preserve ordinary explicit-ID duplicate rejection, unlike
 	// the migration replay path. Confirm payload BSON shape and omission.
 	explicit := &db.OpenaiConservation{ID: primitive.NewObjectID(), Model: "synthetic explicit", MaxTokens: 7, Prompt: []db.OpenaiMessage{{Role: "user", Content: "synthetic"}}, Completion: "synthetic answer"}
-	_, e = store.Insert(ctx, explicit)
+	homeStore, e := db.OpenPostgresConversationStore(ctx, os.Getenv("RAMJET_CHAT_HOME_PG_DSN"))
 	require.NoError(t, e)
-	_, e = store.Insert(ctx, explicit)
+	defer homeStore.Close()
+	require.NoError(t, homeStore.CheckSeal(ctx, "fixture"))
+	_, e = homeStore.Insert(ctx, explicit)
+	require.NoError(t, e)
+	_, e = homeStore.Insert(ctx, explicit)
 	require.Error(t, e)
 	var payload []byte
 	require.NoError(t, pg.QueryRow(ctx, "SELECT payload_bson FROM ramjet_gptchat.conversations WHERE object_id=$1", explicit.ID[:]).Scan(&payload))

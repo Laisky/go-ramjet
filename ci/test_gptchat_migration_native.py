@@ -6,6 +6,7 @@ import tempfile
 import subprocess
 import time
 import uuid
+from postgres_migration_roles import MigrationRoles
 
 OWNER="gptchat-migration-"+uuid.uuid4().hex[:10]
 MONGO=OWNER+"-mongo"
@@ -34,17 +35,33 @@ def main():
         else: raise RuntimeError("fixture not ready")
         run(mongosh+["db.getSiblingDB('fixture').createUser({user:'fixture_app',pwd:'fixture-mongo-password',roles:[{role:'readWrite',db:'fixture'}]})"],stdout=subprocess.DEVNULL)
         base_env={k:v for k,v in os.environ.items() if not k.startswith(("OP_","VPS_OP_","RAMJET__","RAMJET_GPTCHAT_MIGRATION_"))}
-        env=dict(base_env,RAMJET_CHAT_MIGRATION_FIXTURE="owned-native-synthetic", RAMJET_CHAT_MONGO_ADDR=mongo,RAMJET_CHAT_POSTGRES_DSN="postgres://fixture:fixture-pg-password@"+pg+"/fixture?sslmode=disable")
+        # Actual explicit schema CLI and separate importer/runtime identities.
+        roles=MigrationRoles(PG,pg,"fixture","audit")
+        roles.bootstrap()
+        with tempfile.TemporaryDirectory() as td:
+            binary=td+"/gptchat-audit-migration"
+            run(["go","build","-o",binary,"./cmd/gptchat-audit-migration"],env=base_env)
+            run([binary,"prepare"],env=dict(base_env,RAMJET_GPTCHAT_MIGRATION_PG_DSN=roles.dsn(roles.schema_login)))
+        roles.grant_and_verify()
+        env=dict(base_env,RAMJET_CHAT_MIGRATION_FIXTURE="owned-native-synthetic", RAMJET_CHAT_MONGO_ADDR=mongo,RAMJET_CHAT_POSTGRES_DSN="postgres://fixture:fixture-pg-password@"+pg+"/fixture?sslmode=disable",
+                 RAMJET_CHAT_RUNTIME_PG_DSN=roles.dsn(roles.runtime),RAMJET_CHAT_HOME_PG_DSN=roles.dsn(roles.home),
+                 RAMJET_CHAT_SCHEMA_PG_DSN=roles.dsn(roles.schema_login),RAMJET_CHAT_IMPORT_PG_DSN=roles.dsn(roles.importer))
         run(["go","test","./internal/tasks/gptchat/http","-run","TestConversationNativeAuthority","-count=1","-v"],env=env)
         # Exercise the actual operator CLI in separate synthetic namespaces.
         run(mongosh+["db.getSiblingDB('cli_fixture').conservations.insertMany([{model:'a'},{model:'b'}])"],stdout=subprocess.DEVNULL)
         run(["docker","exec",PG,"createdb","-U","fixture","cli_fixture"])
+        cli_roles=MigrationRoles(PG,pg,"cli_fixture","audit")
+        cli_roles.bootstrap()
         migration_env=dict(base_env,RAMJET_GPTCHAT_MIGRATION_MONGO_URI="mongodb://fixture_root:fixture-root-password@"+mongo+"/?authSource=admin",
-                           RAMJET_GPTCHAT_MIGRATION_PG_DSN="postgres://fixture:fixture-pg-password@"+pg+"/cli_fixture?sslmode=disable")
+                           RAMJET_GPTCHAT_MIGRATION_PG_DSN=cli_roles.dsn(cli_roles.importer))
         with tempfile.TemporaryDirectory() as td:
             binary=td+"/gptchat-audit-migration"
             run(["go","build","-o",binary,"./cmd/gptchat-audit-migration"],env=base_env)
-            run([binary,"prepare"],env=migration_env)
+            run([binary,"prepare"],env=dict(migration_env,RAMJET_GPTCHAT_MIGRATION_PG_DSN=cli_roles.dsn(cli_roles.schema_login)))
+            cli_roles.grant_and_verify()
+            denied=subprocess.run([binary,"prepare"],env=migration_env,capture_output=True,timeout=20)
+            if denied.returncode==0:
+                raise RuntimeError("non-owner import login unexpectedly prepared schema")
             mismatch=subprocess.run([binary,"verify","--source-db","cli_fixture"],env=migration_env,capture_output=True,timeout=20)
             if mismatch.returncode==0 or b"parity mismatch" not in mismatch.stderr:
                 raise RuntimeError("empty target dry-run did not detect mismatch")
