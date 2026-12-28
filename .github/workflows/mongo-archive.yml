@@ -1,0 +1,24 @@
+name: Mongo migration archive
+on:
+  pull_request:
+    paths:
+      - "cmd/mongo-archive/**"
+      - ".github/workflows/mongo-archive.yml"
+      - "go.mod"
+      - "go.sum"
+permissions:
+  contents: read
+jobs:
+  native-archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go test ./cmd/mongo-archive
+      - run: python3 cmd/mongo-archive/test_native.py
