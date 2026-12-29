@@ -163,14 +163,6 @@ export const sites = [
     'Protocol endpoint',
   ],
   [
-    'Utilities',
-    'utilities.laisky.com',
-    'Other / historical',
-    'Configured utility portal; gateway error at check.',
-    'tool',
-    'Unavailable at check',
-  ],
-  [
     'IPython',
     'ipy.laisky.com',
     'Other / historical',
