@@ -21,7 +21,6 @@ import {
   Shield,
   Sparkles,
   Terminal,
-  Wrench,
 } from 'lucide-react'
 import { sites, categories } from './data'
 import { Topology } from './topology'
@@ -52,7 +51,6 @@ const icons = {
   pulse: HeartPulse,
   globe: Globe,
   shield: Shield,
-  tool: Wrench,
   grid: Grid2X2,
 }
 

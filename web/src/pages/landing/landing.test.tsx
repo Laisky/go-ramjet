@@ -41,11 +41,58 @@ describe('landing site', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Personal', exact: true }),
     )
-    expect(screen.getByText('3 / 23 sites')).toBeInTheDocument()
+    expect(screen.getByText('3 / 22 sites')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'wiki' },
     })
-    expect(screen.getByText('1 / 23 sites')).toBeInTheDocument()
+    expect(screen.getByText('1 / 22 sites')).toBeInTheDocument()
+  })
+  it('does not advertise the withdrawn Utilities service in any directory view', () => {
+    const { container } = render(<LandingPage />)
+    const getLinks = () =>
+      Array.from(container.querySelectorAll('a.landing-card'), (link) =>
+        link.getAttribute('href'),
+      )
+    expect(getLinks()).toEqual([
+      'https://blog.laisky.com',
+      'https://wiki.laisky.com',
+      'https://cv.laisky.com',
+      'https://oneapi.laisky.com',
+      'https://mcp.laisky.com',
+      'https://gq_v2.laisky.com',
+      'https://chat.laisky.com',
+      'https://draw.laisky.com',
+      'https://sdxl-turbo.laisky.com',
+      'https://pdf.laisky.com',
+      'https://notes.laisky.com',
+      'https://sso.laisky.com',
+      'https://yt.laisky.com',
+      'https://minio.laisky.com',
+      'https://s3.laisky.com',
+      'https://status.laisky.com',
+      'https://ario.laisky.com/alias/doc',
+      'https://argw.laisky.com',
+      'https://liteseed.laisky.com',
+      'https://dns.laisky.com/query',
+      'https://ipy.laisky.com',
+      'https://app.laisky.com',
+    ])
+    expect(screen.getByText('22 / 22 sites')).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Other / historical', exact: true }),
+    )
+    expect(getLinks()).toEqual([
+      'https://ipy.laisky.com',
+      'https://app.laisky.com',
+    ])
+    expect(screen.getByText('2 / 22 sites')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'All sites' }))
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'utilities.laisky.com' },
+    })
+    expect(getLinks()).toEqual([])
+    expect(screen.getByText('0 / 22 sites')).toBeInTheDocument()
+    expect(screen.getByText(/No matching sites/)).toBeInTheDocument()
   })
   it('projects 3D coordinates with changing camera angles and accessible detailing', () => {
     expect(project([1, 2, 3], 0, 0, 1).x).not.toEqual(
@@ -265,7 +312,7 @@ describe('personal matrix explorer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Explore AI & developer' }),
     )
-    expect(screen.getByText('6 / 23 sites')).toBeInTheDocument()
+    expect(screen.getByText('6 / 22 sites')).toBeInTheDocument()
   })
 })
 
