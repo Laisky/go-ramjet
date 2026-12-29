@@ -169,7 +169,11 @@ export function Topology() {
           ? 'Host planet'
           : n.kind === 'moon'
             ? 'Service moon'
-            : n.type}
+            : n.kind === 'exoplanet'
+              ? 'Exoplanet'
+              : n.id === 'web'
+                ? 'Public star'
+                : n.type}
       </small>
       <strong>{n.label}</strong>
     </button>
@@ -337,6 +341,16 @@ export function Topology() {
         >
           Homelab / inner belt
         </button>
+        <button
+          className="landing-zone-key public"
+          aria-label="Inspect Public internet trust zone"
+          aria-pressed={zoneSelected === 'public'}
+          onFocus={() => setZoneFocused('public')}
+          onBlur={() => setZoneFocused(null)}
+          onClick={() => chooseZone('public')}
+        >
+          Public network / separate system
+        </button>
         <span>
           <i className="landing-link-key public" />
           Public HTTPS ingress
@@ -427,8 +441,8 @@ export function Topology() {
           )}
           <div className="landing-map-hint">
             {mode === '3D'
-              ? 'Planets: hosts · moons: services · shuttles: conceptual routes · drag to orbit · scroll to inspect'
-              : 'Select a host or service · relationships appear in the detail panel'}
+              ? 'Planets: hosts · moons: services · exoplanets: public links · drag to orbit · scroll to inspect'
+              : 'Select a host, service or public profile · details appear alongside'}
           </div>
         </div>
         <aside
@@ -447,20 +461,28 @@ export function Topology() {
               <p>
                 {zoneSelected === 'hosted'
                   ? 'Outer hosted boundary contains public VPS ingress, applications and storage roles. The public HTTPS edge is the only internet entry represented.'
-                  : 'Inner private Homelab boundary contains local tools, storage and centralized telemetry. Public requests reach the lab only through the hosted edge and private network.'}
+                  : zoneSelected === 'homelab'
+                    ? 'Inner private Homelab boundary contains local tools, storage and centralized telemetry. Public requests reach the lab only through the hosted edge and private network.'
+                    : 'Independent public neutron-star system. Its exoplanets are externally hosted public profiles, not private hosts, deployments or observed network connections.'}
               </p>
               <p>
                 The asteroid band marks the conceptual trust radius, not
                 physical objects, addresses, or live network data.
               </p>
-              <div className="landing-kicker">Hosts in this zone</div>
+              <div className="landing-kicker">
+                {zoneSelected === 'public'
+                  ? 'Public star system'
+                  : 'Hosts in this zone'}
+              </div>
               <div className="landing-connections">
                 {roots
                   .filter((n) => n.zone === zoneSelected)
                   .map((n) => (
                     <button key={n.id} onClick={() => select(n.id)}>
                       {n.label}
-                      <small>Host planet</small>
+                      <small>
+                        {n.id === 'web' ? 'Neutron star' : 'Host planet'}
+                      </small>
                     </button>
                   ))}
               </div>
@@ -488,8 +510,8 @@ export function Topology() {
               <div className="landing-kicker">Explore the universe</div>
               <h3>No selection</h3>
               <p>
-                Select a planet, service moon, spacecraft route, or trust-zone
-                belt. Use Escape to clear your selection.
+                Select a planet, service moon, external exoplanet, spacecraft
+                route, or trust-zone belt. Use Escape to clear your selection.
               </p>
             </>
           ) : (
@@ -504,7 +526,11 @@ export function Topology() {
                       ? 'service'
                       : node.kind === 'planet'
                         ? 'host'
-                        : 'external link'}
+                        : node.kind === 'exoplanet'
+                          ? 'external exoplanet'
+                          : node.id === 'web'
+                            ? 'public star system'
+                            : 'external link'}
               </div>
               <span className={'landing-type ' + node.type.toLowerCase()}>
                 {node.type}
@@ -521,17 +547,37 @@ export function Topology() {
                   </a>
                 </p>
               )}
+              {node.href && (
+                <p>
+                  <a
+                    className="landing-external-profile"
+                    href={node.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open {node.label} ↗
+                  </a>
+                </p>
+              )}
               {parent && (
                 <div className="landing-connections">
                   <button onClick={() => select(parent.id)}>
                     {parent.label}
-                    <small>Parent host</small>
+                    <small>
+                      {node.kind === 'exoplanet'
+                        ? 'Parent star system'
+                        : 'Parent host'}
+                    </small>
                   </button>
                 </div>
               )}
               {!parent && satellites.length > 0 && (
                 <>
-                  <div className="landing-kicker">Service moons</div>
+                  <div className="landing-kicker">
+                    {node.id === 'web'
+                      ? 'External exoplanets'
+                      : 'Service moons'}
+                  </div>
                   <div className="landing-connections">
                     {satellites.map((n) => (
                       <button key={n.id} onClick={() => select(n.id)}>
@@ -632,7 +678,11 @@ export function Topology() {
         <div
           className="landing-node-buttons landing-moon-buttons"
           role="group"
-          aria-label={'Select ' + host.label + ' service'}
+          aria-label={
+            'Select ' +
+            host.label +
+            (host.id === 'web' ? ' exoplanet' : ' service')
+          }
         >
           {satellites.map((n) => (
             <button
@@ -651,7 +701,7 @@ export function Topology() {
       ) : (
         <div className="landing-node-buttons landing-moon-buttons">
           <span className="landing-moon-placeholder">
-            Select a host to explore its service moons.
+            Select a host or the public star to explore its orbiting bodies.
           </span>
         </div>
       )}

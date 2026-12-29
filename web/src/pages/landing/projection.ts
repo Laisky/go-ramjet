@@ -42,3 +42,20 @@ export function orbitNormal(
     Math.cos(inclination),
   ]
 }
+
+/** overviewDistance keeps a conceptual horizontal half-span inside a perspective viewport. */
+export function overviewDistance(
+  aspect: number,
+  fov: number,
+  halfSpan: number,
+  minimum: number,
+): number {
+  const halfAngle = (fov * Math.PI) / 360
+  return Math.min(
+    40,
+    Math.max(
+      minimum,
+      halfSpan / (Math.tan(halfAngle) * Math.max(0.55, aspect)),
+    ),
+  )
+}

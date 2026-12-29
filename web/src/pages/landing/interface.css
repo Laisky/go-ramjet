@@ -20,6 +20,12 @@
 .landing-zone-key.homelab {
   color: #8eb8ff;
 }
+.landing-zone-key.public {
+  color: #a4bdf2;
+}
+.landing-light .landing-zone-key.public {
+  color: #3d628e;
+}
 .landing-link-key {
   display: inline-block;
   width: 19px;
@@ -57,6 +63,18 @@
 }
 .landing-flat-zone.delivery {
   border-color: #b7a995;
+}
+.landing-flat-zone.public {
+  border-color: #a4bdf2;
+  background: #29354d66;
+}
+.landing-node-dot.profile {
+  background: #a4bdf2;
+}
+.landing-external-profile {
+  color: var(--l-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .landing-flat-zone-head {
   color: #eff3f8;
@@ -469,6 +487,18 @@
   font-size: 12px;
   font-weight: 650;
 }
+.planet-label.exoplanet {
+  border-color: #8ea9dc;
+  color: #dce8ff;
+  background: #26344ce8;
+  font-size: 11px;
+  font-weight: 650;
+}
+.planet-label[data-node='web'] {
+  border-color: #a4bdf2;
+  color: #dce8ff;
+  font-weight: 650;
+}
 .planet-label.selected {
   border-color: #e3bd75;
   color: #f0d8a5;
@@ -602,6 +632,10 @@
   opacity: 0.82;
   font-size: 11px;
   pointer-events: none;
+}
+.planet-label[data-zone-belt='public'] {
+  border-color: #8ea9dc;
+  color: #dce8ff;
 }
 .planet-label.zone-belt.highlighted {
   opacity: 1;

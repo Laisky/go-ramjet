@@ -283,7 +283,9 @@ export function makeAsteroidBelt(
   count: number,
   color: number,
   seed: number,
+  center: [number, number, number] = [0, 0, 0],
 ) {
+  const origin = new THREE.Vector3(...center)
   const geometry = new THREE.IcosahedronGeometry(1, 0)
   const material = new THREE.MeshLambertMaterial({
     color,
@@ -291,6 +293,7 @@ export function makeAsteroidBelt(
     opacity: 0.36,
   })
   const mesh = new THREE.InstancedMesh(geometry, material, count)
+  mesh.position.copy(origin)
   mesh.frustumCulled = false
   // Per-grain immutable parameters; the GPU supplies orbital translation, tumbling
   // and correct inverse-scale normals. Animation changes a single uniform per belt.
@@ -439,6 +442,7 @@ export function makeAsteroidBelt(
     `,
   })
   const sprites = new THREE.Points(pointGeometry, pointMaterial)
+  sprites.position.copy(origin)
   sprites.frustumCulled = false
   const update = (seconds: number) => {
     beltTime.value = seconds
@@ -447,7 +451,10 @@ export function makeAsteroidBelt(
     const scale =
       deviceHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
     pointUniforms.pixelScale.value = scale
-    const nearest = Math.max(0.03, camera.position.length() - radius - 0.5)
+    const nearest = Math.max(
+      0.03,
+      camera.position.distanceTo(origin) - radius - 0.5,
+    )
     // Hysteresis prevents visible switching at the inspection threshold.
     const pixels = (0.092 * scale) / nearest
     const useMesh = mesh.visible ? pixels > 7.0 : pixels > 8.0
@@ -476,6 +483,7 @@ export function makeAsteroidBelt(
           basisX[i * 3 + 1] * c + basisY[i * 3 + 1] * s,
           basisX[i * 3 + 2] * c + basisY[i * 3 + 2] * s,
         )
+        .add(origin)
         .project(camera)
       if (point.z < -1 || point.z > 1) continue
       nearest = Math.min(

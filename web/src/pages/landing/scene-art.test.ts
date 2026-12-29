@@ -10,7 +10,7 @@ import {
   spacecraft,
   spaceStation,
 } from './scene-art'
-import { orbitPoint } from './projection'
+import { orbitPoint, overviewDistance } from './projection'
 
 describe('GPU-accelerated scene art', () => {
   it('keeps all 1,210 grain parameters immutable across animation, with exact orbit basis', () => {
@@ -63,6 +63,48 @@ describe('GPU-accelerated scene art', () => {
     belt.setLOD(camera, 480)
     expect(belt.mesh.visible).toBe(true)
     expect(belt.sprites.visible).toBe(false)
+  })
+  it('picks and scopes LOD of a translated external belt at its own system center', () => {
+    const center: [number, number, number] = [-9.4, 0.45, 0]
+    const belt = makeAsteroidBelt(3.4, 48, 0x96baf0, 211, center)
+    const camera = new THREE.PerspectiveCamera(43, 1.5, 0.025, 100)
+    camera.position.set(-2.65, 5.8, 18.2)
+    camera.lookAt(-2.65, 0, 0)
+    camera.updateMatrixWorld()
+    const g = belt.mesh.geometry
+    const motion = g.getAttribute('beltMotion')
+    const basisX = g.getAttribute('beltBasisX')
+    const basisY = g.getAttribute('beltBasisY')
+    const phase = motion.getX(0) + motion.getY(0) * 10
+    const grain = new THREE.Vector3()
+      .fromBufferAttribute(basisX, 0)
+      .multiplyScalar(Math.cos(phase))
+      .addScaledVector(
+        new THREE.Vector3().fromBufferAttribute(basisY, 0),
+        Math.sin(phase),
+      )
+      .add(new THREE.Vector3(...center))
+      .project(camera)
+    expect(belt.mesh.position.toArray()).toEqual(center)
+    expect(belt.sprites.position.toArray()).toEqual(center)
+    expect(
+      belt.hitDistance(camera, grain.x, grain.y, 800, 480, 10),
+    ).toBeLessThan(0.001)
+    belt.setLOD(camera, 480)
+    expect(belt.sprites.visible).toBe(true)
+    camera.position.set(center[0] + 3.4, center[1], center[2])
+    belt.setLOD(camera, 480)
+    expect(belt.mesh.visible).toBe(true)
+  })
+  it('keeps a full two-system overview and clamps narrow-screen camera distance', () => {
+    const wide = overviewDistance(1.6, 43, 11.25, 19)
+    const narrow = overviewDistance(0.7, 43, 11.25, 19)
+    expect(wide).toBeGreaterThanOrEqual(19)
+    expect(narrow).toBeGreaterThan(wide)
+    expect(narrow).toBeLessThanOrEqual(40)
+    expect(wide * Math.tan((43 * Math.PI) / 360) * 1.6).toBeGreaterThanOrEqual(
+      11.25,
+    )
   })
   it('keeps all wind endpoints immutable, updates only time and keeps deep-space blending', () => {
     const wind = solarWind()

@@ -16,8 +16,8 @@ export const zones = [
   {
     id: 'public',
     label: 'Public internet',
-    description: 'Untrusted clients',
-    color: '#b0bbb9',
+    description: 'Separate external star system and untrusted clients',
+    color: '#96baf0',
   },
   {
     id: 'hosted',
@@ -51,6 +51,7 @@ export type NodeType =
   | 'Network'
   | 'Exploration'
   | 'Creator'
+  | 'Profile'
 export type Orbit = {
   radius: number
   phase: number
@@ -63,12 +64,14 @@ export type OrbitNode = {
   label: string
   type: NodeType
   zone: ZoneId
-  kind: 'planet' | 'moon' | 'external'
+  kind: 'planet' | 'moon' | 'external' | 'exoplanet'
   parent?: string
   description: string
   orbit: Orbit
   size: number
   source?: string
+  href?: string
+  color?: string
 }
 
 /** orbit defines an independently inclined conceptual circular path. */
@@ -81,6 +84,9 @@ function orbit(
 ): Orbit {
   return { radius, phase, inclination, ascending, speed }
 }
+
+// The public star and its belt are deliberately outside the hosted trust radius.
+export const publicBeltRadius = 3.4
 
 // Planets correspond to verified deployment roles in the canonical VPS Compose inventory.
 // Moons represent service placement, not invented physical hosts or network dependencies.
@@ -128,9 +134,65 @@ export const nodes: OrbitNode[] = [
     zone: 'public',
     kind: 'external',
     size: 0.28,
-    orbit: orbit(6.15, 3.04, 0.08, 0, 0),
+    orbit: orbit(9.4, 3.09, 0.08, 0, 0),
     description:
-      'The neutron star symbolizes untrusted public browsers and API clients, which enter through the hosted HTTPS edge only.',
+      'A separate neutron star system represents the public internet. Its exoplanets are third-party profile links, not private hosts or services. Untrusted browsers and API clients enter the hosted system through the public HTTPS edge only.',
+  },
+  // Exact public links from https://github.com/Laisky and its profile README.
+  // The X URL is also published in the user's public Telegram profile.
+  {
+    id: 'github-profile',
+    label: 'GitHub',
+    type: 'Profile',
+    zone: 'public',
+    kind: 'exoplanet',
+    parent: 'web',
+    size: 0.42,
+    orbit: orbit(1.25, 0.48, 0.29, -0.2, 0.115),
+    color: '#c8c8ce',
+    href: 'https://github.com/Laisky',
+    description:
+      'Public open-source repositories, contributions and engineering projects.',
+  },
+  {
+    id: 'twitter-profile',
+    label: 'Twitter / X',
+    type: 'Profile',
+    zone: 'public',
+    kind: 'exoplanet',
+    parent: 'web',
+    size: 0.33,
+    orbit: orbit(1.85, 1.91, -0.92, 0.4, 0.086),
+    color: '#8faee5',
+    href: 'https://x.com/LaiskyCai',
+    description: 'The public Twitter/X profile linked by Laisky.',
+  },
+  {
+    id: 'telegram-channel',
+    label: 'Telegram',
+    type: 'Profile',
+    zone: 'public',
+    kind: 'exoplanet',
+    parent: 'web',
+    size: 0.39,
+    orbit: orbit(2.38, -1.12, 0.74, -0.54, 0.065),
+    color: '#9be1e7',
+    href: 'https://t.me/laiskynotes',
+    description:
+      'Laisky’s Notes, the public channel for interesting information and ideas.',
+  },
+  {
+    id: 'facebook-profile',
+    label: 'Facebook',
+    type: 'Profile',
+    zone: 'public',
+    kind: 'exoplanet',
+    parent: 'web',
+    size: 0.41,
+    orbit: orbit(2.95, 3.06, 1.13, 0.15, 0.048),
+    color: '#d9ac76',
+    href: 'https://www.facebook.com/LaiskyCai',
+    description: 'Facebook profile link from Laisky’s public GitHub profile.',
   },
   {
     id: 'hosted',
@@ -342,10 +404,12 @@ export const colors: Record<NodeType, string> = {
   Network: '#9cc8b1',
   Exploration: '#c5b78e',
   Creator: '#e4b365',
+  Profile: '#96baf0',
 }
 
 /** nodeColor selects semantic body color independent of scene theme. */
 export function nodeColor(node: OrbitNode): string {
+  if (node.color) return node.color
   return node.id === 'owner'
     ? '#e4b365'
     : node.kind === 'planet'

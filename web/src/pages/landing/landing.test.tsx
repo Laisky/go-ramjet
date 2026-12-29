@@ -300,6 +300,112 @@ describe('infrastructure trust zones', () => {
   })
 })
 
+describe('separate public network star system', () => {
+  const publicProfiles = [
+    ['github-profile', 'GitHub', 'https://github.com/Laisky'],
+    ['twitter-profile', 'Twitter / X', 'https://x.com/LaiskyCai'],
+    ['telegram-channel', 'Telegram', 'https://t.me/laiskynotes'],
+    ['facebook-profile', 'Facebook', 'https://www.facebook.com/LaiskyCai'],
+  ] as const
+
+  it('orbits verified third-party links around the independent neutron star, outside private trust zones', () => {
+    const planets = nodes.filter((node) => node.kind === 'exoplanet')
+    expect(planets.map((node) => node.id)).toEqual(
+      publicProfiles.map(([id]) => id),
+    )
+    expect(new Set(planets.map((node) => worldStyle(node.id))).size).toBe(4)
+    expect(Math.hypot(...positionAt('web', 0))).toBeGreaterThan(8)
+    for (const [id, label, href] of publicProfiles) {
+      const planet = nodes.find((node) => node.id === id)!
+      expect(planet).toMatchObject({
+        label,
+        href,
+        parent: 'web',
+        zone: 'public',
+        type: 'Profile',
+      })
+      for (const time of [0, 7, 42, 100, 220]) {
+        const center = positionAt('web', time)
+        const point = positionAt(id, time)
+        const relative = point.map((value, i) => value - center[i])
+        expect(Math.hypot(...relative)).toBeCloseTo(planet.orbit.radius, 8)
+        expect(Math.hypot(...point) - planet.size).toBeGreaterThan(4.8)
+        expect(
+          relative.reduce(
+            (dot, value, i) =>
+              dot +
+              value *
+                orbitNormal(planet.orbit.inclination, planet.orbit.ascending)[
+                  i
+                ],
+            0,
+          ),
+        ).toBeCloseTo(0)
+      }
+      expect(edges.some(([a, b]) => a === id || b === id)).toBe(false)
+    }
+    expect(
+      new Set(
+        planets.map((node) =>
+          orbitNormal(node.orbit.inclination, node.orbit.ascending).join(','),
+        ),
+      ).size,
+    ).toBe(planets.length)
+    expect(edges.filter(([a, b]) => a === 'web' || b === 'web')).toEqual([
+      ['web', 'edge', 'Public HTTPS'],
+    ])
+  })
+
+  it('exposes external exoplanet profiles without changing first-party links or navigating on selection', () => {
+    render(<LandingPage />)
+    fireEvent.click(screen.getByRole('button', { name: '2D', exact: true }))
+    const root = screen.getByRole('group', {
+      name: 'Select infrastructure node',
+    })
+    const publicSystem = within(root).getByRole('button', {
+      name: 'Public internet',
+      exact: true,
+    })
+    fireEvent.click(publicSystem)
+    expect(
+      screen.getByText('External exoplanets', { exact: true }),
+    ).toBeInTheDocument()
+    const group = screen.getByRole('group', {
+      name: 'Select Public internet exoplanet',
+    })
+    for (const [, label, href] of publicProfiles) {
+      const body = within(group).getByRole('button', { name: label })
+      fireEvent.click(body)
+      const detail = screen.getByRole('complementary', {
+        name: 'Infrastructure details',
+      })
+      expect(
+        within(detail).getByRole('heading', { name: label }),
+      ).toBeInTheDocument()
+      const link = within(detail).getByRole('link', {
+        name: 'Open ' + label + ' ↗',
+      })
+      expect(link).toHaveAttribute('href', href)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(within(detail).getByText('Parent star system')).toBeInTheDocument()
+      expect(screen.getByText('22 / 22 sites')).toBeInTheDocument()
+    }
+    fireEvent.keyDown(publicSystem, { key: 'Escape' })
+    expect(
+      screen.getByRole('heading', { name: 'No selection' }),
+    ).toBeInTheDocument()
+    const zone = screen.getByRole('button', {
+      name: 'Inspect Public internet trust zone',
+    })
+    fireEvent.click(zone)
+    expect(
+      screen.getByRole('heading', { name: 'Public internet trust zone' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/not private hosts/)).toBeInTheDocument()
+  })
+})
+
 describe('personal matrix explorer', () => {
   it('previews a real category on keyboard focus and navigates the directory on activation', () => {
     render(<LandingPage />)
@@ -362,7 +468,7 @@ describe('trust belt exploration', () => {
   })
   it('uses distinct visual analogies for all nine traditional worlds and six moons', () => {
     const profile = nodes
-      .filter((n) => n.kind !== 'external')
+      .filter((n) => n.kind === 'planet' || n.kind === 'moon')
       .map((n) => worldStyle(n.id))
     expect(new Set(profile).size).toBe(15)
     for (const world of [
