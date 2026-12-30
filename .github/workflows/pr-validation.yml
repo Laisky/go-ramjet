@@ -137,6 +137,11 @@ jobs:
       - name: Verify native Telegram note revision persistence
         run: python3 -B ci/test_telegram_notes_native.py
 
+      - name: Verify native catalog migration and pinned literal case equivalence
+        run: |
+          python3 -B ci/generate_jav_mongo_fold.py --check
+          python3 -B ci/test_jav_catalog_native.py
+
       - name: Run Go tests
         run: go test ./... -count=1
 

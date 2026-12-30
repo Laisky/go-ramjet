@@ -10,7 +10,6 @@ import (
 
 	"github.com/Laisky/errors/v2"
 	"github.com/Laisky/zap"
-	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"golang.org/x/sync/errgroup"
 
@@ -32,10 +31,7 @@ func GetMovieInfo(ctx context.Context, movieID primitive.ObjectID) (*dto.MovieRe
 	}
 
 	// get movie from db
-	movie := new(model.Movie)
-	err := model.GetColMovie().
-		FindOne(ctx, bson.M{"_id": movieID}).
-		Decode(movie)
+	movie, err := model.FindMovie(ctx, movieID)
 	if err != nil {
 		return nil, errors.Wrapf(err, "get movie info by id %s", movieID.Hex())
 	}
@@ -53,10 +49,7 @@ func GetMovieInfo(ctx context.Context, movieID primitive.ObjectID) (*dto.MovieRe
 	pool.SetLimit(10)
 	for _, actressID := range movie.Actresses {
 		pool.Go(func() (err error) {
-			actress := new(model.Actress)
-			err = model.GetColActress().
-				FindOne(ctx, bson.M{"_id": actressID}).
-				Decode(actress)
+			actress, err := model.FindActress(ctx, actressID)
 			if err != nil {
 				return errors.Wrapf(err, "get actress info by id %s", actressID.Hex())
 			}
