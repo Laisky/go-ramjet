@@ -19,6 +19,10 @@ export type VisualWorld = World | 'Neutron Star'
 const styles: Record<string, VisualWorld> = {
   web: 'Neutron Star',
   owner: 'Sun',
+  'github-profile': 'Mercury',
+  'twitter-profile': 'Neptune',
+  'telegram-channel': 'Uranus',
+  'facebook-profile': 'Saturn',
   hosted: 'Jupiter',
   'storage-host': 'Saturn',
   home: 'Earth',
