@@ -117,14 +117,6 @@ func saveLLMConservation(logger glog.Logger, req *FrontendReq, respContent strin
 		return
 	}
 
-	// save to db
-	openaidb, err := db.GetOpenaiDB()
-	if err != nil {
-		conservationDrain.RecordFailure()
-		logger.Error("get openai db", zap.Error(err))
-		return
-	}
-
 	docu := &db.OpenaiConservation{
 		Model:      req.Model,
 		MaxTokens:  req.MaxTokens,
@@ -141,12 +133,12 @@ func saveLLMConservation(logger glog.Logger, req *FrontendReq, respContent strin
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	ret, err := openaidb.GetCol("conservations").InsertOne(ctx, docu)
+	id, err := db.InsertConversation(ctx, docu)
 	if err != nil {
 		conservationDrain.RecordFailure()
 		logger.Error("insert conservation", zap.Error(err))
 		return
 	}
 
-	logger.Debug("save conservation", zap.Any("id", ret.InsertedID))
+	logger.Debug("save conservation", zap.Any("id", id))
 }
