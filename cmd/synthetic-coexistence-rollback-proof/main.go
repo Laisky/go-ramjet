@@ -11,12 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/db"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/Laisky/go-ramjet/internal/tasks/gptchat/db"
 )
 
 // This disposable proof is intentionally fixture-only, not a production operator command.
