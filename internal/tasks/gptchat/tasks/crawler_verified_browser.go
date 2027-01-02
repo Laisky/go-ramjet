@@ -111,6 +111,7 @@ func renderVerifiedHTMLWithDependencies(ctx context.Context, task *rlibs.HTMLCra
 	var activeRequest bool
 	lastActivity := time.Now()
 	var blockedRequests atomic.Int64
+	var blockedScripts atomic.Int64
 	fail := func(err error) {
 		failureMu.Lock()
 		defer failureMu.Unlock()
@@ -177,6 +178,9 @@ func renderVerifiedHTMLWithDependencies(ctx context.Context, task *rlibs.HTMLCra
 				kind = crawleregress.OriginDocument
 			}
 			if kind == crawleregress.OriginSubresource && !policy.AllowSubresources {
+				if event.ResourceType == network.ResourceTypeScript {
+					blockedScripts.Add(1)
+				}
 				blocked()
 				if _, err := chromedp.Call(browserCtx, fetch.FailRequest, fetch.FailRequestParams{RequestID: event.RequestID, ErrorReason: network.ErrorReasonBlockedByClient}); err != nil {
 					fail(errors.Wrap(err, "block renderer subresource"))
@@ -234,6 +238,7 @@ func renderVerifiedHTMLWithDependencies(ctx context.Context, task *rlibs.HTMLCra
 	}
 	navigationErr := chromedp.Do(browserCtx, chromedp.Navigate(task.Url))
 	var captureErr error
+	var contentDeadline time.Time
 	if navigationErr != nil {
 		captureErr = navigationErr
 	} else {
@@ -281,13 +286,34 @@ func renderVerifiedHTMLWithDependencies(ctx context.Context, task *rlibs.HTMLCra
 			}
 			html, captureErr = chromedp.Run(browserCtx, chromedp.OuterHTML(chromedp.CSS("html")))
 			observeRendererDOMSnapshot(ctx, html, captureErr)
+			// Do not seal a structurally empty script-driven page on the first
+			// quiet snapshot. Waiting never changes the admitted network policy,
+			// and both the short grace and original render deadline still apply.
+			if captureErr != nil {
+				break
+			}
+			awaitContent := rendererShouldAwaitContent(html, policy.AllowSubresources)
+			if awaitContent && contentDeadline.IsZero() {
+				contentDeadline = time.Now().Add(rendererContentGrace)
+			}
 			failureMu.Lock()
-			if !activeRequest || captureErr != nil {
+			quiet := !activeRequest && time.Since(lastActivity) >= 300*time.Millisecond
+			wait := awaitContent && time.Now().Before(contentDeadline)
+			if quiet && !wait {
 				snapshotComplete = true
 				failureMu.Unlock()
 				break
 			}
 			failureMu.Unlock()
+			if wait {
+				timer := time.NewTimer(min(rendererContentPoll, time.Until(contentDeadline)))
+				select {
+				case <-renderCtx.Done():
+					captureErr = renderCtx.Err()
+				case <-timer.C:
+				}
+				timer.Stop()
+			}
 		}
 	}
 	// No browser can keep making requests after the snapshot or mutate returned evidence.
@@ -300,6 +326,7 @@ func renderVerifiedHTMLWithDependencies(ctx context.Context, task *rlibs.HTMLCra
 	failureMu.Lock()
 	observedFailure := failure
 	failureMu.Unlock()
+	observeCrawlerRendererPolicy(ctx, policy.AllowSubresources, blockedScripts.Load())
 	return finishRendererSnapshot(ctx, html, observedFailure, captureErr, f, blockedRequests.Load())
 }
 

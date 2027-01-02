@@ -80,9 +80,11 @@ func TestCrawlerAlertContextBoundsAndSnapshots(t *testing.T) {
 	host := strings.Repeat("a", 63) + "." + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + "." + strings.Repeat("d", 61)
 	require.Len(t, host, 253)
 	max, redirect, status := int64(math.MaxInt64), int64(20), int64(599)
+	blocked, allowed := int64(rendererMaxRequests), false
 	value := &crawlerFailureContext{TargetScheme: "https", TargetHostname: host, FinalScheme: "https", FinalHostname: host,
 		ContentType: "a/" + strings.Repeat("&", 125), Converter: "html-to-markdown/v2", UpstreamStatus: &status, RedirectCount: &redirect,
-		RenderedHTMLBytes: &max, ConversionInputBytes: &max, ConversionOutputBytes: &max, ConversionOutputTrimmedBytes: &max, BodyTextRunes: &max, BodyTextNodes: &max}
+		RenderedHTMLBytes: &max, ConversionInputBytes: &max, ConversionOutputBytes: &max, ConversionOutputTrimmedBytes: &max, BodyTextRunes: &max, BodyTextNodes: &max,
+		RenderSubresourcesAllowed: &allowed, RenderBlockedScriptRequests: &blocked}
 	raw, err := json.Marshal(value)
 	require.NoError(t, err)
 	require.LessOrEqual(t, len(raw), crawlerFailureContextMaxBytes)
@@ -91,8 +93,14 @@ func TestCrawlerAlertContextBoundsAndSnapshots(t *testing.T) {
 	cause := crawlerFailure("empty_markdown", "conversion", nil)
 	observed := withCrawlerObservedFailure(cause, value)
 	*value.BodyTextRunes = 0
+	*value.RenderSubresourcesAllowed = true
+	*value.RenderBlockedScriptRequests = 0
 	snapshot := crawlerFailureContextFrom(observed)
 	require.Equal(t, int64(math.MaxInt64), *snapshot.BodyTextRunes)
+	require.False(t, *snapshot.RenderSubresourcesAllowed)
+	require.EqualValues(t, rendererMaxRequests, *snapshot.RenderBlockedScriptRequests)
+	*snapshot.RenderSubresourcesAllowed = true
+	require.False(t, *crawlerFailureContextFrom(observed).RenderSubresourcesAllowed)
 	*snapshot.BodyTextRunes = 1
 	require.Equal(t, int64(math.MaxInt64), *crawlerFailureContextFrom(observed).BodyTextRunes)
 	code, stage := crawlerDiagnostic(observed)
@@ -102,8 +110,10 @@ func TestCrawlerAlertContextBoundsAndSnapshots(t *testing.T) {
 	wire, err := encodeHTMLCrawlerTaskResult(withCrawlerFailure(context.Background(), observed), task)
 	require.NoError(t, err)
 	require.Contains(t, wire, `"body_text_runes":9223372036854775807`)
+	require.Contains(t, wire, `"render_subresources_allowed":false`)
+	require.Contains(t, wire, `"render_blocked_script_requests":128`)
 	require.Less(t, strings.Index(wire, `"failure_stage"`), strings.Index(wire, `"failure_context"`))
-	require.Len(t, crawlerFailureContextFields(observed), 14)
+	require.Len(t, crawlerFailureContextFields(observed), 16)
 	decoded, err := rlibs.NewHTMLCrawlerTaskFromString(wire)
 	require.NoError(t, err)
 	require.Equal(t, task.TaskID, decoded.TaskID)
