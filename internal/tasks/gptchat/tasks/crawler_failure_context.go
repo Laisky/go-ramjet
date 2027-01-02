@@ -34,6 +34,8 @@ type crawlerFailureContext struct {
 	BodyTextRunes                *int64 `json:"body_text_runes,omitempty"`
 	BodyTextNodes                *int64 `json:"body_text_nodes,omitempty"`
 	Converter                    string `json:"converter,omitempty"`
+	RenderSubresourcesAllowed    *bool  `json:"render_subresources_allowed,omitempty"`
+	RenderBlockedScriptRequests  *int64 `json:"render_blocked_script_requests,omitempty"`
 }
 
 // crawlerContextKey identifies the task-local observation holder.
@@ -77,12 +79,16 @@ func cloneCrawlerContext(value *crawlerFailureContext) *crawlerFailureContext {
 	}
 	copyValue := *value
 	pointers := []**int64{&copyValue.UpstreamStatus, &copyValue.RedirectCount, &copyValue.RenderedHTMLBytes, &copyValue.ConversionInputBytes,
-		&copyValue.ConversionOutputBytes, &copyValue.ConversionOutputTrimmedBytes, &copyValue.BodyTextRunes, &copyValue.BodyTextNodes}
+		&copyValue.ConversionOutputBytes, &copyValue.ConversionOutputTrimmedBytes, &copyValue.BodyTextRunes, &copyValue.BodyTextNodes, &copyValue.RenderBlockedScriptRequests}
 	for _, pointer := range pointers {
 		if *pointer != nil {
 			number := **pointer
 			*pointer = &number
 		}
+	}
+	if copyValue.RenderSubresourcesAllowed != nil {
+		allowed := *copyValue.RenderSubresourcesAllowed
+		copyValue.RenderSubresourcesAllowed = &allowed
 	}
 	return &copyValue
 }
@@ -147,6 +153,17 @@ func observeCrawlerDocumentResponse(ctx context.Context, kind, id, parent, raw s
 	if known && depth <= 20 {
 		observation.value.RedirectCount = &depth
 		observation.documents[id] = crawlerDocumentObservation{depth: depth, status: number}
+	}
+}
+
+// observeCrawlerRendererPolicy records the actual renderer policy and the script
+// requests explicitly blocked by it; neither field implies why content is empty.
+func observeCrawlerRendererPolicy(ctx context.Context, allowed bool, blockedScripts int64) {
+	if observation := crawlerObservation(ctx); observation != nil {
+		observation.mu.Lock()
+		defer observation.mu.Unlock()
+		observation.value.RenderSubresourcesAllowed = &allowed
+		observation.value.RenderBlockedScriptRequests = &blockedScripts
 	}
 }
 
@@ -259,10 +276,13 @@ func crawlerFailureContextFields(err error) []zap.Field {
 	}{{"upstream_status", value.UpstreamStatus}, {"redirect_count", value.RedirectCount},
 		{"rendered_html_bytes", value.RenderedHTMLBytes}, {"conversion_input_bytes", value.ConversionInputBytes},
 		{"conversion_output_bytes", value.ConversionOutputBytes}, {"conversion_output_trimmed_bytes", value.ConversionOutputTrimmedBytes},
-		{"body_text_runes", value.BodyTextRunes}, {"body_text_nodes", value.BodyTextNodes}} {
+		{"body_text_runes", value.BodyTextRunes}, {"body_text_nodes", value.BodyTextNodes}, {"render_blocked_script_requests", value.RenderBlockedScriptRequests}} {
 		if item.value != nil {
 			fields = append(fields, zap.Int64(item.key, *item.value))
 		}
+	}
+	if value.RenderSubresourcesAllowed != nil {
+		fields = append(fields, zap.Bool("render_subresources_allowed", *value.RenderSubresourcesAllowed))
 	}
 	return fields
 }
