@@ -721,10 +721,18 @@ class ReleaseWorkflowWiringContract(unittest.TestCase):
             self.assertEqual(platforms, {"linux/amd64"})
             tags = set(inputs.get("tags", "").splitlines())
             if publishes:
+                self.assertEqual(build["id"], "publish")
+                self.assertEqual(inputs["labels"].splitlines(),
+                                 ["org.opencontainers.image.revision=${{ github.sha }}"])
+                self.assertEqual(workflow["jobs"][name]["outputs"]["image_digest"],
+                                 "${{ steps.publish.outputs.digest }}")
+                self.assertEqual(workflow["jobs"][name]["outputs"]["image_revision"],
+                                 "${{ github.sha }}")
                 self.assertEqual(tags, {"ppcelery/go-ramjet:latest",
                                         "ppcelery/go-ramjet:${{ steps.vars.outputs.short_sha }}"})
             else:
                 self.assertFalse(tags)
+                self.assertNotIn("image_digest", workflow["jobs"][name].get("outputs", {}))
                 self.assertIn("type=gha", inputs["cache-from"])
                 self.assertIn("type=gha", inputs["cache-to"])
 
