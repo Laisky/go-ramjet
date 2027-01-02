@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"time"
 
 	"github.com/Laisky/errors/v2"
 	gconfig "github.com/Laisky/go-config/v2"
@@ -15,6 +16,32 @@ var (
 
 // SetupDB setup db
 func SetupDB(ctx context.Context) (err error) {
+	switch gconfig.S.GetString("db.jav.backend") {
+	case "", "mongo":
+		if postgresCatalog != nil {
+			return errors.New("catalog backend change requires restart")
+		}
+	case "postgres":
+		bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		dsn, e := configuredCatalogDSN()
+		if e != nil {
+			return e
+		}
+		store, e := OpenPostgresCatalog(bounded, dsn)
+		if e != nil {
+			return e
+		}
+		if e = store.CheckSeal(bounded, gconfig.S.GetString("db.jav.db")); e != nil {
+			store.Close()
+			return e
+		}
+		postgresCatalog = store
+		return nil
+	default:
+		return errors.New("unknown catalog database backend")
+	}
+
 	javDB, err = mongo.NewDB(ctx, mongo.DialInfo{
 		Addr:   gconfig.S.GetString("db.jav.addr"),
 		DBName: gconfig.S.GetString("db.jav.db"),
@@ -37,6 +64,7 @@ func SetupDB(ctx context.Context) (err error) {
 //   - db: the database handle every Get*Col accessor resolves collections from.
 func SetDB(db mongo.DB) {
 	javDB = db
+	postgresCatalog = nil
 }
 
 // GetDB get db
