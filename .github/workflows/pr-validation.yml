@@ -145,6 +145,9 @@ jobs:
           python3 -B ci/generate_jav_mongo_fold.py --check
           python3 -B ci/test_jav_catalog_native.py
 
+      - name: Verify native audit and catalog coexistence and post-write recovery
+        run: python3 -B ci/test_synthetic_coexistence_rollback.py
+
       - name: Run Go tests
         run: go test ./... -count=1
 
