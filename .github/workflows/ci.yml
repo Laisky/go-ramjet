@@ -37,6 +37,9 @@ jobs:
           fi
 
   build_latest:
+    outputs:
+      image_digest: ${{ steps.publish.outputs.digest }}
+      image_revision: ${{ github.sha }}
     needs: check_skip
     if: needs.check_skip.outputs.should_skip != 'true'
     runs-on: ubuntu-latest
@@ -80,11 +83,14 @@ jobs:
         run: echo "short_sha=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
       - name: Build and push (latest + hash)
+        id: publish
         uses: docker/build-push-action@v5
         with:
           context: .
           build-args: ${{ steps.chat_sentry.outputs.build_args }}
           push: true
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ppcelery/go-ramjet:latest
             ppcelery/go-ramjet:${{ steps.vars.outputs.short_sha }}
