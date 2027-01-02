@@ -47,6 +47,9 @@ func rendererShouldAwaitContent(snapshot string, allowSubresources bool) bool {
 					return true
 				}
 			}
+		case html.TextToken, html.EndTagToken, html.SelfClosingTagToken, html.CommentToken, html.DoctypeToken:
+			// These tokens do not identify an executable opening script tag.
+			continue
 		case html.ErrorToken:
 			return false
 		}
